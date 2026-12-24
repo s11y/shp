@@ -1,0 +1,244 @@
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { Form, useNavigation } from "react-router";
+import { z } from "zod";
+import { requirePermission } from "../../src/auth/operator";
+import { purgePublicPage } from "../../src/cache/public-page";
+import { createDb, getHomePage, getThemeSettings, saveThemeSettings } from "../../src/db/repo";
+import {
+  Background,
+  DEFAULT_BACKGROUND_DIM,
+  DEFAULT_THEME,
+  MAX_BACKGROUND_DIM,
+  THEME_KEYS,
+  ThemeKey,
+} from "../../src/domain/theme";
+import { checkImage, deleteImage, putImage } from "../../src/storage/r2";
+import { rejected, saved, useFlash, type FieldErrors } from "../admin/flash";
+import { ImagePicker, useImagePick } from "../admin/image-picker";
+import { PageHeader } from "../admin/ui";
+import { resizeBackground } from "../lib/resize-image";
+import { mediaPath } from "../storefront/media";
+import { THEMES } from "../themes";
+import { PreviewFrame } from "../components/preview";
+import { ThemedPage } from "../themes/themed-page";
+import type { Route } from "./+types/admin.theme";
+
+const PAGE_WIDTH = 390;
+const THUMB_HEIGHT = 460;
+
+const ThemeForm = z.object({
+  themeKey: ThemeKey,
+  dim: Background.shape.dim,
+});
+
+// Draws the page at phone width and scales it down to whatever width the card has.
+function Thumbnail({ children }: { children: ReactNode }) {
+  const box = useRef<HTMLDivElement>(null);
+  const [scale, setScale] = useState<number | null>(null);
+  useLayoutEffect(() => {
+    const el = box.current!;
+    const observer = new ResizeObserver(([entry]) => setScale(entry!.contentRect.width / PAGE_WIDTH));
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+  return (
+    <div
+      ref={box}
+      aria-hidden="true"
+      inert
+      className="w-full overflow-hidden rounded-lg border border-[#e5e5e5]"
+      style={{ aspectRatio: `${PAGE_WIDTH} / ${THUMB_HEIGHT}` }}
+    >
+      <div
+        style={{
+          width: PAGE_WIDTH,
+          height: THUMB_HEIGHT,
+          transform: `scale(${scale ?? 0})`,
+          transformOrigin: "top left",
+          visibility: scale === null ? "hidden" : undefined,
+        }}
+      >
+        {children}
+      </div>
+    </div>
+  );
+}
+
+export async function loader({ request, context }: Route.LoaderArgs) {
+  const env = context.cloudflare.env;
+  const { studioId } = await requirePermission(request, env, "editSite");
+  const db = createDb(env.DB);
+  const [page, theme] = await Promise.all([getHomePage(db, studioId), getThemeSettings(db, studioId)]);
+  return {
+    sections: page?.sections ?? [],
+    theme: theme ? { themeKey: theme.themeKey, settings: theme.settings } : DEFAULT_THEME,
+  };
+}
+
+export async function action({ request, context }: Route.ActionArgs) {
+  const env = context.cloudflare.env;
+  const { studioId } = await requirePermission(request, env, "editSite");
+  const form = await request.formData();
+  const db = createDb(env.DB);
+  // The current key comes from the database, never from the client.
+  const current = (await getThemeSettings(db, studioId))?.settings.background;
+
+  const errors: FieldErrors = {};
+  const parsed = ThemeForm.safeParse({
+    themeKey: String(form.get("themeKey") ?? ""),
+    dim: form.has("dim") ? Number(form.get("dim")) : (current?.dim ?? DEFAULT_BACKGROUND_DIM),
+  });
+  if (!parsed.success) {
+    for (const issue of parsed.error.issues) (errors[String(issue.path.at(-1))] ??= []).push(issue.message);
+  }
+  const upload = form.get("background");
+  const checked = upload instanceof File && upload.size > 0 ? await checkImage(upload) : null;
+  if (checked && !checked.ok) errors.background = [checked.error];
+  if (!parsed.success || Object.keys(errors).length > 0) return rejected(errors);
+
+  const { themeKey, dim } = parsed.data;
+  const newKey = checked?.ok ? await putImage(env.MEDIA, "backgrounds", checked) : null;
+  const key = newKey ?? (form.has("removeBackground") ? undefined : current?.key);
+  try {
+    await saveThemeSettings(db, studioId, {
+      themeKey,
+      settings: { background: key ? { key, dim } : undefined },
+    });
+  } catch (error) {
+    await deleteImage(env.MEDIA, newKey);
+    throw error;
+  }
+  // Same single-origin purge as the profile save.
+  await purgePublicPage(request.url);
+  // Last, so that neither the saved settings nor the cached page points at a deleted object.
+  if (current && current.key !== key) await deleteImage(env.MEDIA, current.key);
+  return saved();
+}
+
+const card = "rounded-xl border border-[#e5e5e5] bg-white p-5";
+const heading = "text-base font-bold text-[#111111]";
+
+export default function AdminTheme({ loaderData, actionData }: Route.ComponentProps) {
+  const { sections } = loaderData;
+  const [themeKey, setThemeKey] = useState<ThemeKey>(loaderData.theme.themeKey);
+  const savedBackground = loaderData.theme.settings.background;
+  const image = useImagePick(resizeBackground);
+  const [removing, setRemoving] = useState(false);
+  const [dim, setDim] = useState(savedBackground?.dim ?? DEFAULT_BACKGROUND_DIM);
+  const imageSrc = image.picked?.url ?? (savedBackground && !removing ? mediaPath(savedBackground.key) : null);
+  const background = imageSrc ? { src: imageSrc, dim } : null;
+  const dirty =
+    themeKey !== loaderData.theme.themeKey ||
+    image.picked !== null ||
+    removing ||
+    (savedBackground !== undefined && dim !== savedBackground.dim);
+  const saving = useNavigation().state !== "idle";
+  const errors: FieldErrors = actionData?.errors ?? {};
+  useFlash(actionData?.flash);
+
+  // A successful save makes the picked file the saved one.
+  useEffect(() => {
+    if (!actionData?.ok) return;
+    image.clear();
+    setRemoving(false);
+  }, [actionData]);
+
+  const onBackgroundPick = async (file: File | undefined) => {
+    await image.pick(file);
+    if (file) setRemoving(false);
+  };
+
+  return (
+    <Form method="post" encType="multipart/form-data" noValidate className="flex flex-col gap-6">
+      <PageHeader title="テーマ" dirty={dirty} saving={saving} disabled={image.resizing} />
+
+      <div className="flex flex-wrap items-start gap-6">
+        <div className="min-w-0 flex-[999_1_420px] space-y-6">
+          <fieldset className={card}>
+            <legend className="sr-only">テーマ</legend>
+            <h2 className={heading} aria-hidden="true">
+              デザイン
+            </h2>
+            <div className="mt-4 grid grid-cols-[repeat(auto-fill,minmax(130px,1fr))] gap-3">
+              {THEME_KEYS.map((key) => (
+                <label
+                  key={key}
+                  className="flex min-w-0 cursor-pointer flex-col items-center gap-3 rounded-xl border border-[#e5e5e5] bg-[#f5f5f5] p-3 has-[:checked]:border-[#111111] has-[:checked]:ring-1 has-[:checked]:ring-[#111111] has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-[#111111]"
+                >
+                  <input
+                    type="radio"
+                    name="themeKey"
+                    value={key}
+                    checked={themeKey === key}
+                    onChange={() => setThemeKey(key)}
+                    className="sr-only"
+                  />
+                  <Thumbnail>
+                    <ThemedPage theme={{ themeKey: key, settings: {} }} sections={sections} background={background} embedded />
+                  </Thumbnail>
+                  <span className="text-sm font-medium">{THEMES[key].label}</span>
+                </label>
+              ))}
+            </div>
+            {errors.themeKey ? <p className="mt-2 text-sm text-red-700">{errors.themeKey.join(" ")}</p> : null}
+          </fieldset>
+
+          <fieldset className={card}>
+            <legend className="sr-only">背景画像</legend>
+            <h2 className={heading} aria-hidden="true">
+              背景画像
+            </h2>
+            <div className="mt-4">
+              <ImagePicker
+                name="background"
+                label="背景画像"
+                shape="square"
+                filled={Boolean(imageSrc)}
+                preview={imageSrc ? <img src={imageSrc} alt="" width={96} height={96} className="block size-24 object-cover" /> : <span className="block size-24 bg-[#eeeeee]" />}
+                action={
+                  imageSrc
+                    ? {
+                        kind: "remove",
+                        onClick: () => {
+                          image.clear();
+                          setRemoving(Boolean(savedBackground));
+                        },
+                      }
+                    : removing
+                      ? { kind: "undo", onClick: () => setRemoving(false) }
+                      : undefined
+                }
+                errors={errors.background}
+                inputRef={image.inputRef}
+                onPick={onBackgroundPick}
+              />
+              {removing ? <input type="hidden" name="removeBackground" value="1" /> : null}
+            </div>
+            {imageSrc ? (
+              <label className="mt-4 flex flex-wrap items-center gap-3 text-sm">
+                <span>暗さ</span>
+                <input
+                  type="range"
+                  name="dim"
+                  min={0}
+                  max={MAX_BACKGROUND_DIM}
+                  step={1}
+                  value={dim}
+                  aria-valuetext={`${dim}%`}
+                  onChange={(e) => setDim(Number(e.target.value))}
+                  className="min-w-0 flex-1 accent-[#111111]"
+                />
+                <code className="w-10 text-right text-[#666666]">{dim}%</code>
+              </label>
+            ) : null}
+            {errors.dim ? <p className="mt-2 text-sm text-red-700">{errors.dim.join(" ")}</p> : null}
+          </fieldset>
+        </div>
+
+        <div className="min-w-0 max-w-85 flex-[1_1_300px]">
+          <PreviewFrame theme={{ themeKey, settings: {} }} sections={sections} background={background} />
+        </div>
+      </div>
+    </Form>
+  );
+}

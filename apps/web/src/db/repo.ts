@@ -1,0 +1,160 @@
+import { and, eq } from "drizzle-orm";
+import { drizzle, type DrizzleD1Database } from "drizzle-orm/d1";
+import { Sections, type Section } from "../domain/section";
+import { DEFAULT_THEME, ThemeChoice, ThemeKey, ThemeSettings } from "../domain/theme";
+import * as schema from "./schema";
+
+export type Db = DrizzleD1Database<typeof schema>;
+
+export function createDb(d1: D1Database): Db {
+  return drizzle(d1, { schema });
+}
+
+export type Studio = typeof schema.studios.$inferSelect;
+
+export type Page = {
+  id: string;
+  studioId: string;
+  slug: string;
+  title: string;
+  sections: Section[];
+  publishedAt: Date | null;
+};
+
+export type ThemeRecord = ThemeChoice & { studioId: string };
+
+// Pages and theme settings are reachable only through the functions below, and every one of
+// them takes studioId. Sections and theme settings are validated with Zod on write and on read.
+
+export async function createStudio(
+  db: Db,
+  input: { handle: string; name: string; timezone?: string },
+): Promise<Studio> {
+  const [row] = await db
+    .insert(schema.studios)
+    .values({ id: crypto.randomUUID(), ...input })
+    .returning();
+  return row!;
+}
+
+export async function getStudioByHandle(db: Db, handle: string): Promise<Studio | null> {
+  const [row] = await db.select().from(schema.studios).where(eq(schema.studios.handle, handle));
+  return row ?? null;
+}
+
+function toPage(row: typeof schema.pages.$inferSelect): Page {
+  return {
+    id: row.id,
+    studioId: row.studioId,
+    slug: row.slug,
+    title: row.title,
+    sections: Sections.parse(row.sections),
+    publishedAt: row.publishedAt,
+  };
+}
+
+export async function createPage(
+  db: Db,
+  studioId: string,
+  input: { slug?: string; title: string; sections: Section[]; publishedAt?: Date | null },
+): Promise<Page> {
+  const sections = Sections.parse(input.sections);
+  const [row] = await db
+    .insert(schema.pages)
+    .values({
+      id: crypto.randomUUID(),
+      studioId,
+      slug: input.slug ?? "",
+      title: input.title,
+      sections,
+      publishedAt: input.publishedAt ?? null,
+    })
+    .returning();
+  return toPage(row!);
+}
+
+export async function getPage(db: Db, studioId: string, slug: string): Promise<Page | null> {
+  const [row] = await db
+    .select()
+    .from(schema.pages)
+    .where(and(eq(schema.pages.studioId, studioId), eq(schema.pages.slug, slug)));
+  return row ? toPage(row) : null;
+}
+
+export function getHomePage(db: Db, studioId: string): Promise<Page | null> {
+  return getPage(db, studioId, "");
+}
+
+export async function savePageSections(
+  db: Db,
+  studioId: string,
+  slug: string,
+  sections: Section[],
+): Promise<Page | null> {
+  const validated = Sections.parse(sections);
+  const [row] = await db
+    .update(schema.pages)
+    .set({ sections: validated })
+    .where(and(eq(schema.pages.studioId, studioId), eq(schema.pages.slug, slug)))
+    .returning();
+  return row ? toPage(row) : null;
+}
+
+export async function getThemeSettings(db: Db, studioId: string): Promise<ThemeRecord | null> {
+  const [row] = await db
+    .select()
+    .from(schema.themesSettings)
+    .where(eq(schema.themesSettings.studioId, studioId));
+  if (!row) return null;
+  return { studioId, themeKey: ThemeKey.parse(row.themeKey), settings: ThemeSettings.parse(row.settings) };
+}
+
+export async function saveThemeSettings(
+  db: Db,
+  studioId: string,
+  input: ThemeChoice,
+): Promise<ThemeRecord> {
+  const { themeKey, settings } = ThemeChoice.parse(input);
+  await db
+    .insert(schema.themesSettings)
+    .values({ studioId, themeKey, settings })
+    .onConflictDoUpdate({
+      target: schema.themesSettings.studioId,
+      set: { themeKey, settings },
+    });
+  return { studioId, themeKey, settings };
+}
+
+export function deriveHandle(name: string): string {
+  const slug = name
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 32)
+    .replace(/-+$/g, "");
+  return slug || "studio";
+}
+
+// Stagekit has one studio. The first operator to open /admin creates it, with an empty home page
+// and the default theme. Every statement inserts only while the studios table is empty (the studio)
+// or while this call's studio row exists (the rest), and D1 runs a batch as one transaction, so
+// concurrent first visits create exactly one studio. Returns the id of the studio that exists.
+export async function ensureStudio(d1: D1Database, name: string): Promise<string> {
+  const existing = await d1.prepare("SELECT id FROM studios LIMIT 1").first<{ id: string }>();
+  if (existing) return existing.id;
+
+  const studioId = crypto.randomUUID();
+  const own = "WHERE EXISTS (SELECT 1 FROM studios WHERE id = ?)";
+  await d1.batch([
+    d1
+      .prepare("INSERT INTO studios (id, handle, name) SELECT ?, ?, ? WHERE NOT EXISTS (SELECT 1 FROM studios)")
+      .bind(studioId, deriveHandle(name), name),
+    d1
+      .prepare(`INSERT INTO pages (id, studio_id, slug, title, sections, published_at) SELECT ?, ?, '', ?, '[]', ? ${own}`)
+      .bind(crypto.randomUUID(), studioId, name, Date.now(), studioId),
+    d1
+      .prepare(`INSERT INTO themes_settings (studio_id, theme_key, settings) SELECT ?, ?, ? ${own}`)
+      .bind(studioId, DEFAULT_THEME.themeKey, JSON.stringify(DEFAULT_THEME.settings), studioId),
+  ]);
+  return (await d1.prepare("SELECT id FROM studios LIMIT 1").first<{ id: string }>())!.id;
+}

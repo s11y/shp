@@ -1,0 +1,29 @@
+{
+  "name": "@shp/gateway",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "typegen": "wrangler types",
+    "db:generate": "drizzle-kit generate",
+    "typecheck": "wrangler types && tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@shp/app-sdk": "workspace:*",
+    "better-auth": "^1.7.29",
+    "drizzle-orm": "^0.45.4",
+    "hono": "^4.13.23",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@cloudflare/vitest-plugin": "^1.10.3",
+    "@types/node": "^22.20.7",
+    "drizzle-kit": "^0.31.11",
+    "typescript": "^5.9.3",
+    "vitest": "^4.1.0",
+    "wrangler": "^4.171.0"
+  }
+}

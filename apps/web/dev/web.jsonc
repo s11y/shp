@@ -1,0 +1,14 @@
+// Local dev: the built Stagekit Worker (run `pnpm build` first), as the app behind the gateway.
+// The template for dev/web.local.jsonc, which `pnpm local:setup` writes with your own key pair.
+{
+  "name": "shp-stagekit",
+  "main": "../build/server/index.js",
+  "compatibility_date": "2026-11-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "assets": { "directory": "../build/client" },
+  // Public half of the dev key pair; the private half is IDENTITY_PRIVATE_KEY in dev/.dev.vars.
+  "vars": { "SHP_IDENTITY_PUBLIC_KEYS": "[{\"key_ops\":[\"verify\"],\"ext\":true,\"alg\":\"Ed25519\",\"kty\":\"OKP\",\"crv\":\"Ed25519\",\"x\":\"7DyuvzZptYaY7rYTPqrrBGDYkcnRdMRTGt6aE7QMO44\"}]" },
+  // Local only: the id is a placeholder, nothing here reaches Cloudflare.
+  "d1_databases": [{ "binding": "DB", "database_name": "shp-stagekit--db", "database_id": "00000000-0000-0000-0000-000000000001", "migrations_dir": "../migrations" }],
+  "r2_buckets": [{ "binding": "MEDIA", "bucket_name": "shp-stagekit--media" }]
+}

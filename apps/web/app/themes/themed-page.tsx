@@ -1,0 +1,61 @@
+import type { ComponentType, CSSProperties } from "react";
+import type { Section } from "../../src/domain/section";
+import type { ThemeChoice } from "../../src/domain/theme";
+import { mediaPath } from "../storefront/media";
+import { THEMES } from "./index";
+import "./themed-page.css";
+
+// Sections[type] is correlated with the section by construction; TypeScript cannot follow that.
+type AnySectionComponent = ComponentType<{ section: Section; avatarSrc?: string | null }>;
+
+export type PageBackground = { src: string; dim: number };
+
+function photoStyle({ src, dim }: PageBackground): CSSProperties {
+  const shade = `rgb(0 0 0 / ${dim}%)`;
+  return { backgroundImage: `linear-gradient(${shade}, ${shade}), url(${JSON.stringify(src)})` };
+}
+
+// The one place a theme is chosen: the public page and the admin previews all render here.
+export function ThemedPage({
+  theme,
+  sections,
+  avatarSrc,
+  background,
+  embedded = false,
+}: {
+  theme: ThemeChoice;
+  sections: Section[];
+  avatarSrc?: string | null;
+  // Lets the admin preview show a picked file that has no key yet.
+  // undefined means "use the theme settings", null means "no background".
+  background?: PageBackground | null;
+  embedded?: boolean;
+}) {
+  const { Page, Sections, fontsHref } = THEMES[theme.themeKey];
+  const saved = theme.settings.background;
+  const photo =
+    background !== undefined ? background : saved ? { src: mediaPath(saved.key), dim: saved.dim } : null;
+  const page = (
+    <Page embedded={embedded}>
+      {sections.map((section, i) => {
+        const Component = Sections[section.type] as AnySectionComponent;
+        return <Component key={i} section={section} avatarSrc={avatarSrc} />;
+      })}
+    </Page>
+  );
+  return (
+    <>
+      <link rel="preconnect" href="https://fonts.googleapis.com" />
+      <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
+      <link rel="stylesheet" href={fontsHref} precedence="default" />
+      {photo ? (
+        // Each theme's CSS styles its own content for `.sk-photo`.
+        <div className={embedded ? "sk-photo sk-embedded" : "sk-photo"} style={photoStyle(photo)}>
+          {page}
+        </div>
+      ) : (
+        page
+      )}
+    </>
+  );
+}

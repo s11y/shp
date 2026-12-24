@@ -1,0 +1,177 @@
+.sk-pop {
+  --sk-accent: #ffe14d;
+  --sk-pop-ink: #111;
+  --sk-pop-display: "Dela Gothic One", "Hiragino Sans", "Noto Sans JP", sans-serif;
+  min-height: 100dvh;
+  background: var(--sk-accent);
+  color: var(--sk-pop-ink);
+  font-family: "Zen Kaku Gothic New", "Hiragino Sans", "Noto Sans JP", sans-serif;
+  -webkit-text-size-adjust: 100%;
+}
+
+.sk-pop.sk-embedded {
+  min-height: 0;
+}
+
+.sk-pop-main {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 30rem;
+  margin: 0 auto;
+  padding: 48px 24px 28px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 24px;
+}
+
+.sk-pop-profile {
+  box-sizing: border-box;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 24px 20px;
+}
+
+.sk-pop-avatar {
+  box-sizing: border-box;
+  width: 96px;
+  height: 96px;
+  border: 3px solid var(--sk-pop-ink);
+  border-radius: 50%;
+  object-fit: cover;
+}
+
+.sk-pop-avatar-placeholder {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #ff6b9a;
+  color: var(--sk-pop-ink);
+  text-shadow: none;
+  font-family: var(--sk-pop-display);
+  font-size: 40px;
+  text-transform: uppercase;
+}
+
+.sk-pop-name {
+  margin: 4px 0 0;
+  font-family: var(--sk-pop-display);
+  font-size: 30px;
+  font-weight: 400;
+  letter-spacing: 0.02em;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.sk-pop-bio {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.7;
+  text-align: center;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.sk-pop-links {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.sk-pop-link {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 58px;
+  padding: 8px 20px;
+  background: var(--sk-link-bg, #fff);
+  color: var(--sk-link-fg, var(--sk-pop-ink));
+  border: 3px solid var(--sk-pop-ink);
+  border-radius: 14px;
+  box-shadow: 4px 4px 0 var(--sk-pop-ink);
+  font-size: 17px;
+  font-weight: 900;
+  text-decoration: none;
+  transition: transform 0.08s ease, box-shadow 0.08s ease;
+}
+
+.sk-pop-link svg {
+  flex: none;
+}
+
+.sk-pop-label {
+  min-width: 0;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.sk-pop-link:hover,
+.sk-pop-sns-link:hover {
+  transform: translate(2px, 2px);
+  box-shadow: 2px 2px 0 var(--sk-pop-ink);
+}
+
+.sk-pop-link:focus-visible,
+.sk-pop-sns-link:focus-visible {
+  outline: 3px solid var(--sk-pop-ink);
+  outline-offset: 3px;
+}
+
+.sk-pop-sns {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.sk-pop-sns-link {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 50px;
+  height: 50px;
+  background: #fff;
+  color: var(--sk-pop-ink);
+  border: 3px solid var(--sk-pop-ink);
+  border-radius: 12px;
+  box-shadow: 3px 3px 0 var(--sk-pop-ink);
+  transition: transform 0.08s ease, box-shadow 0.08s ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sk-pop-link,
+  .sk-pop-sns-link {
+    transition: none;
+  }
+  .sk-pop-link:hover,
+  .sk-pop-sns-link:hover {
+    transform: none;
+  }
+}
+
+/* Over a background image the profile text sits on the photo itself, so it turns light. */
+.sk-photo .sk-pop {
+  background: transparent;
+}
+
+.sk-photo .sk-pop-profile {
+  color: #fff;
+  text-shadow: var(--sk-photo-text-shadow);
+}
+
+.sk-photo .sk-pop-link:focus-visible,
+.sk-photo .sk-pop-sns-link:focus-visible {
+  outline-color: #fff;
+  box-shadow: 0 0 0 9px var(--sk-pop-ink);
+}

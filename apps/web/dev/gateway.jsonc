@@ -1,0 +1,9 @@
+// Local dev: the gateway with Stagekit bound as APP_STAGEKIT. Seed with dev/seed.sql.
+{
+  "name": "shp-gateway",
+  "main": "../../gateway/src/index.ts",
+  "compatibility_date": "2026-11-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "d1_databases": [{ "binding": "DB", "database_name": "shp-gateway", "database_id": "00000000-0000-0000-0000-000000000000", "migrations_dir": "../../gateway/migrations" }],
+  "services": [{ "binding": "APP_STAGEKIT", "service": "shp-stagekit" }]
+}

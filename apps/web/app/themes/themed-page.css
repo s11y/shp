@@ -1,0 +1,11 @@
+.sk-photo {
+  /* A halo for text that a theme places straight on the photo. */
+  --sk-photo-text-shadow: 0 0 2px rgb(0 0 0 / 0.9), 0 0 6px rgb(0 0 0 / 0.75), 0 1px 14px rgb(0 0 0 / 0.6);
+  min-height: 100dvh;
+  background-position: center;
+  background-size: cover;
+}
+
+.sk-photo.sk-embedded {
+  min-height: 100%;
+}

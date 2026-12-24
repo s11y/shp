@@ -1,0 +1,6 @@
+{
+  "main": "index.js",
+  "compatibility_date": "2026-11-01",
+  // wrangler would refuse to deploy until these are set; the CLI drops this block.
+  "secrets": { "required": ["BETTER_AUTH_SECRET", "SETUP_TOKEN"] },
+}

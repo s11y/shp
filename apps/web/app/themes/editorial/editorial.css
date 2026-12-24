@@ -1,0 +1,193 @@
+.sk-ed {
+  --sk-accent: #9a3b2e;
+  --sk-ed-serif: "Shippori Mincho", "Hiragino Mincho ProN", "Yu Mincho", serif;
+  min-height: 100dvh;
+  background: #f5f3ee;
+  color: #1a1a1a;
+  font-family: "Noto Sans JP", "Hiragino Sans", "Yu Gothic", sans-serif;
+  -webkit-text-size-adjust: 100%;
+}
+
+.sk-ed.sk-embedded {
+  min-height: 0;
+}
+
+.sk-ed-main {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 30rem;
+  margin: 0 auto;
+  padding: 48px 28px 28px;
+  display: flex;
+  flex-direction: column;
+  gap: 32px;
+}
+
+.sk-ed-eyebrow {
+  margin: 0;
+  font-size: 11px;
+  letter-spacing: 0.24em;
+  color: #5e5a54;
+}
+
+.sk-ed-profile {
+  display: flex;
+  align-items: flex-end;
+  gap: 18px;
+}
+
+.sk-ed-avatar {
+  flex: none;
+  width: 88px;
+  height: 112px;
+  object-fit: cover;
+}
+
+.sk-ed-avatar-placeholder {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #d9d4ca;
+  font-family: var(--sk-ed-serif);
+  font-size: 40px;
+  font-weight: 800;
+  text-transform: uppercase;
+}
+
+.sk-ed-name {
+  margin: 0;
+  min-width: 0;
+  font-family: var(--sk-ed-serif);
+  font-size: 34px;
+  font-weight: 800;
+  line-height: 1.1;
+  overflow-wrap: anywhere;
+}
+
+.sk-ed-bio {
+  margin: 0;
+  font-family: var(--sk-ed-serif);
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.9;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.sk-ed-links {
+  display: flex;
+  flex-direction: column;
+  border-top: 1px solid #1a1a1a;
+}
+
+.sk-ed-link {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-height: 60px;
+  padding-inline: var(--sk-link-pad, 0);
+  border-bottom: 1px solid #c9c3b8;
+  background: var(--sk-link-bg, transparent);
+  color: var(--sk-link-fg, #1a1a1a);
+  text-decoration: none;
+}
+
+/* Rows have no side padding until one of them gets a fill, and then all align. */
+.sk-ed-links:has([data-color]) {
+  --sk-link-pad: 12px;
+}
+
+.sk-ed-link svg {
+  flex: none;
+  transition: transform 0.12s ease;
+}
+
+.sk-ed-link:hover svg {
+  transform: translateX(3px);
+}
+
+/* The accent number would not stay readable on a chosen fill, so it takes the text color. */
+.sk-ed-index {
+  font-size: 11px;
+  letter-spacing: 0.1em;
+  color: var(--sk-link-fg, var(--sk-accent));
+}
+
+.sk-ed-label {
+  flex: 1;
+  min-width: 0;
+  padding: 8px 0;
+  font-size: 16px;
+  font-weight: 500;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.sk-ed-link:focus-visible,
+.sk-ed-sns-link:focus-visible {
+  outline: 2px solid var(--sk-accent);
+  outline-offset: 2px;
+}
+
+.sk-ed-sns {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 20px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 13px;
+  letter-spacing: 0.04em;
+}
+
+.sk-ed-sns-link {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sk-ed-link svg {
+    transition: none;
+  }
+  .sk-ed-link:hover svg {
+    transform: none;
+  }
+}
+
+/*
+ * Over a background image the profile text sits on the photo and turns light.
+ * Each block after it gets a sheet of paper of its own.
+ */
+.sk-photo .sk-ed {
+  box-sizing: border-box;
+  padding: 16px;
+  background: transparent;
+}
+
+.sk-photo .sk-ed-main {
+  padding: 32px 20px 24px;
+}
+
+.sk-photo :is(.sk-ed-eyebrow, .sk-ed-profile, .sk-ed-bio) {
+  color: #fff;
+  text-shadow: var(--sk-photo-text-shadow);
+}
+
+.sk-photo .sk-ed-avatar-placeholder {
+  color: #1a1a1a;
+  text-shadow: none;
+}
+
+.sk-photo :is(.sk-ed-links, .sk-ed-sns) {
+  padding-inline: 16px;
+  background: rgb(245 243 238 / 0.95);
+}
+
+.sk-photo .sk-ed-links {
+  border-top: 0;
+  padding-block: 8px;
+}

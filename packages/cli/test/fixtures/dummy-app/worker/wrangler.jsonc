@@ -1,0 +1,6 @@
+{
+  // A prebuilt bundle: `main` is relative to this file.
+  "main": "index.js",
+  "compatibility_date": "2026-11-01",
+  "vars": { "GREETING": "hi" },
+}

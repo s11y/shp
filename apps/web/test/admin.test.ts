@@ -1,0 +1,459 @@
+import { env, exports } from "cloudflare:workers";
+import { beforeEach, describe, expect, it } from "vitest";
+import { matchesAny } from "@shp/app-sdk";
+import manifest from "../shp.app";
+import { sniffImageType } from "../src/storage/r2";
+import { forgedIdentityHeaders, get, identityHeaders, resetDb } from "./helpers";
+
+const base = "http://example.com";
+const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0]);
+
+let auth: Record<string, string> = {};
+
+type Payload = {
+  displayName?: string;
+  bio?: string;
+  textColor?: string;
+  links?: { id: string; label: string; url: string; color?: string }[];
+  sns?: { platform: string; url: string }[];
+  removeAvatar?: boolean;
+};
+
+async function save(payload: Payload, avatar?: File) {
+  const form = new FormData();
+  form.set("payload", JSON.stringify({ displayName: "Hana", bio: "", links: [], sns: [], removeAvatar: false, ...payload }));
+  if (avatar) form.set("avatar", avatar);
+  return exports.default.fetch(`${base}/admin?index`, { method: "POST", redirect: "manual", headers: auth, body: form });
+}
+
+const storedSections = async () =>
+  JSON.parse((await env.DB.prepare("SELECT sections FROM pages WHERE slug = ''").first<{ sections: string }>())!.sections);
+
+async function mediaKeys() {
+  return (await env.MEDIA.list()).objects.map((o) => o.key);
+}
+
+beforeEach(async () => {
+  await resetDb();
+  for (const key of await mediaKeys()) await env.MEDIA.delete(key);
+  auth = await identityHeaders("owner");
+  await get("/admin", auth);
+});
+
+describe("リンクの検証", () => {
+  it("不正な URL は保存されず、その入力欄にエラーが出る", async () => {
+    const res = await save({ links: [{ id: "a", label: "ブログ", url: "not a url" }] });
+    expect(res.status).toBe(200);
+    const html = await res.text();
+    expect(html).toContain('id="links.0.url-error"');
+    expect(html).toContain("URL の形式で入力してください");
+    expect(await storedSections()).toEqual([]);
+  });
+
+  it("エラーのあるリンクは展開されてエラーを示し、他のリンクは畳まれたまま", async () => {
+    const html = await (
+      await save({
+        links: [
+          { id: "ok", label: "ブログ", url: "https://example.com/blog" },
+          { id: "bad", label: "ショップ", url: "example.com/shop" },
+        ],
+      })
+    ).text();
+    expect(html).toMatch(/<input[^>]*id="links\.1\.url"[^>]*aria-invalid="true"[^>]*aria-describedby="links\.1\.url-error"/);
+    expect(html).toContain('id="links.1.url-error"');
+    expect(html).not.toContain('id="links.0.url"');
+    expect(html).toContain("ブログ");
+  });
+
+  it("javascript: URL も保存できない", async () => {
+    await save({ links: [{ id: "a", label: "x", url: "javascript:alert(1)" }] });
+    expect(await storedSections()).toEqual([]);
+  });
+});
+
+describe("並べ替え", () => {
+  it("保存した順序が公開ページと再読み込みで保たれる", async () => {
+    const link = (id: string) => ({ id, label: `L-${id}`, url: `https://example.com/${id}` });
+    await save({ links: [link("1"), link("3"), link("2")] });
+    const links = (await storedSections()).find((s: { type: string }) => s.type === "links");
+    expect(links.items.map((i: { id: string }) => i.id)).toEqual(["1", "3", "2"]);
+    const html = await (await exports.default.fetch(`${base}/`)).text();
+    expect(html.indexOf("L-3")).toBeLessThan(html.indexOf("L-2"));
+    const admin = await (await exports.default.fetch(`${base}/admin`, { headers: auth })).text();
+    expect(admin.indexOf("L-3")).toBeLessThan(admin.indexOf("L-2"));
+  });
+});
+
+describe("編集画面", () => {
+  it("読み込み直後は未保存の変更を表示しない", async () => {
+    await save({ links: [{ id: "a", label: "ブログ", url: "https://example.com/blog" }] });
+    const html = await (await exports.default.fetch(`${base}/admin`, { headers: auth })).text();
+    expect(html).toContain("ブログ");
+    expect(html).not.toContain("未保存の変更があります");
+  });
+});
+
+describe("アバターのアップロード", () => {
+  it("画像以外は拒否する（クライアントが image/png と名乗っても）", async () => {
+    const res = await save({}, new File(["<html>not an image</html>"], "a.png", { type: "image/png" }));
+    expect(await res.text()).toContain("PNG・JPEG・WebP・GIF");
+    expect(await mediaKeys()).toEqual([]);
+    expect(await storedSections()).toEqual([]);
+  });
+
+  it("5MB を超えるファイルは拒否する", async () => {
+    const big = new Uint8Array(5 * 1024 * 1024 + 1);
+    big.set(PNG);
+    const res = await save({}, new File([big], "big.png", { type: "image/png" }));
+    expect(await res.text()).toContain("5MB 以下");
+    expect(await mediaKeys()).toEqual([]);
+  });
+
+  it("保存すると /media/<key> から保存時の content-type で配信し、差し替えると古い画像を消す", async () => {
+    await save({}, new File([PNG], "a.bin", { type: "application/octet-stream" }));
+    const [first] = await mediaKeys();
+    expect(first).toMatch(/^avatars\/[0-9a-f-]{36}\.png$/);
+    const media = await exports.default.fetch(`${base}/media/${first}`);
+    expect(media.status).toBe(200);
+    expect(media.headers.get("content-type")).toBe("image/png");
+    expect(media.headers.get("cache-control")).toContain("immutable");
+    expect((await media.arrayBuffer()).byteLength).toBe(PNG.byteLength);
+    expect(await (await exports.default.fetch(`${base}/`)).text()).toContain(`/media/${first}`);
+
+    await save({}, new File([PNG], "b.png", { type: "image/png" }));
+    const keys = await mediaKeys();
+    expect(keys).toHaveLength(1);
+    expect(keys[0]).not.toBe(first);
+    expect((await exports.default.fetch(`${base}/media/${first}`)).status).toBe(404);
+  });
+
+  it("保存後 /media は不正なキーに 404 を返す", async () => {
+    expect((await exports.default.fetch(`${base}/media/../secret`)).status).toBe(404);
+    expect((await exports.default.fetch(`${base}/media/avatars/x.png`)).status).toBe(404);
+  });
+});
+
+describe("保存時の公開ページ", () => {
+  it("保存するとキャッシュが消え、直ちに反映される", async () => {
+    await save({ displayName: "Before" });
+    expect(await (await exports.default.fetch(`${base}/`)).text()).toContain("Before");
+    await save({ displayName: "After" });
+    expect(await (await exports.default.fetch(`${base}/`)).text()).toContain("After");
+  });
+
+  it("本人情報が無ければ保存できず、何も変わらない", async () => {
+    await save({ displayName: "Before" });
+    auth = {};
+    const res = await save({ displayName: "x" });
+    expect(res.status).toBe(401);
+    auth = await identityHeaders("owner");
+    expect(await (await exports.default.fetch(`${base}/`)).text()).not.toContain(">x</h1>");
+  });
+});
+
+describe("sniffImageType", () => {
+  it("4 形式を判別し、それ以外は null", () => {
+    expect(sniffImageType(PNG)).toBe("image/png");
+    expect(sniffImageType(new Uint8Array([0xff, 0xd8, 0xff, 0xe0]))).toBe("image/jpeg");
+    expect(sniffImageType(new TextEncoder().encode("GIF89a"))).toBe("image/gif");
+    expect(sniffImageType(new TextEncoder().encode("RIFF\0\0\0\0WEBP"))).toBe("image/webp");
+    expect(sniffImageType(new TextEncoder().encode("RIFF\0\0\0\0WAVE"))).toBeNull();
+    expect(sniffImageType(new TextEncoder().encode("<svg"))).toBeNull();
+  });
+});
+
+describe("テーマ", () => {
+  const post = (fields: Record<string, string>) =>
+    exports.default.fetch(`${base}/admin/theme`, { method: "POST", redirect: "manual", headers: auth, body: new URLSearchParams(fields) });
+  const publicPage = async () => (await exports.default.fetch(`${base}/`)).text();
+  const storedTheme = () => env.DB.prepare("SELECT theme_key, settings FROM themes_settings").first<{ theme_key: string; settings: string }>();
+
+  it("テーマを保存すると公開ページが変わり、キャッシュも更新される", async () => {
+    await save({ displayName: "Hana" });
+    expect(await publicPage()).toContain("sk-soft");
+    const res = await post({ themeKey: "pop" });
+    expect(await res.text()).toContain("保存しました");
+    const html = await publicPage();
+    expect(html).toContain("sk-pop");
+    expect(html).not.toContain("sk-soft");
+  });
+
+  it("不正なテーマ名は拒否し、保存済みの値を変えない", async () => {
+    await save({ displayName: "Hana" });
+    const before = await storedTheme();
+    const badKey = await post({ themeKey: "neon" });
+    expect(badKey.status).toBe(200);
+    expect(await badKey.text()).toContain("テーマを選んでください");
+    expect(await storedTheme()).toEqual(before);
+  });
+
+  it("管理画面のテーマ選択は 3 つのテーマをラジオで出す", async () => {
+    const html = await (await exports.default.fetch(`${base}/admin/theme`, { headers: auth })).text();
+    for (const key of ["soft", "editorial", "pop"]) expect(html).toContain(`value="${key}"`);
+    expect(html).toContain('type="radio"');
+    expect(html).not.toContain('type="color"');
+  });
+});
+
+describe("リンクの色の保存", () => {
+  const publicPage = async () => (await exports.default.fetch(`${base}/`)).text();
+
+  it("ページ画面で付けたリンクごとの色が公開ページに出て、外すと消える", async () => {
+    const a = { id: "a", label: "A", url: "https://example.com/a" };
+    const b = { id: "b", label: "B", url: "https://example.com/b" };
+    await save({ links: [{ ...a, color: "#0b2545" }, { ...b, color: "#fff1a8" }] });
+    const html = await publicPage();
+    expect(html).toMatch(/--sk-link-bg:#0b2545;--sk-link-fg:#ffffff" href="https:\/\/example.com\/a"/);
+    expect(html).toMatch(/--sk-link-bg:#fff1a8;--sk-link-fg:#111111" href="https:\/\/example.com\/b"/);
+    await save({ links: [a, b] });
+    expect(await publicPage()).not.toContain("--sk-link-bg");
+    expect(await storedSections()).toContainEqual({ type: "links", items: [a, b] });
+  });
+
+  it("リンクの不正な色は保存せず、その行を開いてエラーを出す", async () => {
+    const res = await save({ links: [{ id: "a", label: "A", url: "https://example.com/a", color: "red" }] });
+    const html = await res.text();
+    expect(html).toContain("#rrggbb 形式");
+    expect(html).toContain('id="links.0.url"');
+    expect(await storedSections()).toEqual([]);
+  });
+});
+
+describe("文字の色の保存", () => {
+  const publicPage = async () => (await exports.default.fetch(`${base}/`)).text();
+  const editor = async () => (await exports.default.fetch(`${base}/admin`, { headers: auth })).text();
+  const choice = (html: string) => html.match(/<div role="group" aria-label="文字の色".*?<\/div><\/div>/s)![0];
+
+  it("ページ画面で付けた色が公開ページと編集画面とテーマ画面に出て、外すと消える", async () => {
+    await save({ textColor: "#1f4e79" });
+    expect(await publicPage()).toContain("color:#1f4e79");
+    expect(choice(await editor())).toContain('value="#1f4e79"');
+    expect(await (await exports.default.fetch(`${base}/admin/theme`, { headers: auth })).text()).toContain("color:#1f4e79");
+    await save({});
+    expect(await publicPage()).not.toContain("color:#1f4e79");
+    expect((await storedSections())[0]).not.toHaveProperty("textColor");
+  });
+
+  it("不正な色は保存せず、エラーを出す", async () => {
+    const html = await (await save({ textColor: "red" })).text();
+    expect(choice(html)).toContain("#rrggbb 形式");
+    expect(await storedSections()).toEqual([]);
+  });
+
+  it("背景の色に近い色を選んでいると読みにくいと知らせる", async () => {
+    await save({ textColor: "#ffffff" });
+    expect(await editor()).toContain("読みにくくなります");
+    await save({ textColor: "#1f4e79" });
+    expect(await editor()).not.toContain("読みにくくなります");
+  });
+});
+
+describe("背景画像", () => {
+  const saveTheme = (fields: Record<string, string>, file?: File) => {
+    const form = new FormData();
+    for (const [name, value] of Object.entries({ themeKey: "soft", ...fields })) form.set(name, value);
+    if (file) form.set("background", file);
+    return exports.default.fetch(`${base}/admin/theme`, { method: "POST", redirect: "manual", headers: auth, body: form });
+  };
+  const png = () => new File([PNG], "bg.bin", { type: "application/octet-stream" });
+  const publicPage = async () => (await exports.default.fetch(`${base}/`)).text();
+  const storedSettings = async () =>
+    JSON.parse((await env.DB.prepare("SELECT settings FROM themes_settings").first<{ settings: string }>())!.settings);
+  const mediaStatus = async (key: string) => (await exports.default.fetch(`${base}/media/${key}`)).status;
+
+  it("保存すると backgrounds/ に置かれ、公開ページがその URL と暗さで描画し、/media が長期キャッシュで配信する", async () => {
+    expect(await publicPage()).not.toContain("sk-photo");
+    await saveTheme({ dim: "45" }, png());
+    const [key] = await mediaKeys();
+    expect(key).toMatch(/^backgrounds\/[0-9a-f-]{36}\.png$/);
+    const html = await publicPage();
+    expect(html).toContain(`/media/${key}`);
+    expect(html).toContain("rgb(0 0 0 / 45%)");
+    const media = await exports.default.fetch(`${base}/media/${key}`);
+    expect(media.headers.get("content-type")).toBe("image/png");
+    expect(media.headers.get("cache-control")).toContain("immutable");
+  });
+
+  it("暗さを指定しなければ 30%", async () => {
+    await saveTheme({}, png());
+    expect(await publicPage()).toContain("rgb(0 0 0 / 30%)");
+  });
+
+  it("画像を選ばずに保存しても背景と暗さは残る", async () => {
+    await saveTheme({ dim: "45" }, png());
+    const before = (await storedSettings()).background;
+    await saveTheme({ themeKey: "pop" });
+    expect((await storedSettings()).background).toEqual(before);
+    expect(await publicPage()).toContain(`/media/${before.key}`);
+    expect(await mediaStatus(before.key)).toBe(200);
+  });
+
+  it("差し替えると古い画像を消す", async () => {
+    await saveTheme({}, png());
+    const [first] = await mediaKeys();
+    await saveTheme({}, png());
+    const keys = await mediaKeys();
+    expect(keys).toHaveLength(1);
+    expect(keys[0]).not.toBe(first);
+    expect(await mediaStatus(first!)).toBe(404);
+    expect(await publicPage()).not.toContain(first);
+  });
+
+  it("削除すると公開ページから消え、画像も消える", async () => {
+    await saveTheme({}, png());
+    const [key] = await mediaKeys();
+    await publicPage();
+    await saveTheme({ removeBackground: "1" });
+    expect(await publicPage()).not.toContain("sk-photo");
+    expect(await storedSettings()).toEqual({});
+    expect(await mediaKeys()).toEqual([]);
+    expect(await mediaStatus(key!)).toBe(404);
+  });
+
+  it("画像以外と 5MB 超は拒否し、保存済みの背景を残す", async () => {
+    await saveTheme({}, png());
+    const keys = await mediaKeys();
+    const settings = await storedSettings();
+    const fake = await saveTheme({}, new File(["<svg/>"], "a.png", { type: "image/png" }));
+    expect(await fake.text()).toContain("PNG・JPEG・WebP・GIF の画像を選んでください");
+    const big = new Uint8Array(5 * 1024 * 1024 + 1);
+    big.set(PNG);
+    const large = await saveTheme({}, new File([big], "big.png", { type: "image/png" }));
+    expect(await large.text()).toContain("5MB 以下");
+    expect(await mediaKeys()).toEqual(keys);
+    expect(await storedSettings()).toEqual(settings);
+  });
+
+  it.each(["81", "-1", "10.5", "x"])("暗さ %s は拒否し、画像も保存しない", async (dim) => {
+    const before = await storedSettings();
+    const res = await saveTheme({ dim }, png());
+    expect(await res.text()).toContain("入力内容を確認してください");
+    expect(await mediaKeys()).toEqual([]);
+    expect(await storedSettings()).toEqual(before);
+  });
+
+  it("背景を設定してもアバターの画像は消えない", async () => {
+    await save({}, new File([PNG], "a.png", { type: "image/png" }));
+    const [avatar] = await mediaKeys();
+    await saveTheme({}, png());
+    await saveTheme({ removeBackground: "1" });
+    expect(await mediaKeys()).toEqual([avatar]);
+  });
+});
+
+describe("マニフェスト", () => {
+  it("管理画面が使うすべての URL（React Router の .data を含む）を protected に含め、公開ページは含めない", () => {
+    for (const path of ["/admin", "/admin/theme", "/admin.data", "/admin/theme.data"]) {
+      expect(matchesAny(path, manifest.protected), path).toBe(true);
+    }
+    for (const path of ["/", "/_root.data", "/media/avatars/a.png", "/administrator"]) {
+      expect(matchesAny(path, manifest.protected), path).toBe(false);
+    }
+  });
+});
+
+describe("本人情報", () => {
+  it("トークン無しの /admin と /admin/theme は 401", async () => {
+    expect((await get("/admin")).status).toBe(401);
+    expect((await get("/admin/theme")).status).toBe(401);
+    expect((await exports.default.fetch(`${base}/admin?index`, { method: "POST", body: new FormData() })).status).toBe(401);
+  });
+
+  it("別の鍵で署名した本人情報は 401", async () => {
+    expect((await get("/admin", await forgedIdentityHeaders())).status).toBe(401);
+  });
+
+  it("期限切れの本人情報は 401", async () => {
+    const old = Math.floor(Date.now() / 1000) - 3600;
+    expect((await get("/admin", await identityHeaders("owner", { now: old }))).status).toBe(401);
+  });
+
+  it("別のアプリ宛ての本人情報は 401", async () => {
+    expect((await get("/admin", await identityHeaders("owner", { aud: "other-app" }))).status).toBe(401);
+  });
+
+  it("owner・admin・member のどれでも管理画面を開け、操作者の名前とメールが出る", async () => {
+    for (const role of ["owner", "admin", "member"] as const) {
+      const res = await get("/admin", await identityHeaders(role));
+      expect(res.status).toBe(200);
+      const html = await res.text();
+      expect(html).toContain(`Test ${role}`);
+      expect(html).toContain(`${role}@example.com`);
+    }
+  });
+
+  it("サイドバーはゲートウェイのアカウント画面とログアウトを指し、ユーザー管理は出ない", async () => {
+    const html = await (await get("/admin", auth)).text();
+    expect(html).toContain('href="/_gateway/account"');
+    expect(html).toMatch(/<form[^>]*method="post"[^>]*action="\/_gateway\/logout"|<form[^>]*action="\/_gateway\/logout"[^>]*method="post"/);
+    expect(html).not.toContain("/admin/users");
+    expect(html).not.toContain("/admin/account");
+  });
+
+  it("member はページとテーマを保存できる", async () => {
+    auth = await identityHeaders("member");
+    expect((await save({ displayName: "ByMember" })).status).toBe(200);
+    expect(await (await exports.default.fetch(`${base}/`)).text()).toContain("ByMember");
+    const res = await exports.default.fetch(`${base}/admin/theme`, {
+      method: "POST",
+      headers: auth,
+      body: new URLSearchParams({ themeKey: "pop" }),
+    });
+    expect(await res.text()).toContain("保存しました");
+    expect(await (await exports.default.fetch(`${base}/`)).text()).toContain("sk-pop");
+  });
+
+  it("最初に /admin を開いた運営者がスタジオを 1 つ作る", async () => {
+    await resetDb();
+    await Promise.all([get("/admin", auth), get("/admin", auth), get("/admin", auth)]);
+    expect((await env.DB.prepare("SELECT count(*) AS n FROM studios").first<{ n: number }>())!.n).toBe(1);
+    expect((await env.DB.prepare("SELECT count(*) AS n FROM pages").first<{ n: number }>())!.n).toBe(1);
+  });
+
+  it("公開ページは本人情報なしで表示でき、スタジオが無くても空のページを返す", async () => {
+    await resetDb();
+    const empty = await get("/");
+    expect(empty.status).toBe(200);
+    await save({ displayName: "Public" });
+    expect(await (await get("/")).text()).toContain("Public");
+  });
+
+  it("廃止したルートは 404（本人情報があっても）", async () => {
+    for (const path of ["/setup", "/admin/login", "/admin/logout", "/admin/users", "/admin/account", "/api/auth/sign-in/email", "/api/auth/get-session"]) {
+      expect((await get(path)).status, `GET ${path}`).toBe(404);
+      expect((await get(path, auth)).status, `GET ${path} (identity)`).toBe(404);
+    }
+    expect((await exports.default.fetch(`${base}/api/auth/sign-in/email`, { method: "POST", body: "{}" })).status).toBe(404);
+    expect((await exports.default.fetch(`${base}/admin/logout`, { method: "POST", headers: auth })).status).toBe(404);
+  });
+});
+
+describe("操作の結果の通知（フラッシュ）", () => {
+  // The single-fetch response the browser reads: the action's return value, strings written as they are.
+  const actionResult = async (path: string, body: FormData | URLSearchParams) =>
+    (await exports.default.fetch(`${base}${path}`, { method: "POST", headers: auth, body })).text();
+  const profile = (displayName: string) => {
+    const form = new FormData();
+    form.set("payload", JSON.stringify({ displayName, bio: "", links: [], sns: [], removeAvatar: false }));
+    return form;
+  };
+
+  it.each([
+    ["ページ", "/admin.data?index", profile("Hana")],
+    ["テーマ", "/admin/theme.data", new URLSearchParams({ themeKey: "pop" })],
+  ])("%s の保存に成功すると success を返す", async (_, path, body) => {
+    const text = await actionResult(path, body);
+    expect(text).toContain('"success","text","保存しました"');
+  });
+
+  it.each([
+    ["ページ", "/admin.data?index", profile(""), "入力内容を確認してください。"],
+    ["テーマ", "/admin/theme.data", new URLSearchParams({ themeKey: "neon" }), "入力内容を確認してください。"],
+    ["読み取れないフォーム", "/admin.data?index", new FormData(), "フォームの内容を読み取れませんでした"],
+  ])("%s が保存できないと error を返す", async (_, path, body, message) => {
+    const text = await actionResult(path, body);
+    expect(text).toContain('"error"');
+    expect(text).toContain(message);
+    expect(text).not.toContain('"success"');
+  });
+});

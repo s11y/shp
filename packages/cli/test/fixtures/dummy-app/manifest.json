@@ -1,0 +1,7 @@
+{
+  "id": "dummy",
+  "name": "Dummy",
+  "resources": { "d1": ["DB"], "r2": ["FILES"], "kv": ["CACHE"] },
+  "protected": ["/admin/**"],
+  "secrets": ["API_KEY"]
+}

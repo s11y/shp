@@ -1,0 +1,4 @@
+BETTER_AUTH_SECRET=dev-only-change-me-to-a-long-random-string
+SETUP_TOKEN=dev-only-setup-token
+# Ed25519 private JWK as one-line JSON; generate with generateKeyPair() from @shp/app-sdk
+IDENTITY_PRIVATE_KEY=

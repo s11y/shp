@@ -1,0 +1,64 @@
+# @shp/cli
+
+`pnpm shp <command>` (Node 26+, runs the TypeScript directly). All Cloudflare work is `wrangler` calls through the `Runner` interface in `src/runner.ts`; `src/fake-cloud.ts` is an in-memory account for the tests and `--dry-run`.
+
+| Command | Does |
+|---|---|
+| `shp setup --domain apps.example.com [--zone example.com] [--rotate-key] [--new-token]` | D1 `shp-gateway`, migrations, `IDENTITY_PRIVATE_KEY` (kept unless `--rotate-key`), `BETTER_AUTH_SECRET`, `SETUP_TOKEN`, deploy |
+| `shp setup --workers-dev [--subdomain <name>]` | the same without a domain (see "workers.dev mode"); cannot be combined with `--domain` |
+| `shp install <release URL \| app dir \| shp-app.tar.gz> [--use-d1 B=name] [--use-r2 B=name] [--use-kv B=title]` | resources, migrations, app Worker `shp-<id>`, registry rows, gateway redeploy (workers.dev mode: then the entry Worker `<id>`) |
+| `shp deploy [dir]` | `install` from a built app directory. `apps/web` works as is after `pnpm --filter @stagekit/web build` (`build/server` becomes `worker/`, `build/client` becomes `worker/client/`) |
+| `shp delete <id> [--purge]` | (workers.dev: delete the entry Worker,) unregister, redeploy gateway, delete the Worker; `--purge` also deletes D1/R2/KV named `shp-<id>--<binding>`, never adopted ones |
+| `shp reset-password <email>` | new one-time password for an operator (printed once); ends their sessions |
+| `shp domain add <app-id> <hostname>` | Custom Domain for an app: validates the hostname, refuses one owned by another app, deploys the gateway with route `{ pattern, custom_domain: true }`, then inserts the `app_hosts` row (kind `custom`). Repeating converges |
+| `shp domain remove <hostname>` / `shp domain list [app-id]` | drop the row and route, redeploy / list custom hosts |
+| `shp release [dir] [--version v] [--out file]` | write `shp-app.tar.gz` |
+
+`--home <dir>` moves the directory for generated files (default `<repo>/.shp`, gitignored). `--dry-run` prints every wrangler command and runs it against an in-memory fake account. That account starts from the real settings and adopted resources, which are only read; if they cannot be read (not logged in, offline) it says so and starts empty. Nothing is carried from one dry run to the next.
+
+## workers.dev mode
+
+For an account with no domain. `workers.dev` hostnames cannot be routed to another Worker, so:
+
+- the gateway deploys as `shp-gateway` with `workers_dev: true`, no routes, and `GATEWAY_HOST = shp-gateway.<subdomain>.workers.dev`;
+- each app `<id>` gets, besides its app Worker `shp-<id>` (`workers_dev: false`), an entry Worker named `<id>` (`workers_dev: true`) whose whole code is `env.GATEWAY.fetch(request)` (`src/entry-worker.ts`; `GATEWAY` is a service binding to `shp-gateway`). The request goes through unchanged, so the gateway sees the Host `<id>.<subdomain>.workers.dev` and finds the app in `app_hosts` (kind `subdomain`). Checked with a local multi-config `wrangler dev` (entry -> gateway -> app all saw the same Host);
+- install order: app Worker, registry rows and gateway (service bindings), then the entry Worker. `shp delete` removes the entry Worker first;
+- the subdomain is read from the URL `wrangler deploy` prints (wrangler has no command that shows it): the first `setup --workers-dev` deploys the gateway once to learn it, then deploys again with `GATEWAY_HOST`. `--subdomain` skips the first deploy. The account must already have a workers.dev subdomain registered;
+- app ids starting with `shp-` are refused (the entry Worker `<id>` would collide with `shp-gateway` or an app Worker);
+- `shp domain add` still works (custom domains need a zone on the account), but not for `*.workers.dev` hosts.
+
+## Adopting existing resources
+
+`shp install ... --use-d1 DB=stagekit --use-r2 MEDIA=stagekit-media` makes the app's bindings use those resources instead of `shp-<id>--<binding>`. The resources must exist and the app must declare the binding. The choice is saved in the gateway D1 (table `adoptions`) and used by later installs, from any machine, without the flags. Adopted resources are never created, and `delete --purge` prints that it kept them.
+
+## State
+
+Everything the CLI remembers is in the gateway's own D1 `shp-gateway`, so another machine or CI needs only access to the Cloudflare account:
+
+- table `settings`: `placement` (`domain` + zone, or `workers-dev` + subdomain) and `public_keys` (identity public keys, newest first);
+- table `adoptions`: one row per adopted binding.
+
+`shp setup` creates the database and writes the settings; every other command reads them and fails with "run `shp setup` first" when they are not there. The D1 id is not stored: it is looked up by name on each run.
+
+`shp setup --rotate-key` redeploys every installed app from its package on this machine, so it refuses to run unless each installed version is there (`shp install` it first).
+
+## Generated files (all under `.shp/`)
+
+- `gateway/db.json`: a config with only the gateway D1, for migrations and SQL.
+- `gateway/wrangler.json`: the tracked `apps/gateway/wrangler.jsonc` with the real D1 id, `services` rebuilt from the registry, and the route.
+- `apps/<id>/`: the staged package, `worker/wrangler.shp.json` (the config that is deployed) and, in workers.dev mode, `entry/` (the entry Worker).
+
+## Routing and DNS
+
+The gateway is attached with the route `*.<domain>/*` (zone `--zone`, default the last two labels of the domain). Custom Domains do not accept wildcards, and wrangler cannot create DNS records, so the zone needs a proxied wildcard record (for example `AAAA *.apps 100::`). 
+Custom domains (`shp domain add`) are routes `{ pattern: "<hostname>", custom_domain: true }` rebuilt from `app_hosts` (kind `custom`) on every gateway deploy, so `install`, `delete` and `domain remove` keep them in step. wrangler has no zone-list command, so the CLI does not check the zone itself: `wrangler deploy` fails when the hostname's zone is not on the account or the hostname has a CNAME, and because the deploy runs before the row is inserted a failure leaves no row. The hostname must be lowercase, bare, and outside the apps domain.
+
+## Deploying on push (GitHub Actions)
+
+`.github/workflows/ci.yml` has a `deploy` job that runs `pnpm shp deploy apps/web` after the tests pass on a push to `main`. It is off until you turn it on, so a fork never tries to deploy with secrets it does not have.
+
+1. Run `pnpm shp setup ...` and `pnpm shp install ...` (or `deploy`) once from your machine.
+2. In your repository, add the secrets `CLOUDFLARE_API_TOKEN` (template "Edit Cloudflare Workers", plus D1 Edit and R2 Edit) and `CLOUDFLARE_ACCOUNT_ID`.
+3. Add the repository variable `SHP_AUTO_DEPLOY` = `true`.
+
+`shp setup` and `shp domain` stay manual.

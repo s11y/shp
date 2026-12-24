@@ -1,0 +1,27 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "stagekit",
+  "main": "./workers/app.ts",
+  "compatibility_date": "2026-11-01",
+  "compatibility_flags": ["nodejs_compat"],
+  // Set by `pnpm stagekit setup` (locally: .dev.vars).
+  "secrets": { "required": ["BETTER_AUTH_SECRET", "SETUP_TOKEN"] },
+  "observability": { "enabled": true },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "stagekit",
+      // Placeholder in the upstream repo. `pnpm stagekit setup` writes your account's D1 id here;
+      // commit that change on your fork (the id is not a secret).
+      "database_id": "00000000-0000-0000-0000-000000000000",
+      "migrations_dir": "migrations"
+    }
+  ],
+  "r2_buckets": [
+    {
+      "binding": "MEDIA",
+      // Created by `pnpm stagekit setup` if it does not exist.
+      "bucket_name": "stagekit-media"
+    }
+  ]
+}

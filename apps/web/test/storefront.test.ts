@@ -1,0 +1,230 @@
+import { env, exports } from "cloudflare:workers";
+import { beforeEach, describe, expect, it } from "vitest";
+import { contrast, readableOn } from "../app/themes/color";
+import { purgePublicPage } from "../src/cache/public-page";
+import { createDb, createPage, createStudio, saveThemeSettings } from "../src/db/repo";
+import type { Section } from "../src/domain/section";
+
+const db = createDb(env.DB);
+const URL_ = "http://example.com/";
+const get = () => exports.default.fetch(URL_, { redirect: "manual" });
+
+async function seed(sections: Section[], theme?: Parameters<typeof saveThemeSettings>[2]) {
+  const studio = await createStudio(db, { handle: "demo", name: "Demo Studio" });
+  await createPage(db, studio.id, { title: "Demo Page", sections });
+  if (theme) await saveThemeSettings(db, studio.id, theme);
+}
+
+beforeEach(async () => {
+  await env.DB.exec("DELETE FROM studios");
+  await purgePublicPage(URL_);
+});
+
+const full: Section[] = [
+  { type: "profile", avatarKey: "avatars/a b.png", displayName: "Hana", bio: "はじめまして" },
+  {
+    type: "links",
+    items: [
+      { id: "1", label: "ブログ", url: "https://example.com/blog" },
+      { id: "2", label: "ショップ", url: "https://example.com/shop?a=1&b=2", color: "#0b2545" },
+    ],
+  },
+  {
+    type: "sns",
+    accounts: [
+      { platform: "x", url: "https://x.com/hana" },
+      { platform: "line", url: "https://line.me/R/ti/p/@hana" },
+    ],
+  },
+];
+
+describe("sections", () => {
+  it("3 種のセクションを順に描画する", async () => {
+    await seed(full);
+    const res = await get();
+    expect(res.status).toBe(200);
+    const html = await res.text();
+    expect(html).toContain('src="/media/avatars/a%20b.png"');
+    expect(html).toContain(">Hana</h1>");
+    expect(html).toContain("はじめまして");
+    expect(html).toContain('href="https://example.com/blog"');
+    expect(html).toContain('href="https://example.com/shop?a=1&amp;b=2"');
+    expect(html).toContain('aria-label="X"');
+    expect(html).toContain('aria-label="LINE"');
+    expect(html.indexOf("sk-soft-profile")).toBeLessThan(html.indexOf("sk-soft-links"));
+    expect(html.indexOf("sk-soft-links")).toBeLessThan(html.indexOf("sk-soft-sns"));
+  });
+
+  it("avatarKey が null なら img を出さず頭文字を出す", async () => {
+    await seed([{ type: "profile", avatarKey: null, displayName: "Hana", bio: "" }]);
+    const html = await (await get()).text();
+    expect(html).not.toContain("<img");
+    expect(html).toMatch(/sk-soft-avatar-placeholder[^>]*>H</);
+  });
+
+  it("sections が空でも 200 を返す", async () => {
+    await seed([]);
+    const res = await get();
+    expect(res.status).toBe(200);
+    expect(await res.text()).toContain("<title>Demo Page</title>");
+  });
+});
+
+describe("themes", () => {
+  const themes = [
+    { themeKey: "soft", className: "sk-soft", font: "Zen+Maru+Gothic" },
+    { themeKey: "editorial", className: "sk-ed", font: "Shippori+Mincho" },
+    { themeKey: "pop", className: "sk-pop", font: "Dela+Gothic+One" },
+  ] as const;
+
+  it.each(themes)("$themeKey は 3 種のセクションを描画し、Powered by の表記を出さない", async ({ themeKey, className }) => {
+    await seed(full, { themeKey, settings: {} });
+    const html = await (await get()).text();
+    expect(html).toContain(`class="${className}`);
+    expect(html).toContain(">Hana<");
+    expect(html).toContain('href="https://example.com/blog"');
+    expect(html).toContain("ブログ");
+    expect(html).toContain("ショップ");
+    expect(html).toContain("はじめまして");
+    expect(html).toContain('href="https://x.com/hana"');
+    expect(html).not.toContain("Powered by");
+  });
+
+  it.each(themes)("$themeKey は空のセクションでも描画できる", async ({ themeKey, className }) => {
+    await seed(
+      [
+        { type: "profile", avatarKey: null, displayName: "Hana", bio: "" },
+        { type: "links", items: [] },
+        { type: "sns", accounts: [] },
+      ],
+      { themeKey, settings: {} },
+    );
+    const res = await get();
+    expect(res.status).toBe(200);
+    const html = await res.text();
+    expect(html).toContain(`class="${className}`);
+    expect(html).not.toContain('aria-label="リンク"');
+    expect(html).not.toContain('aria-label="SNS"');
+  });
+
+  it.each(themes)("$themeKey は自分のフォントだけを読み込む", async ({ themeKey, font }) => {
+    await seed(full, { themeKey, settings: {} });
+    const html = await (await get()).text();
+    for (const other of themes) {
+      expect(html.includes(other.font)).toBe(other.font === font);
+    }
+    expect(html).toContain("display=swap");
+    expect(html).toContain('rel="preconnect"');
+  });
+
+  it("テーマ未設定なら soft で描画する", async () => {
+    await seed(full);
+    expect(await (await get()).text()).toContain('class="sk-soft"');
+  });
+});
+
+describe("リンクの色", () => {
+  const themeKeys = ["soft", "editorial", "pop"] as const;
+  const SHOP = "https://example.com/shop?a=1&amp;b=2";
+  // href -> inline style, for the links that have one.
+  const styled = (html: string) =>
+    Object.fromEntries(
+      [...html.matchAll(/<a [^>]*>/g)]
+        .map(([tag]) => [tag.match(/href="([^"]*)"/)![1]!, tag.match(/style="([^"]*)"/)?.[1]])
+        .filter(([, style]) => style),
+    );
+  const plain: Section[] = [{ type: "links", items: [{ id: "1", label: "ブログ", url: "https://example.com/blog" }] }];
+
+  it.each(themeKeys)("%s は色を持つリンクだけにその色と読める文字色を付ける", async (themeKey) => {
+    await seed(full, { themeKey, settings: {} });
+    expect(styled(await (await get()).text())).toEqual({ [SHOP]: "--sk-link-bg:#0b2545;--sk-link-fg:#ffffff" });
+  });
+
+  it.each(themeKeys)("%s はどこにも色がなければリンクの色を上書きしない", async (themeKey) => {
+    await seed(plain, { themeKey, settings: {} });
+    expect(await (await get()).text()).not.toContain("--sk-link-");
+  });
+
+  // Every 8th value per channel, so that the mid tones around the white/black crossover are covered.
+  it("どんな背景色でも文字とのコントラストは 4.5:1 以上", () => {
+    const steps = Array.from({ length: 33 }, (_, i) => Math.min(i * 8, 255).toString(16).padStart(2, "0"));
+    let worst = 21;
+    for (const r of steps) for (const g of steps) for (const b of steps) {
+      const bg = `#${r}${g}${b}`;
+      worst = Math.min(worst, contrast(bg, readableOn(bg)));
+    }
+    expect(worst).toBeGreaterThanOrEqual(4.5);
+  });
+});
+
+describe("プロフィールの文字の色", () => {
+  const themeKeys = ["soft", "editorial", "pop"] as const;
+  const profile = (textColor?: string): Section[] => [{ type: "profile", avatarKey: null, displayName: "Hana", bio: "はじめまして", textColor }];
+  // The text of each element that has its own style -> that style.
+  const styled = (html: string) =>
+    Object.fromEntries(
+      [...html.matchAll(/<(?:h1|p|div|header)[^>]* style="([^"]*)"[^>]*>([^<]*)/g)].map(([, style, text]) => [text!, style]),
+    );
+  const textsOf = (themeKey: string) => ["Hana", "はじめまして", ...(themeKey === "editorial" ? ["PROFILE"] : [])];
+
+  it.each(themeKeys)("%s は指定した色を表示名と紹介文（と見出し）にだけ付ける", async (themeKey) => {
+    await seed(profile("#ffe14d"), { themeKey, settings: {} });
+    expect(styled(await (await get()).text())).toEqual(Object.fromEntries(textsOf(themeKey).map((t) => [t, "color:#ffe14d"])));
+  });
+
+  it.each(themeKeys)("%s は指定がなければ文字の style を出さない", async (themeKey) => {
+    await seed(profile(), { themeKey, settings: {} });
+    expect(styled(await (await get()).text())).toEqual({});
+  });
+
+  // The shadow over a background image is dark, so a dark text color drops it.
+  it.each([
+    ["#1f4e79", "color:#1f4e79;text-shadow:none"],
+    ["#ffffff", "color:#ffffff"],
+  ])("背景画像の上でも %s を使う", async (color, style) => {
+    await seed(profile(color), { themeKey: "soft", settings: { background: { key: `backgrounds/${crypto.randomUUID()}.png`, dim: 30 } } });
+    expect(styled(await (await get()).text())).toMatchObject({ Hana: style, はじめまして: style });
+  });
+});
+
+describe("OGP", () => {
+  it("title / description / og / twitter の meta を出す", async () => {
+    await seed(full);
+    const html = await (await get()).text();
+    expect(html).toContain("<title>Hana</title>");
+    expect(html).toContain('<meta name="description" content="はじめまして"/>');
+    expect(html).toContain('<meta property="og:title" content="Hana"/>');
+    expect(html).toContain('<meta property="og:description" content="はじめまして"/>');
+    expect(html).toContain('<meta property="og:image" content="http://example.com/media/avatars/a%20b.png"/>');
+    expect(html).toContain('<meta property="og:url" content="http://example.com/"/>');
+    expect(html).toContain('<meta name="twitter:card" content="summary_large_image"/>');
+  });
+
+  it("アバターがなければ og:image を出さない", async () => {
+    await seed([{ type: "profile", avatarKey: null, displayName: "Hana", bio: "x" }]);
+    const html = await (await get()).text();
+    expect(html).not.toContain("og:image");
+    expect(html).toContain('content="summary"');
+  });
+});
+
+describe("cache", () => {
+  it("60 秒キャッシュし、purge すると作り直す", async () => {
+    await seed(full);
+    await get().then((r) => r.text());
+    await env.DB.exec("UPDATE pages SET title = 'x', sections = '[]'");
+    const cached = await (await get()).text();
+    expect(cached).toContain("Hana");
+    await purgePublicPage(URL_);
+    const fresh = await (await get()).text();
+    expect(fresh).not.toContain("Hana");
+  });
+
+  it("クエリ文字列違いは同じキーを使う", async () => {
+    await seed(full);
+    await get().then((r) => r.text());
+    await env.DB.exec("UPDATE pages SET sections = '[]'");
+    const res = await exports.default.fetch(`${URL_}?utm=1`);
+    expect(await res.text()).toContain("Hana");
+  });
+});

@@ -1,0 +1,46 @@
+{
+  "name": "@stagekit/web",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "react-router dev",
+    "build": "react-router build",
+    "preview": "pnpm build && wrangler dev",
+    "local:setup": "node dev/setup.ts",
+    "local": "react-router build && wrangler dev -c dev/gateway.jsonc -c dev/web.local.jsonc --persist-to .wrangler/dev",
+    "deploy": "pnpm build && wrangler deploy",
+    "typegen": "wrangler types && react-router typegen",
+    "db:generate": "drizzle-kit generate",
+    "db:migrate:local": "wrangler d1 migrations apply stagekit --local",
+    "db:seed": "wrangler d1 execute stagekit --local --file=./seed/seed.sql",
+    "typecheck": "pnpm typegen && tsc -b",
+    "test": "react-router build && vitest run && vitest run -c vitest.dom.config.ts"
+  },
+  "dependencies": {
+    "@shp/app-sdk": "workspace:*",
+    "drizzle-orm": "^0.45.4",
+    "hono": "^4.13.23",
+    "isbot": "^5.2.5",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "react-router": "^7.18.7",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@cloudflare/vite-plugin": "^1.72.1",
+    "@cloudflare/vitest-plugin": "^1.10.3",
+    "@react-router/dev": "^7.18.7",
+    "@tailwindcss/vite": "^4.3.5",
+    "@types/node": "^22.20.7",
+    "@types/react": "^19.2.0",
+    "@types/react-dom": "^19.2.0",
+    "drizzle-kit": "^0.31.11",
+    "happy-dom": "^21.0.4",
+    "tailwindcss": "^4.3.5",
+    "typescript": "^5.9.3",
+    "vite": "^7.0.0",
+    "vitest": "^4.1.0",
+    "wrangler": "^4.171.0"
+  }
+}

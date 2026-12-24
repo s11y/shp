@@ -1,0 +1,20 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "shp-gateway",
+  "main": "./src/index.ts",
+  "compatibility_date": "2026-11-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "observability": { "enabled": true },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "shp-gateway",
+      // Placeholder in the upstream repo. `shp setup` writes your account's D1 id here.
+      "database_id": "00000000-0000-0000-0000-000000000000",
+      "migrations_dir": "migrations"
+    }
+  ],
+  // One entry per installed app, binding `APP_<ID>` (id upper-cased, "-" -> "_").
+  // `shp install` generates these entries.
+  "services": []
+}

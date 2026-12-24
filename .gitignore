@@ -1,0 +1,14 @@
+node_modules
+.wrangler
+.react-router
+build
+dist
+.dev.vars
+.dev.vars.*
+!.dev.vars.example
+*.log
+.DS_Store
+worker-configuration.d.ts
+*.tsbuildinfo
+.shp/
+*.local.jsonc

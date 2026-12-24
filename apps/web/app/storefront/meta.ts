@@ -1,0 +1,37 @@
+import type { Section } from "../../src/domain/section";
+import { mediaPath } from "./media";
+
+export type PublicMeta = {
+  title: string;
+  description: string;
+  image: string | null;
+  url: string;
+};
+
+export function buildMeta(input: {
+  studioName: string;
+  pageTitle: string;
+  sections: Section[];
+  origin: string;
+}): PublicMeta {
+  const profile = input.sections.find((s) => s.type === "profile");
+  return {
+    title: profile?.displayName || input.pageTitle || input.studioName,
+    description: profile?.bio ?? "",
+    image: profile?.avatarKey ? `${input.origin}${mediaPath(profile.avatarKey)}` : null,
+    url: `${input.origin}/`,
+  };
+}
+
+export function metaTags(m: PublicMeta) {
+  return [
+    { title: m.title },
+    ...(m.description ? [{ name: "description", content: m.description }] : []),
+    { property: "og:type", content: "website" },
+    { property: "og:title", content: m.title },
+    ...(m.description ? [{ property: "og:description", content: m.description }] : []),
+    ...(m.image ? [{ property: "og:image", content: m.image }] : []),
+    { property: "og:url", content: m.url },
+    { name: "twitter:card", content: m.image ? "summary_large_image" : "summary" },
+  ];
+}

@@ -1,0 +1,5 @@
+# `pnpm --filter @stagekit/web local:setup` writes dev/.dev.vars (gitignored) with these keys, and
+# dev/web.local.jsonc with the matching public key.
+BETTER_AUTH_SECRET=dev-only-change-me-to-a-long-random-string
+SETUP_TOKEN=dev-only-setup-token
+IDENTITY_PRIVATE_KEY=

@@ -1,0 +1,34 @@
+{
+  "compilerOptions": {
+    "composite": true,
+    "strict": true,
+    "lib": ["DOM", "DOM.Iterable", "ES2022"],
+    "target": "ES2022",
+    "module": "ES2022",
+    "moduleResolution": "bundler",
+    "jsx": "react-jsx",
+    "types": ["vite/client", "@cloudflare/vitest-plugin/types"],
+    "rootDirs": [".", "./.react-router/types"],
+    "verbatimModuleSyntax": true,
+    "noUncheckedIndexedAccess": true,
+    "skipLibCheck": true,
+    "resolveJsonModule": true,
+    "esModuleInterop": true,
+    "isolatedModules": true,
+    "noEmit": true,
+    "allowImportingTsExtensions": true,
+    "paths": { "~/*": ["./app/*"] }
+  },
+  "include": [
+    "worker-configuration.d.ts",
+    ".react-router/types/**/*",
+    "app/**/*",
+    "src/**/*",
+    "workers/**/*",
+    "shp.app.ts",
+    "test/**/*",
+    "seed/**/*",
+    "vitest.config.ts",
+    "vitest.dom.config.ts"
+  ]
+}

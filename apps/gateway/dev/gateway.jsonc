@@ -1,0 +1,11 @@
+{
+  "name": "shp-gateway",
+  "main": "../src/index.ts",
+  "compatibility_date": "2026-11-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "d1_databases": [{ "binding": "DB", "database_name": "shp-gateway", "database_id": "00000000-0000-0000-0000-000000000000", "migrations_dir": "../migrations" }],
+  "services": [
+    { "binding": "APP_DUMMYA", "service": "shp-dummy-a" },
+    { "binding": "APP_DUMMYB", "service": "shp-dummy-b" }
+  ]
+}

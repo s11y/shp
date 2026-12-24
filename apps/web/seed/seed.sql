@@ -1,0 +1,4 @@
+-- Local development seed. Safe to run more than once.
+INSERT OR IGNORE INTO studios (id, handle, name, timezone) VALUES ('seed-studio', 'demo', 'Demo Studio', 'Asia/Tokyo');
+INSERT OR IGNORE INTO pages (id, studio_id, slug, title, sections, published_at) VALUES ('seed-page-home', 'seed-studio', '', 'Demo Studio', '[{"type":"profile","avatarKey":null,"displayName":"Demo Studio","bio":"Stagekit のデモ用プロフィールです。"},{"type":"links","items":[{"id":"link-1","label":"ウェブサイト","url":"https://example.com"},{"id":"link-2","label":"ブログ","url":"https://example.com/blog"}]},{"type":"sns","accounts":[{"platform":"x","url":"https://x.com/example"},{"platform":"instagram","url":"https://www.instagram.com/example"},{"platform":"youtube","url":"https://www.youtube.com/@example"}]}]', 1767225600000);
+INSERT OR IGNORE INTO themes_settings (studio_id, theme_key, settings) VALUES ('seed-studio', 'soft', '{}');

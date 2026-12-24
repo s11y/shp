@@ -1,0 +1,7 @@
+{
+  "id": "stagekit",
+  "name": "Stagekit",
+  "resources": { "d1": ["DB"], "r2": ["MEDIA"] },
+  "protected": ["/admin/**"],
+  "access": "members"
+}

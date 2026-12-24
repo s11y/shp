@@ -1,0 +1,20 @@
+{
+  "name": "@shp/cli",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "bin": { "shp": "./src/cli.ts" },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "node --test \"test/*.test.ts\""
+  },
+  "dependencies": {
+    "@shp/app-sdk": "workspace:*",
+    "better-auth": "^1.7.29",
+    "wrangler": "^4.171.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.7",
+    "typescript": "^5.9.3"
+  }
+}

@@ -1,0 +1,1 @@
+{ "name": "shp-dummy-a", "main": "../test/fixtures/echo-app.js", "compatibility_date": "2026-11-01", "vars": { "APP_NAME": "dummy-a" } }

@@ -1,0 +1,143 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import path from "node:path";
+import { test } from "node:test";
+import { domainAdd, install, remove, setup } from "../src/commands.ts";
+import { wranglerRunner } from "../src/runner.ts";
+import { appDir, creates, makeCtx, saved, tempDir } from "./helpers.ts";
+
+const SUB = "fake-account"; // FakeCloud's workers.dev subdomain, printed by its `wrangler deploy`
+
+async function ready(subdomain?: string) {
+  const t = makeCtx();
+  await setup(t.ctx, { workersDev: true, subdomain });
+  t.cloud.calls.length = 0;
+  return t;
+}
+
+const deployedNames = (t: Awaited<ReturnType<typeof ready>>) => t.cloud.calls.filter((a) => a[0] === "deploy").map((a) => JSON.parse(readFileSync(a[2]!, "utf8")).name);
+const hosts = (t: Awaited<ReturnType<typeof ready>>) => t.cloud.d1.get("shp-gateway")!.db.prepare("SELECT hostname, app_id, kind FROM app_hosts ORDER BY hostname").all().map((r) => ({ ...r }));
+
+test("setup --workers-dev: no routes, workers_dev on, GATEWAY_HOST from the subdomain read off the deploy output", async () => {
+  const t = makeCtx();
+  await setup(t.ctx, { workersDev: true });
+  const config = t.cloud.workers.get("shp-gateway")!.config;
+  assert.equal(config.workers_dev, true);
+  assert.deepEqual(config.routes, []);
+  assert.equal(config.vars.GATEWAY_HOST, `shp-gateway.${SUB}.workers.dev`);
+  assert.deepEqual(saved(t.cloud, "placement"), { mode: "workers-dev", workersSubdomain: SUB });
+  assert.equal(t.cloud.calls.filter((a) => a[0] === "deploy").length, 3, "one so secrets have a Worker, one to learn the subdomain, one with GATEWAY_HOST");
+  assert.ok(t.cloud.secrets.get("shp-gateway")!.has("BETTER_AUTH_SECRET"), "the gateway needs its Better Auth secret");
+  assert.ok(t.logs.some((l) => l.includes(`https://shp-gateway.${SUB}.workers.dev/_gateway/setup?token=`)));
+
+  t.cloud.calls.length = 0;
+  await setup(t.ctx, { workersDev: true });
+  assert.equal(t.cloud.calls.filter((a) => a[0] === "deploy").length, 1, "the subdomain is remembered");
+});
+
+test("--subdomain skips the probe deploy", async () => {
+  const t = makeCtx();
+  await setup(t.ctx, { workersDev: true, subdomain: "mine" });
+  assert.equal(t.cloud.calls.filter((a) => a[0] === "deploy").length, 1);
+  assert.equal(t.cloud.workers.get("shp-gateway")!.config.vars.GATEWAY_HOST, "shp-gateway.mine.workers.dev");
+});
+
+test("--workers-dev and --domain are mutually exclusive, and the mode cannot flip silently", async () => {
+  const t = makeCtx();
+  await assert.rejects(setup(t.ctx, { workersDev: true, domain: "apps.example.com" }), /cannot be used together/);
+  assert.deepEqual(t.cloud.calls, []);
+  await setup(t.ctx, { workersDev: true });
+  await assert.rejects(setup(t.ctx, { domain: "apps.example.com", zone: "example.com" }), /workers-dev mode/);
+});
+
+test("install deploys the app, then the gateway, then an entry Worker named <id> that forwards to the gateway", async () => {
+  const t = await ready();
+  await install(t.ctx, appDir());
+  assert.deepEqual(deployedNames(t), ["shp-dummy", "shp-gateway", "dummy"]);
+  assert.equal(t.cloud.workers.get("shp-dummy")!.config.workers_dev, false);
+  const entry = t.cloud.workers.get("dummy")!.config;
+  assert.equal(entry.workers_dev, true);
+  assert.deepEqual(entry.services, [{ binding: "GATEWAY", service: "shp-gateway" }]);
+  assert.equal(entry.routes, undefined);
+  assert.deepEqual(hosts(t), [{ hostname: `dummy.${SUB}.workers.dev`, app_id: "dummy", kind: "subdomain" }]);
+  assert.ok(t.logs.some((l) => l.includes(`Installed dummy: https://dummy.${SUB}.workers.dev`)));
+  const source = readFileSync(path.join(t.home, "apps", "dummy", "entry", "entry.js"), "utf8");
+  assert.match(source, /env\.GATEWAY\.fetch\(request\)/, "the request is passed on as it came in");
+
+  await install(t.ctx, appDir()); // converges
+  assert.deepEqual(hosts(t).length, 1);
+});
+
+test("delete removes the entry Worker too, and repeating is harmless", async () => {
+  const t = await ready();
+  await install(t.ctx, appDir());
+  remove(t.ctx, "dummy", {});
+  assert.ok(!t.cloud.workers.has("dummy") && !t.cloud.workers.has("shp-dummy"));
+  assert.deepEqual(hosts(t), []);
+  remove(t.ctx, "dummy", {});
+});
+
+test("an app id starting with shp- is refused (its entry Worker would collide with shp's own)", async () => {
+  const t = await ready();
+  await assert.rejects(install(t.ctx, appDir("shp-gateway")), /cannot start with "shp-"/);
+  assert.deepEqual(t.cloud.writes, []);
+});
+
+test("custom domains still work, workers.dev hostnames are refused for them", async () => {
+  const t = await ready();
+  await install(t.ctx, appDir());
+  domainAdd(t.ctx, "dummy", "hana.example");
+  assert.deepEqual(t.cloud.workers.get("shp-gateway")!.config.routes, [{ pattern: "hana.example", custom_domain: true }]);
+  assert.throws(() => domainAdd(t.ctx, "dummy", `x.${SUB}.workers.dev`), /workers\.dev/);
+});
+
+test("the generated entry and gateway configs pass `wrangler deploy --dry-run`", async () => {
+  const t = await ready();
+  await install(t.ctx, appDir());
+  for (const config of [path.join(t.home, "apps", "dummy", "entry", "wrangler.json"), path.join(t.home, "gateway", "wrangler.json")]) {
+    const res = wranglerRunner().wrangler(["deploy", "--dry-run", "--outdir", path.join(tempDir(), "out"), "-c", config]);
+    assert.ok(res.ok, res.out);
+  }
+});
+
+// ---------------------------------------------------------------- adopting existing resources
+
+test("--use-d1/--use-r2 bind existing resources: nothing is created, the choice sticks, purge keeps them", async () => {
+  const t = await ready();
+  t.cloud.wrangler(["d1", "create", "old-db"]);
+  t.cloud.wrangler(["r2", "bucket", "create", "old-files"]);
+  t.cloud.wrangler(["kv", "namespace", "create", "shp-dummy--cache"]);
+  t.cloud.calls.length = 0;
+
+  await install(t.ctx, appDir(), { adopt: { d1: { DB: "old-db" }, r2: { FILES: "old-files" } } });
+  assert.deepEqual(creates(t.cloud).map((a) => a.slice(0, 3).join(" ")), []);
+  const cfg = t.cloud.workers.get("shp-dummy")!.config;
+  assert.deepEqual(cfg.d1_databases.map((d: any) => d.database_name), ["old-db"]);
+  assert.deepEqual(cfg.r2_buckets, [{ binding: "FILES", bucket_name: "old-files" }]);
+  assert.ok(!t.cloud.d1.has("shp-dummy--db") && !t.cloud.r2.has("shp-dummy--files"));
+
+  await install(t.ctx, appDir()); // no flags: the recorded adoption is used again
+  assert.ok(!t.cloud.d1.has("shp-dummy--db") && !t.cloud.r2.has("shp-dummy--files"));
+
+  remove(t.ctx, "dummy", { purge: true });
+  assert.ok(t.cloud.d1.has("old-db") && t.cloud.r2.has("old-files"), "adopted resources survive --purge");
+  assert.ok(!t.cloud.kv.has("shp-dummy--cache"), "shp's own resource is purged");
+  assert.ok(t.logs.some((l) => l.includes("Kept D1 old-db: adopted")));
+  assert.ok(t.logs.some((l) => l.includes("Kept R2 old-files: adopted")));
+});
+
+test("adopting something that does not exist, or a binding the app lacks, changes nothing", async () => {
+  const t = await ready();
+  await assert.rejects(install(t.ctx, appDir(), { adopt: { d1: { DB: "missing" } } }), /does not exist/);
+  assert.deepEqual(creates(t.cloud), []);
+  assert.deepEqual(t.cloud.workers.has("shp-dummy"), false);
+  await assert.rejects(install(t.ctx, appDir(), { adopt: { d1: { NOPE: "x" } } }), /declares no D1 binding NOPE/);
+});
+
+test("the first setup deploys the gateway before putting its secrets", async () => {
+  const t = makeCtx();
+  await setup(t.ctx, { workersDev: true, subdomain: "mine" });
+  const firstDeploy = t.cloud.calls.findIndex((a) => a[0] === "deploy");
+  const firstPut = t.cloud.calls.findIndex((a) => a[0] === "secret" && a[1] === "put");
+  assert.ok(firstDeploy >= 0 && firstDeploy < firstPut);
+});
