@@ -68,7 +68,32 @@ describe("ほかの色のパネル", () => {
     expect(code()).toBe("#b4533a");
   });
 
+  const mode = (label: string) => act(async () => [...document.querySelectorAll("button")].find((b) => b.textContent === label)!.click());
+
+  it("一覧から選んだ色を、自由に選ぶ側で調整できる", async () => {
+    await click("色 一覧 #590000");
+    expect(color).toBe("#590000");
+    expect($("色 一覧 #590000").getAttribute("aria-pressed")).toBe("true");
+    await mode("自由に選ぶ");
+    await type("色 明るさ", "100");
+    expect(color).toBe("#ff0000");
+  });
+
+  it("一覧は矢印キーで上下左右に動き、端では止まる", async () => {
+    const press = (key: string) => act(async () => document.activeElement!.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true })));
+    const first = $("色 一覧 #ffffff");
+    await act(async () => first.focus());
+    await press("ArrowUp");
+    expect(document.activeElement).toBe(first);
+    await press("ArrowDown");
+    expect(document.activeElement).toBe($("色 一覧 #590000"));
+    await press("ArrowRight");
+    await press("ArrowUp");
+    expect(document.activeElement).toBe($("色 一覧 #e8e8e8"));
+  });
+
   it("白のまま選んだ色あいを、鮮やかさを上げるときに使う", async () => {
+    await mode("自由に選ぶ");
     await type("色 色あい", "240");
     expect(color).toBeUndefined();
     await type("色 鮮やかさ", "100");
