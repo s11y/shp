@@ -27,17 +27,18 @@ export const popSections: SectionComponents = {
   profile({ section, avatarSrc }) {
     const src = avatarSrc !== undefined ? avatarSrc : section.avatarKey ? mediaPath(section.avatarKey) : null;
     const initial = Array.from(section.displayName)[0] ?? "";
+    if (!src && !section.displayName && !section.bio) return null;
     const textStyle = textColorStyle(section.textColor);
     return (
       <header className="sk-pop-profile">
         {src ? (
           <img className="sk-pop-avatar" src={src} alt={section.displayName} width={96} height={96} fetchPriority="high" />
-        ) : (
+        ) : initial ? (
           <div className="sk-pop-avatar sk-pop-avatar-placeholder" aria-hidden="true">
             {initial}
           </div>
-        )}
-        <h1 className="sk-pop-name" style={textStyle}>{section.displayName}</h1>
+        ) : null}
+        {section.displayName ? <h1 className="sk-pop-name" style={textStyle}>{section.displayName}</h1> : null}
         {section.bio ? <p className="sk-pop-bio" style={textStyle}>{section.bio}</p> : null}
       </header>
     );

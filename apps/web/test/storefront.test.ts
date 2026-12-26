@@ -287,6 +287,44 @@ describe("ボタンのデザイン", () => {
   });
 });
 
+describe("表示名が空のプロフィール", () => {
+  const themeKeys = ["soft", "editorial", "pop"] as const;
+  const unnamed = (rest: { avatarKey?: string; bio?: string }): Section[] => [
+    { type: "profile", avatarKey: null, displayName: "", bio: "", ...rest },
+  ];
+  const htmlOf = async (themeKey: (typeof themeKeys)[number], sections: Section[]) => {
+    await seed(sections, { themeKey, settings: {} });
+    return (await get()).text();
+  };
+
+  it.each(themeKeys)("%s は名前の見出しも頭文字の丸も出さず、紹介文を出す", async (themeKey) => {
+    const html = await htmlOf(themeKey, unnamed({ bio: "はじめまして" }));
+    expect(html).toContain(">はじめまして</p>");
+    expect(html).not.toContain("<h1");
+    expect(html).not.toContain("avatar-placeholder");
+  });
+
+  it.each(themeKeys)("%s はアバターがあれば出す", async (themeKey) => {
+    const html = await htmlOf(themeKey, unnamed({ avatarKey: "avatars/a.png" }));
+    expect(html).toContain('src="/media/avatars/a.png"');
+    expect(html).not.toContain("<h1");
+  });
+
+  it.each(themeKeys)("%s は全部空ならプロフィールの枠ごと出さない", async (themeKey) => {
+    const html = await htmlOf(themeKey, unnamed({}));
+    expect(html).not.toContain("<header");
+    expect(html).not.toContain("PROFILE");
+  });
+
+  // The page title starts as the operator's account name.
+  it("title はホスト名になり、ページのタイトルを出さない", async () => {
+    const html = await htmlOf("soft", unnamed({}));
+    expect(html).toContain("<title>example.com</title>");
+    expect(html).toContain('<meta property="og:title" content="example.com"/>');
+    expect(html).not.toContain("Demo Page");
+  });
+});
+
 describe("プロフィールの文字の色", () => {
   const themeKeys = ["soft", "editorial", "pop"] as const;
   const profile = (textColor?: string): Section[] => [{ type: "profile", avatarKey: null, displayName: "Hana", bio: "はじめまして", textColor }];

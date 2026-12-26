@@ -24,17 +24,18 @@ export const softSections: SectionComponents = {
   profile({ section, avatarSrc }) {
     const src = avatarSrc !== undefined ? avatarSrc : section.avatarKey ? mediaPath(section.avatarKey) : null;
     const initial = Array.from(section.displayName)[0] ?? "";
+    if (!src && !section.displayName && !section.bio) return null;
     const textStyle = textColorStyle(section.textColor);
     return (
       <header className="sk-soft-profile">
         {src ? (
           <img className="sk-soft-avatar" src={src} alt={section.displayName} width={104} height={104} fetchPriority="high" />
-        ) : (
+        ) : initial ? (
           <div className="sk-soft-avatar sk-soft-avatar-placeholder" aria-hidden="true">
             {initial}
           </div>
-        )}
-        <h1 className="sk-soft-name" style={textStyle}>{section.displayName}</h1>
+        ) : null}
+        {section.displayName ? <h1 className="sk-soft-name" style={textStyle}>{section.displayName}</h1> : null}
         {section.bio ? <p className="sk-soft-bio" style={textStyle}>{section.bio}</p> : null}
       </header>
     );

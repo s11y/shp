@@ -42,6 +42,20 @@ beforeEach(async () => {
   await get("/admin", auth);
 });
 
+describe("表示名", () => {
+  it.each(["", "  "])("空（%j）でも保存できる", async (displayName) => {
+    await save({ displayName: "Hana" });
+    await save({ displayName });
+    expect((await storedSections())[0]).toMatchObject({ type: "profile", displayName: "" });
+  });
+
+  it("101 文字は保存できず、入力欄にエラーが出る", async () => {
+    const html = await (await save({ displayName: "あ".repeat(101) })).text();
+    expect(html).toContain('id="displayName-error"');
+    expect(await storedSections()).toEqual([]);
+  });
+});
+
 describe("リンクの検証", () => {
   it("不正な URL は保存されず、その入力欄にエラーが出る", async () => {
     const res = await save({ blocks: [asLink({ id: "a", label: "ブログ", url: "not a url" })] });
@@ -563,7 +577,7 @@ describe("操作の結果の通知（フラッシュ）", () => {
   });
 
   it.each([
-    ["ページ", "/admin.data?index", profile(""), "入力内容を確認してください。"],
+    ["ページ", "/admin.data?index", profile("あ".repeat(101)), "入力内容を確認してください。"],
     ["テーマ", "/admin/theme.data", new URLSearchParams({ themeKey: "neon" }), "入力内容を確認してください。"],
     ["読み取れないフォーム", "/admin.data?index", new FormData(), "フォームの内容を読み取れませんでした"],
   ])("%s が保存できないと error を返す", async (_, path, body, message) => {
