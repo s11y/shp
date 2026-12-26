@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createDb, createPage, createStudio, saveThemeSettings } from "../src/db/repo";
 import type { Section } from "../src/domain/section";
 import { ClickTarget } from "../src/domain/stats";
-import { base, resetDb } from "./helpers";
+import { base, get, identityHeaders, resetDb } from "./helpers";
 import { UA } from "./user-agents";
 
 const db = createDb(env.DB);
@@ -110,5 +110,66 @@ describe("クリックの記録", () => {
       ["link:shop", "https://example.com/shop?openExternalBrowser=1"],
       ["sns:x", "https://x.com/hana"],
     ]);
+  });
+});
+
+describe("管理画面のアクセス", () => {
+  const HOUR = 3_600_000;
+  const store = (daysAgo: number, kind: "view" | "click", target: string, count: number) =>
+    env.DB.prepare("INSERT INTO page_stats (hour, kind, target, count) VALUES (?, ?, ?, ?)")
+      .bind(Math.floor((Date.now() - daysAgo * 24 * HOUR) / HOUR), kind, target, count)
+      .run();
+
+  const admin = async (query = "") => {
+    const res = await get(`/admin/stats${query}`, await identityHeaders("member"));
+    expect(res.status).toBe(200);
+    return res.text();
+  };
+  const totals = (html: string) =>
+    Object.fromEntries([...html.matchAll(/<dt[^>]*>([^<]*)<\/dt><dd[^>]*>([^<]*)<\/dd>/g)].map(([, label, value]) => [label, value]));
+  const linkRows = (html: string) => [...html.matchAll(/<th scope="row"[^>]*>([^<]*)<\/th><td[^>]*>([^<]*)<\/td>/g)].map(([, label, value]) => [label, value]);
+  const dailyViews = (html: string) => [...html.matchAll(/<li[^>]*><time [^>]*>[^<]*<\/time>.*?<span[^>]*>([\d,]+)<\/span><\/li>/g)].map(([, value]) => value);
+
+  it("閲覧数とクリック数を今のリンク名と SNS 名で出し、消えたリンクは 1 行にまとめる", async () => {
+    await store(0, "view", "", 1234);
+    await store(10, "view", "", 5);
+    await store(40, "view", "", 999);
+    await store(0, "click", "link:shop", 3);
+    await store(10, "click", "sns:x", 2);
+    await store(0, "click", "link:removed", 4);
+    await store(0, "click", "sns:line", 1);
+
+    const month = await admin();
+    expect(totals(month)).toEqual({ 閲覧数: "1,239", クリック数: "10" });
+    expect(linkRows(month)).toEqual([
+      ["ブログ", "0"],
+      ["ショップ", "3"],
+      ["X", "2"],
+      ["削除したリンク", "5"],
+    ]);
+    expect(dailyViews(month)).toHaveLength(30);
+    // Newest first.
+    expect(dailyViews(month)[0]).toBe("1,234");
+    expect(dailyViews(month)[10]).toBe("5");
+
+    const week = await admin("?days=7");
+    expect(totals(week)).toEqual({ 閲覧数: "1,234", クリック数: "8" });
+    expect(dailyViews(week)).toHaveLength(7);
+  });
+
+  it("記録がなければ 0 を出す", async () => {
+    const html = await admin();
+    expect(totals(html)).toEqual({ 閲覧数: "0", クリック数: "0" });
+    expect(linkRows(html)).toEqual([
+      ["ブログ", "0"],
+      ["ショップ", "0"],
+      ["X", "0"],
+    ]);
+  });
+
+  it("本人情報が無ければ見られない", async () => {
+    await store(0, "view", "", 1);
+    expect((await get("/admin/stats")).status).toBe(401);
+    expect((await get("/admin/stats.data")).status).toBe(401);
   });
 });
