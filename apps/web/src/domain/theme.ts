@@ -2,7 +2,7 @@ import { z } from "zod";
 
 export const HexColor = z.string().regex(/^#[0-9a-fA-F]{6}$/, "#rrggbb 形式で指定してください");
 
-export const THEME_KEYS = ["soft", "editorial", "pop"] as const;
+export const THEME_KEYS = ["soft", "editorial", "pop", "mono"] as const;
 export const ThemeKey = z.enum(THEME_KEYS, { error: "テーマを選んでください" });
 export type ThemeKey = z.infer<typeof ThemeKey>;
 

@@ -78,6 +78,7 @@ describe("themes", () => {
     soft: "Zen+Maru+Gothic",
     editorial: "Shippori+Mincho",
     pop: "Dela+Gothic+One",
+    mono: "IBM+Plex+Sans+JP",
   };
   const themes = THEME_KEYS.map((themeKey) => ({ themeKey, className: THEME_CLASSES[themeKey], font: ownFonts[themeKey] }));
 
@@ -272,7 +273,7 @@ describe("ボタンのデザイン", () => {
 
   it.each(themes)("$themeKey は淡い色のリンクの枠線の色を、ページの上で読める濃さにする", async ({ themeKey }) => {
     // What each theme's CSS paints the page; for a gradient, the spot that text is hardest to read on.
-    const pages: Record<ThemeKey, string> = { soft: "#fbf6f0", editorial: "#f5f3ee", pop: "#ffe14d" };
+    const pages: Record<ThemeKey, string> = { soft: "#fbf6f0", editorial: "#f5f3ee", pop: "#ffe14d", mono: "#ffffff" };
     const colors = ["#ffffff", "#ffe14d", "#a8e6cf", "#ffc6d9", "#b4533a", "#808080"];
     const blocks = colors.map((color, i) => ({ kind: "link" as const, id: String(i), label: color, url: "https://example.com", color }));
     await seed([{ type: "blocks", blocks }], { themeKey, settings: { buttonFill: "outline" } });

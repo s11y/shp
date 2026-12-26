@@ -1,5 +1,6 @@
 import type { ThemeKey } from "../../src/domain/theme";
 import { EditorialPage, editorialSections } from "./editorial";
+import { MonoPage, monoSections } from "./mono";
 import { PAGE_COLORS } from "./page-vars";
 import { PopPage, popSections } from "./pop";
 import { SoftPage, softSections } from "./soft";
@@ -41,5 +42,16 @@ export const THEMES: Record<ThemeKey, ThemeDefinition> = {
       "https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=Zen+Kaku+Gothic+New:wght@500;700;900&display=swap",
     Page: PopPage,
     Sections: popSections,
+  },
+  mono: {
+    label: "モノクロ",
+    colorPresets: ["#111111", "#6E6E6E", "#E6E6E6"],
+    textPresets: ["#555555", "#1F3A5F", "#7A2E2E"],
+    linkDefault: "#ffffff",
+    background: PAGE_COLORS.mono,
+    textDefault: "#111111",
+    fontsHref: "https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+JP:wght@400;500;600&display=swap",
+    Page: MonoPage,
+    Sections: monoSections,
   },
 };
