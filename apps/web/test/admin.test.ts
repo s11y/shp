@@ -236,6 +236,28 @@ describe("テーマ", () => {
     expect(await storedTheme()).toEqual(before);
   });
 
+  it("選んだフォントを保存して公開ページに使い、テーマの標準に戻すと消える", async () => {
+    await save({ displayName: "Hana" });
+    expect(await (await post({ themeKey: "pop", font: "klee-one" })).text()).toContain("保存しました");
+    expect((await storedTheme())?.settings).toBe('{"font":"klee-one"}');
+    expect(await publicPage()).toContain("family=Klee+One");
+    // A form without the field keeps the choice.
+    await post({ themeKey: "soft" });
+    expect((await storedTheme())?.settings).toBe('{"font":"klee-one"}');
+    await post({ themeKey: "soft", font: "" });
+    expect((await storedTheme())?.settings).toBe("{}");
+    expect(await publicPage()).not.toContain("family=Klee+One");
+  });
+
+  it("知らないフォントは拒否し、保存済みの値を変えない", async () => {
+    await save({ displayName: "Hana" });
+    await post({ themeKey: "soft", font: "klee-one" });
+    const before = await storedTheme();
+    const res = await post({ themeKey: "pop", font: "comic-sans" });
+    expect(await res.text()).toContain("フォントを選んでください");
+    expect(await storedTheme()).toEqual(before);
+  });
+
   it("管理画面のテーマ選択は 3 つのテーマをラジオで出す", async () => {
     const html = await (await exports.default.fetch(`${base}/admin/theme`, { headers: auth })).text();
     for (const key of ["soft", "editorial", "pop"]) expect(html).toContain(`value="${key}"`);

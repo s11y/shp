@@ -1,10 +1,11 @@
 .sk-ed {
   --sk-accent: #9a3b2e;
-  --sk-ed-serif: "Shippori Mincho", "Hiragino Mincho ProN", "Yu Mincho", serif;
+  --sk-font-display: "Shippori Mincho", "Hiragino Mincho ProN", "Yu Mincho", serif;
+  --sk-font-body: "Noto Sans JP", "Hiragino Sans", "Yu Gothic", sans-serif;
   min-height: 100dvh;
   background: #f5f3ee;
   color: #1a1a1a;
-  font-family: "Noto Sans JP", "Hiragino Sans", "Yu Gothic", sans-serif;
+  font-family: var(--sk-font-body);
   -webkit-text-size-adjust: 100%;
 }
 
@@ -48,7 +49,7 @@
   align-items: center;
   justify-content: center;
   background: #d9d4ca;
-  font-family: var(--sk-ed-serif);
+  font-family: var(--sk-font-display);
   font-size: 40px;
   font-weight: 800;
   text-transform: uppercase;
@@ -57,7 +58,7 @@
 .sk-ed-name {
   margin: 0;
   min-width: 0;
-  font-family: var(--sk-ed-serif);
+  font-family: var(--sk-font-display);
   font-size: 34px;
   font-weight: 800;
   line-height: 1.1;
@@ -66,7 +67,7 @@
 
 .sk-ed-bio {
   margin: 0;
-  font-family: var(--sk-ed-serif);
+  font-family: var(--sk-font-display);
   font-size: 16px;
   font-weight: 600;
   line-height: 1.9;
@@ -86,7 +87,7 @@
   margin: 0;
   padding: 28px var(--sk-link-pad, 0) 10px;
   border-bottom: 1px solid #1a1a1a;
-  font-family: var(--sk-ed-serif);
+  font-family: var(--sk-font-display);
   font-size: 20px;
   font-weight: 800;
   line-height: 1.5;

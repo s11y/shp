@@ -8,9 +8,12 @@ import {
   Background,
   DEFAULT_BACKGROUND_DIM,
   DEFAULT_THEME,
+  FONT_KEYS,
+  type FontKey,
   MAX_BACKGROUND_DIM,
   THEME_KEYS,
   ThemeKey,
+  ThemeSettings,
 } from "../../src/domain/theme";
 import { checkImage, deleteImage, putImage } from "../../src/storage/r2";
 import { rejected, saved, useFlash, type FieldErrors } from "../admin/flash";
@@ -20,15 +23,18 @@ import { resizeBackground } from "../lib/resize-image";
 import { mediaPath } from "../storefront/media";
 import { THEMES } from "../themes";
 import { PreviewFrame } from "../components/preview";
+import { FONTS, sampleFontsHref, sampleFontStyle } from "../themes/fonts";
 import { ThemedPage } from "../themes/themed-page";
 import type { Route } from "./+types/admin.theme";
 
 const PAGE_WIDTH = 390;
 const THUMB_HEIGHT = 460;
+const FONT_SAMPLE = "あア亜 Aa";
 
 const ThemeForm = z.object({
   themeKey: ThemeKey,
   dim: Background.shape.dim,
+  font: ThemeSettings.shape.font,
 });
 
 // Draws the page at phone width and scales it down to whatever width the card has.
@@ -81,12 +87,15 @@ export async function action({ request, context }: Route.ActionArgs) {
   const form = await request.formData();
   const db = createDb(env.DB);
   // The current key comes from the database, never from the client.
-  const current = (await getThemeSettings(db, studioId))?.settings.background;
+  const settings = (await getThemeSettings(db, studioId))?.settings;
+  const current = settings?.background;
 
   const errors: FieldErrors = {};
   const parsed = ThemeForm.safeParse({
     themeKey: String(form.get("themeKey") ?? ""),
     dim: form.has("dim") ? Number(form.get("dim")) : (current?.dim ?? DEFAULT_BACKGROUND_DIM),
+    // The empty value is the choice of the theme's own fonts.
+    font: form.has("font") ? String(form.get("font")) || undefined : settings?.font,
   });
   if (!parsed.success) {
     for (const issue of parsed.error.issues) (errors[String(issue.path.at(-1))] ??= []).push(issue.message);
@@ -96,13 +105,13 @@ export async function action({ request, context }: Route.ActionArgs) {
   if (checked && !checked.ok) errors.background = [checked.error];
   if (!parsed.success || Object.keys(errors).length > 0) return rejected(errors);
 
-  const { themeKey, dim } = parsed.data;
+  const { themeKey, dim, font } = parsed.data;
   const newKey = checked?.ok ? await putImage(env.MEDIA, "backgrounds", checked) : null;
   const key = newKey ?? (form.has("removeBackground") ? undefined : current?.key);
   try {
     await saveThemeSettings(db, studioId, {
       themeKey,
-      settings: { background: key ? { key, dim } : undefined },
+      settings: { background: key ? { key, dim } : undefined, font },
     });
   } catch (error) {
     await deleteImage(env.MEDIA, newKey);
@@ -117,10 +126,13 @@ export async function action({ request, context }: Route.ActionArgs) {
 
 const card = "rounded-xl border border-[#e5e5e5] bg-white p-5";
 const heading = "text-base font-bold text-[#111111]";
+const choice =
+  "flex min-w-0 cursor-pointer flex-col items-center rounded-xl border border-[#e5e5e5] bg-[#f5f5f5] p-3 has-[:checked]:border-[#111111] has-[:checked]:ring-1 has-[:checked]:ring-[#111111] has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-[#111111]";
 
 export default function AdminTheme({ loaderData, actionData }: Route.ComponentProps) {
   const { sections } = loaderData;
   const [themeKey, setThemeKey] = useState<ThemeKey>(loaderData.theme.themeKey);
+  const [font, setFont] = useState<FontKey | undefined>(loaderData.theme.settings.font);
   const savedBackground = loaderData.theme.settings.background;
   const image = useImagePick(resizeBackground);
   const [removing, setRemoving] = useState(false);
@@ -129,6 +141,7 @@ export default function AdminTheme({ loaderData, actionData }: Route.ComponentPr
   const background = imageSrc ? { src: imageSrc, dim } : null;
   const dirty =
     themeKey !== loaderData.theme.themeKey ||
+    font !== loaderData.theme.settings.font ||
     image.picked !== null ||
     removing ||
     (savedBackground !== undefined && dim !== savedBackground.dim);
@@ -161,10 +174,7 @@ export default function AdminTheme({ loaderData, actionData }: Route.ComponentPr
             </h2>
             <div className="mt-4 grid grid-cols-[repeat(auto-fill,minmax(130px,1fr))] gap-3">
               {THEME_KEYS.map((key) => (
-                <label
-                  key={key}
-                  className="flex min-w-0 cursor-pointer flex-col items-center gap-3 rounded-xl border border-[#e5e5e5] bg-[#f5f5f5] p-3 has-[:checked]:border-[#111111] has-[:checked]:ring-1 has-[:checked]:ring-[#111111] has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-[#111111]"
-                >
+                <label key={key} className={`${choice} gap-3`}>
                   <input
                     type="radio"
                     name="themeKey"
@@ -174,13 +184,37 @@ export default function AdminTheme({ loaderData, actionData }: Route.ComponentPr
                     className="sr-only"
                   />
                   <Thumbnail>
-                    <ThemedPage theme={{ themeKey: key, settings: {} }} sections={sections} background={background} embedded />
+                    <ThemedPage theme={{ themeKey: key, settings: { font } }} sections={sections} background={background} embedded />
                   </Thumbnail>
                   <span className="text-sm font-medium">{THEMES[key].label}</span>
                 </label>
               ))}
             </div>
             {errors.themeKey ? <p className="mt-2 text-sm text-red-700">{errors.themeKey.join(" ")}</p> : null}
+          </fieldset>
+
+          <fieldset className={card}>
+            <legend className="sr-only">フォント</legend>
+            <h2 className={heading} aria-hidden="true">
+              フォント
+            </h2>
+            <link rel="stylesheet" href={sampleFontsHref(FONT_SAMPLE)} precedence="default" />
+            <div className="mt-4 grid grid-cols-[repeat(auto-fill,minmax(130px,1fr))] gap-3">
+              <label className={`${choice} min-h-24 justify-center text-center`}>
+                <input type="radio" name="font" value="" checked={font === undefined} onChange={() => setFont(undefined)} className="sr-only" />
+                <span className="text-sm font-medium">テーマの標準</span>
+              </label>
+              {FONT_KEYS.map((key) => (
+                <label key={key} className={`${choice} min-h-24 justify-center gap-1 text-center`}>
+                  <input type="radio" name="font" value={key} checked={font === key} onChange={() => setFont(key)} className="sr-only" />
+                  <span aria-hidden="true" className="text-2xl whitespace-nowrap" style={sampleFontStyle(FONTS[key])}>
+                    {FONT_SAMPLE}
+                  </span>
+                  <span className="text-sm">{FONTS[key].label}</span>
+                </label>
+              ))}
+            </div>
+            {errors.font ? <p className="mt-2 text-sm text-red-700">{errors.font.join(" ")}</p> : null}
           </fieldset>
 
           <fieldset className={card}>
@@ -237,7 +271,7 @@ export default function AdminTheme({ loaderData, actionData }: Route.ComponentPr
         </div>
 
         <div className="min-w-0 max-w-85 flex-[1_1_300px]">
-          <PreviewFrame theme={{ themeKey, settings: {} }} sections={sections} background={background} />
+          <PreviewFrame theme={{ themeKey, settings: { font } }} sections={sections} background={background} />
         </div>
       </div>
     </Form>

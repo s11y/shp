@@ -1,11 +1,13 @@
 .sk-pop {
   --sk-accent: #ffe14d;
   --sk-pop-ink: #111;
-  --sk-pop-display: "Dela Gothic One", "Hiragino Sans", "Noto Sans JP", sans-serif;
+  --sk-font-display: "Dela Gothic One", "Hiragino Sans", "Noto Sans JP", sans-serif;
+  --sk-font-display-weight: 400;
+  --sk-font-body: "Zen Kaku Gothic New", "Hiragino Sans", "Noto Sans JP", sans-serif;
   min-height: 100dvh;
   background: var(--sk-accent);
   color: var(--sk-pop-ink);
-  font-family: "Zen Kaku Gothic New", "Hiragino Sans", "Noto Sans JP", sans-serif;
+  font-family: var(--sk-font-body);
   -webkit-text-size-adjust: 100%;
 }
 
@@ -51,16 +53,17 @@
   background: #ff6b9a;
   color: var(--sk-pop-ink);
   text-shadow: none;
-  font-family: var(--sk-pop-display);
+  font-family: var(--sk-font-display);
+  font-weight: var(--sk-font-display-weight);
   font-size: 40px;
   text-transform: uppercase;
 }
 
 .sk-pop-name {
   margin: 4px 0 0;
-  font-family: var(--sk-pop-display);
+  font-family: var(--sk-font-display);
   font-size: 30px;
-  font-weight: 400;
+  font-weight: var(--sk-font-display-weight);
   letter-spacing: 0.02em;
   text-align: center;
   overflow-wrap: anywhere;
