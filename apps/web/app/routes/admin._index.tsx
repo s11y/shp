@@ -367,7 +367,6 @@ export default function AdminIndex({ loaderData, actionData }: Route.ComponentPr
               name="文字の色"
               color={state.textColor}
               defaultColor={loaderData.theme.settings.background ? "#ffffff" : theme.textDefault}
-              presets={theme.textPresets}
               warning={hardToRead ? "文字の色が背景に近く、読みにくくなります" : undefined}
               errors={errors.textColor}
               onChange={(textColor) => patch({ textColor })}

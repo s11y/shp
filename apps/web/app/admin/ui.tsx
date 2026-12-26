@@ -52,17 +52,3 @@ export function PageHeader({ title, dirty, saving, disabled }: { title: string; 
     </header>
   );
 }
-
-// A round preset in a color choice.
-export function ColorSwatch({ color, label, selected, onSelect }: { color: string; label: string; selected: boolean; onSelect: () => void }) {
-  return (
-    <button
-      type="button"
-      aria-label={label}
-      aria-pressed={selected}
-      onClick={onSelect}
-      style={{ background: color }}
-      className={`size-9 cursor-pointer rounded-full border border-[#e5e5e5] aria-pressed:ring-2 aria-pressed:ring-[#111111] aria-pressed:ring-offset-2 ${focusRing}`}
-    />
-  );
-}

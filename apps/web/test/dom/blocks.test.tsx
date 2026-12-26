@@ -126,8 +126,17 @@ describe("コンテンツの編集", () => {
 });
 
 describe("リンクの文字の色", () => {
-  const swatch = (group: "ボタンの色" | "文字の色", color: string) => click(`[aria-label="ブログの${group} ${color}"]`);
-  const textChoice = () => $('[role="group"][aria-label="ブログの文字の色"]');
+  const choice = (group: "ボタンの色" | "文字の色") => $(`[role="group"][aria-label="ブログの${group}"]`);
+  // Opens the panel from the color's circle, unless it is open, and types the code.
+  async function pick(group: "ボタンの色" | "文字の色", color: string) {
+    const circle = choice(group).querySelector("button")!;
+    if (circle.getAttribute("aria-expanded") === "false") await act(async () => circle.click());
+    const code = `[aria-label="ブログの${group} カラーコード"]`;
+    await act(async () => $(code).focus());
+    await type(code, color);
+    await act(async () => $(code).blur());
+  }
+  const textChoice = () => choice("文字の色");
   const defaultSwatch = () => textChoice().querySelector("button")!.getAttribute("aria-label");
   const warning = () => textChoice().querySelector('[role="status"]')?.textContent;
   const previewStyle = () => $("section[aria-label='プレビュー'] a").getAttribute("style");
@@ -136,30 +145,31 @@ describe("リンクの文字の色", () => {
   it("ボタンの色と別に選べて、プレビューと送信内容にすぐ出て、標準に戻すと消える", async () => {
     await open();
     expect(defaultSwatch()).toBe("ブログの文字の色 #3b2f2a");
-    await swatch("ボタンの色", "#B4533A");
+    await pick("ボタンの色", "#b4533a");
     // The default is what the page would pick to read on this button.
     expect(defaultSwatch()).toBe("ブログの文字の色 #ffffff");
-    await swatch("文字の色", "#111111");
-    expect(payload()[0]).toMatchObject({ color: "#B4533A", textColor: "#111111" });
+    await pick("文字の色", "#111111");
+    expect(payload()[0]).toMatchObject({ color: "#b4533a", textColor: "#111111" });
     expect(previewStyle()).toContain("--sk-link-text: #111111");
 
-    await swatch("文字の色", "#ffffff");
+    await click('[aria-label="ブログの文字の色 標準に戻す"]');
+    expect(defaultSwatch()).toBe("ブログの文字の色 #ffffff");
     expect(payload()[0]).not.toHaveProperty("textColor");
     expect(previewStyle()).not.toContain("--sk-link-text");
 
-    await swatch("文字の色", "#111111");
+    await pick("文字の色", "#111111");
     await click('[data-row="blog"] [data-edit]');
-    expect($('[data-row="blog"] [role="img"]').getAttribute("aria-label")).toBe("リンク 色 #B4533A 文字の色 #111111");
+    expect($('[data-row="blog"] [role="img"]').getAttribute("aria-label")).toBe("リンク 色 #b4533a 文字の色 #111111");
   });
 
   it("ボタンの色に近い文字の色は読みにくいと知らせる", async () => {
     await open();
-    await swatch("ボタンの色", "#B4533A");
+    await pick("ボタンの色", "#b4533a");
     expect(warning()).toBeUndefined();
-    await swatch("文字の色", "#5B7F6B");
+    await pick("文字の色", "#5b7f6b");
     expect(warning()).toBe("文字の色がボタンの色に近く、読みにくくなります");
     // The same text reads on a white button.
-    await swatch("ボタンの色", "#ffffff");
+    await pick("ボタンの色", "#ffffff");
     expect(warning()).toBeUndefined();
   });
 
@@ -168,10 +178,10 @@ describe("リンクの文字の色", () => {
     theme = { themeKey: "soft", settings: { buttonFill: "outline" } };
     await mount();
     await open();
-    await swatch("ボタンの色", "#B4533A");
-    await swatch("文字の色", "#111111");
+    await pick("ボタンの色", "#b4533a");
+    await pick("文字の色", "#111111");
     expect(warning()).toBeUndefined();
-    await swatch("文字の色", "#ffffff");
+    await pick("文字の色", "#ffffff");
     expect(warning()).toBe("文字の色が背景に近く、読みにくくなります");
   });
 });
