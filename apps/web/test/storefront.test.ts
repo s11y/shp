@@ -40,6 +40,9 @@ const full: Section[] = [
   },
 ];
 
+// The outline ink of a #0b2545 link: the color itself where it already reads on the page, lighter on a dark one.
+const NAVY_INK: Record<ThemeKey, string> = { soft: "#0b2545", editorial: "#0b2545", pop: "#0b2545", mono: "#0b2545", night: "#8c99a8" };
+
 describe("sections", () => {
   it("3 種のセクションを順に描画する", async () => {
     await seed(full);
@@ -79,6 +82,7 @@ describe("themes", () => {
     editorial: "Shippori+Mincho",
     pop: "Dela+Gothic+One",
     mono: "IBM+Plex+Sans+JP",
+    night: "M+PLUS+1",
   };
   const themes = THEME_KEYS.map((themeKey) => ({ themeKey, className: THEME_CLASSES[themeKey], font: ownFonts[themeKey] }));
 
@@ -198,8 +202,7 @@ describe("リンクの色", () => {
 
   it.each(THEME_KEYS)("%s は色を持つリンクだけにその色と読める文字色を付ける", async (themeKey) => {
     await seed(full, { themeKey, settings: {} });
-    // #0b2545 already reads on every theme's page, so the outline ink is the color itself.
-    expect(styled(await (await get()).text())).toEqual({ [SHOP]: "--sk-link-ink:#0b2545;--sk-link-bg:#0b2545;--sk-link-fg:#ffffff" });
+    expect(styled(await (await get()).text())).toEqual({ [SHOP]: `--sk-link-ink:${NAVY_INK[themeKey]};--sk-link-bg:#0b2545;--sk-link-fg:#ffffff` });
   });
 
   it.each(THEME_KEYS)("%s はどこにも色がなければリンクの色を上書きしない", async (themeKey) => {
@@ -241,10 +244,10 @@ describe("リンクの文字の色", () => {
   it.each(cases)("%s の塗り %s でも、指定した文字の色はボタンの色と別に出て、指定のないリンクは変わらない", async (themeKey, buttonFill) => {
     await seed([{ type: "blocks", blocks }], { themeKey, settings: { buttonFill } });
     expect(attributes(await (await get()).text())).toEqual({
-      both: { color: "#0b2545", style: "--sk-link-ink:#0b2545;--sk-link-bg:#0b2545;--sk-link-fg:#ffe14d;--sk-link-text:#ffe14d" },
+      both: { color: "#0b2545", style: `--sk-link-ink:${NAVY_INK[themeKey]};--sk-link-bg:#0b2545;--sk-link-fg:#ffe14d;--sk-link-text:#ffe14d` },
       // No button color of its own, so it is not marked as having one.
       text: { color: undefined, style: "--sk-link-fg:#ffe14d;--sk-link-text:#ffe14d" },
-      button: { color: "#0b2545", style: "--sk-link-ink:#0b2545;--sk-link-bg:#0b2545;--sk-link-fg:#ffffff" },
+      button: { color: "#0b2545", style: `--sk-link-ink:${NAVY_INK[themeKey]};--sk-link-bg:#0b2545;--sk-link-fg:#ffffff` },
       none: { color: undefined, style: undefined },
     });
   });
@@ -273,7 +276,7 @@ describe("ボタンのデザイン", () => {
 
   it.each(themes)("$themeKey は淡い色のリンクの枠線の色を、ページの上で読める濃さにする", async ({ themeKey }) => {
     // What each theme's CSS paints the page; for a gradient, the spot that text is hardest to read on.
-    const pages: Record<ThemeKey, string> = { soft: "#fbf6f0", editorial: "#f5f3ee", pop: "#ffe14d", mono: "#ffffff" };
+    const pages: Record<ThemeKey, string> = { soft: "#fbf6f0", editorial: "#f5f3ee", pop: "#ffe14d", mono: "#ffffff", night: "#222c4a" };
     const colors = ["#ffffff", "#ffe14d", "#a8e6cf", "#ffc6d9", "#b4533a", "#808080"];
     const blocks = colors.map((color, i) => ({ kind: "link" as const, id: String(i), label: color, url: "https://example.com", color }));
     await seed([{ type: "blocks", blocks }], { themeKey, settings: { buttonFill: "outline" } });

@@ -1,6 +1,7 @@
 import type { ThemeKey } from "../../src/domain/theme";
 import { EditorialPage, editorialSections } from "./editorial";
 import { MonoPage, monoSections } from "./mono";
+import { NightPage, nightSections } from "./night";
 import { PAGE_COLORS } from "./page-vars";
 import { PopPage, popSections } from "./pop";
 import { SoftPage, softSections } from "./soft";
@@ -53,5 +54,16 @@ export const THEMES: Record<ThemeKey, ThemeDefinition> = {
     fontsHref: "https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+JP:wght@400;500;600&display=swap",
     Page: MonoPage,
     Sections: monoSections,
+  },
+  night: {
+    label: "ナイト",
+    colorPresets: ["#9DB8FF", "#FFD38A", "#F2A7C8"],
+    textPresets: ["#9DB8FF", "#FFD38A", "#8FE3C8"],
+    linkDefault: "#1c2440",
+    background: PAGE_COLORS.night,
+    textDefault: "#eef1fa",
+    fontsHref: "https://fonts.googleapis.com/css2?family=M+PLUS+1:wght@400;500;700&display=swap",
+    Page: NightPage,
+    Sections: nightSections,
   },
 };
