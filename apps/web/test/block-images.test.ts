@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { purgePublicPage } from "../src/cache/public-page";
 import { createDb, saveThemeSettings } from "../src/db/repo";
 import { base, get, identityHeaders, resetDb } from "./helpers";
+import { themeClasses } from "./theme-classes";
 
 const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0]);
 const png = () => new File([PNG], "image.bin", { type: "application/octet-stream" });
@@ -160,11 +161,7 @@ describe("画像付きボタンの保存", () => {
 });
 
 describe("画像付きボタンの表示", () => {
-  it.each([
-    ["soft", "sk-soft"],
-    ["editorial", "sk-ed"],
-    ["pop", "sk-pop"],
-  ] as const)("%s は小と大のレイアウトで、飾りの画像をリンクの中に描く", async (themeKey, prefix) => {
+  it.each(themeClasses)("%s は小と大のレイアウトで、飾りの画像をリンクの中に描く", async (themeKey, prefix) => {
     await save([link("s", "thumb"), link("l", "card"), link("n")], { s: png(), l: png() });
     const { id: studioId } = (await env.DB.prepare("SELECT id FROM studios").first<{ id: string }>())!;
     await saveThemeSettings(createDb(env.DB), studioId, { themeKey, settings: {} });
