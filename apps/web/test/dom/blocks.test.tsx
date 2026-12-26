@@ -91,9 +91,22 @@ describe("コンテンツの編集", () => {
     expect(dirty()).toBe(false);
   });
 
+  it("埋め込みは URL を入れるとプレビューにプレーヤーが出て、閉じた行にサービス名と URL が出る", async () => {
+    await add("embed");
+    const frame = () => document.querySelector("section[aria-label='プレビュー'] iframe");
+    await type('[id="blocks.1.url"]', "https://example.com/video");
+    expect(frame()).toBeNull();
+    await type('[id="blocks.1.url"]', "https://youtu.be/dQw4w9WgXcQ");
+    expect(frame()!.getAttribute("src")).toBe("https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ");
+
+    const id = rows()[1]!;
+    await click(`[data-row="${id}"] [data-edit]`);
+    expect($(`[data-row="${id}"]`).textContent).toContain("YouTubehttps://youtu.be/dQw4w9WgXcQ");
+  });
+
   it("Escape と外側の操作で選択肢を閉じる", async () => {
     await click('[data-add="blocks"]');
-    expect(document.querySelectorAll("[data-kind]")).toHaveLength(3);
+    expect(document.querySelectorAll("[data-kind]")).toHaveLength(4);
     await act(async () => void document.activeElement!.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })));
     expect(document.querySelector("[data-kind]")).toBeNull();
     expect(document.activeElement).toBe($('[data-add="blocks"]'));

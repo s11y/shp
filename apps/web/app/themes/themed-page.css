@@ -9,3 +9,17 @@
 .sk-photo.sk-embedded {
   min-height: 100%;
 }
+
+/* The player of an embed block. Each theme rounds and frames the box, or rules off the row around it. */
+.sk-embed-box {
+  box-sizing: border-box;
+  width: 100%;
+  margin-inline: auto;
+  overflow: hidden;
+}
+
+.sk-embed-box > iframe {
+  display: block;
+  width: 100%;
+  border: 0;
+}
