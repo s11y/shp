@@ -1,0 +1,175 @@
+import { env, exports } from "cloudflare:workers";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { createDb, createPage, createStudio, saveThemeSettings } from "../src/db/repo";
+import type { Section } from "../src/domain/section";
+import { ClickTarget } from "../src/domain/stats";
+import { base, get, identityHeaders, resetDb } from "./helpers";
+import { UA } from "./user-agents";
+
+const db = createDb(env.DB);
+
+const sections: Section[] = [
+  { type: "profile", avatarKey: null, displayName: "Hana", bio: "" },
+  {
+    type: "links",
+    items: [
+      { id: "blog", label: "ブログ", url: "https://example.com/blog" },
+      { id: "shop", label: "ショップ", url: "https://example.com/shop", openInBrowser: true },
+    ],
+  },
+  { type: "sns", accounts: [{ platform: "x", url: "https://x.com/hana" }] },
+];
+
+const visit = (headers: Record<string, string> = {}, method = "GET") =>
+  exports.default.fetch(`${base}/`, { method, headers: { "user-agent": UA.safariIos, ...headers } });
+
+const click = (body: string, userAgent = UA.safariIos) =>
+  exports.default.fetch(`${base}/api/click`, { method: "POST", headers: { "user-agent": userAgent }, body });
+
+// Totals over all hours, so a test run across the top of an hour reads the same.
+const counted = async () =>
+  (await env.DB.prepare("SELECT kind, target, SUM(count) AS count FROM page_stats GROUP BY kind, target ORDER BY kind, target").all()).results;
+
+// Counting happens after the response. Writes run in order, so once a later hit shows up,
+// every earlier one that was going to be stored is stored too.
+const expectCounted = (rows: { kind: string; target: string; count: number }[]) =>
+  vi.waitFor(async () => expect(await counted()).toEqual(rows));
+
+const views = (count: number) => ({ kind: "view", target: "", count });
+const clicks = (target: string, count: number) => ({ kind: "click", target, count });
+
+let studioId: string;
+
+beforeEach(async () => {
+  await resetDb();
+  studioId = (await createStudio(db, { handle: "demo", name: "Demo Studio" })).id;
+  await createPage(db, studioId, { title: "Demo Page", sections });
+});
+
+describe("閲覧の記録", () => {
+  it("エッジキャッシュから返した分も数える", async () => {
+    await (await visit()).text();
+    await env.DB.exec("UPDATE pages SET sections = '[]'");
+    // Still the old page, so this one came from the cache.
+    expect(await (await visit()).text()).toContain("ブログ");
+    await expectCounted([views(2)]);
+  });
+
+  it.each([
+    ["ボット", { "user-agent": "Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)" }, "GET"],
+    ["リンクの展開", { "user-agent": UA.twitterBot }, "GET"],
+    ["Sec-Purpose の先読み", { "sec-purpose": "prefetch;prerender" }, "GET"],
+    ["Purpose の先読み", { purpose: "prefetch" }, "GET"],
+    ["HEAD", {}, "HEAD"],
+  ])("%s は数えない", async (_, headers: Record<string, string>, method) => {
+    expect((await visit(headers, method)).status).toBe(200);
+    await visit();
+    await expectCounted([views(1)]);
+  });
+
+  it("記録に失敗してもページは返る", async () => {
+    await env.DB.exec("ALTER TABLE page_stats RENAME TO page_stats_off");
+    try {
+      const res = await visit();
+      expect(res.status).toBe(200);
+      expect(await res.text()).toContain("ブログ");
+      expect((await click("link:blog")).status).toBe(204);
+    } finally {
+      await env.DB.exec("ALTER TABLE page_stats_off RENAME TO page_stats");
+    }
+  });
+});
+
+describe("クリックの記録", () => {
+  it("同じ対象は件数が増える", async () => {
+    for (const target of ["link:blog", "sns:x", "link:blog"]) expect((await click(target)).status).toBe(204);
+    await expectCounted([clicks("link:blog", 2), clicks("sns:x", 1)]);
+  });
+
+  it.each(["", "link:", "sns:facebook", "https://example.com/blog", `link:${"a".repeat(65)}`])("%j は 400 で何も記録しない", async (body) => {
+    expect((await click(body)).status).toBe(400);
+    await click("link:blog");
+    await expectCounted([clicks("link:blog", 1)]);
+  });
+
+  it("ボットは数えない", async () => {
+    await click("link:blog", UA.twitterBot);
+    await click("sns:x");
+    await expectCounted([clicks("sns:x", 1)]);
+  });
+
+  it.each(["soft", "editorial", "pop"] as const)("%s のリンクと SNS は記録できる data-stat を持ち、href は変わらない", async (themeKey) => {
+    await saveThemeSettings(db, studioId, { themeKey, settings: {} });
+    const html = await (await visit({ "user-agent": UA.lineIos })).text();
+    const anchors = [...html.matchAll(/<a [^>]*data-stat="([^"]*)"[^>]*>/g)].map(([tag, target]) => [
+      ClickTarget.parse(target),
+      tag.match(/href="([^"]*)"/)![1],
+    ]);
+    expect(anchors).toEqual([
+      ["link:blog", "https://example.com/blog"],
+      ["link:shop", "https://example.com/shop?openExternalBrowser=1"],
+      ["sns:x", "https://x.com/hana"],
+    ]);
+  });
+});
+
+describe("管理画面のアクセス", () => {
+  const HOUR = 3_600_000;
+  const store = (daysAgo: number, kind: "view" | "click", target: string, count: number) =>
+    env.DB.prepare("INSERT INTO page_stats (hour, kind, target, count) VALUES (?, ?, ?, ?)")
+      .bind(Math.floor((Date.now() - daysAgo * 24 * HOUR) / HOUR), kind, target, count)
+      .run();
+
+  const admin = async (query = "") => {
+    const res = await get(`/admin/stats${query}`, await identityHeaders("member"));
+    expect(res.status).toBe(200);
+    return res.text();
+  };
+  const totals = (html: string) =>
+    Object.fromEntries([...html.matchAll(/<dt[^>]*>([^<]*)<\/dt><dd[^>]*>([^<]*)<\/dd>/g)].map(([, label, value]) => [label, value]));
+  const linkRows = (html: string) => [...html.matchAll(/<th scope="row"[^>]*>([^<]*)<\/th><td[^>]*>([^<]*)<\/td>/g)].map(([, label, value]) => [label, value]);
+  const dailyViews = (html: string) => [...html.matchAll(/<li[^>]*><time [^>]*>[^<]*<\/time>.*?<span[^>]*>([\d,]+)<\/span><\/li>/g)].map(([, value]) => value);
+
+  it("閲覧数とクリック数を今のリンク名と SNS 名で出し、消えたリンクは 1 行にまとめる", async () => {
+    await store(0, "view", "", 1234);
+    await store(10, "view", "", 5);
+    await store(40, "view", "", 999);
+    await store(0, "click", "link:shop", 3);
+    await store(10, "click", "sns:x", 2);
+    await store(0, "click", "link:removed", 4);
+    await store(0, "click", "sns:line", 1);
+
+    const month = await admin();
+    expect(totals(month)).toEqual({ 閲覧数: "1,239", クリック数: "10" });
+    expect(linkRows(month)).toEqual([
+      ["ブログ", "0"],
+      ["ショップ", "3"],
+      ["X", "2"],
+      ["削除したリンク", "5"],
+    ]);
+    expect(dailyViews(month)).toHaveLength(30);
+    // Newest first.
+    expect(dailyViews(month)[0]).toBe("1,234");
+    expect(dailyViews(month)[10]).toBe("5");
+
+    const week = await admin("?days=7");
+    expect(totals(week)).toEqual({ 閲覧数: "1,234", クリック数: "8" });
+    expect(dailyViews(week)).toHaveLength(7);
+  });
+
+  it("記録がなければ 0 を出す", async () => {
+    const html = await admin();
+    expect(totals(html)).toEqual({ 閲覧数: "0", クリック数: "0" });
+    expect(linkRows(html)).toEqual([
+      ["ブログ", "0"],
+      ["ショップ", "0"],
+      ["X", "0"],
+    ]);
+  });
+
+  it("本人情報が無ければ見られない", async () => {
+    await store(0, "view", "", 1);
+    expect((await get("/admin/stats")).status).toBe(401);
+    expect((await get("/admin/stats.data")).status).toBe(401);
+  });
+});

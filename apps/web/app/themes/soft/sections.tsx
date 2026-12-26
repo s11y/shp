@@ -27,7 +27,7 @@ export const softSections: SectionComponents = {
     return (
       <nav className="sk-soft-links" aria-label="リンク">
         {section.items.map((item) => (
-          <a key={item.id} className="sk-soft-link" {...linkColorProps(item.color)} href={item.url} rel="noopener noreferrer">
+          <a key={item.id} className="sk-soft-link" {...linkColorProps(item.color)} href={item.url} rel="noopener noreferrer" data-stat={`link:${item.id}`}>
             {item.label}
           </a>
         ))}
@@ -40,7 +40,7 @@ export const softSections: SectionComponents = {
       <ul className="sk-soft-sns" aria-label="SNS">
         {section.accounts.map((account) => (
           <li key={`${account.platform}:${account.url}`}>
-            <a className="sk-soft-sns-link" href={account.url} aria-label={snsLabel(account.platform)} rel="noopener noreferrer">
+            <a className="sk-soft-sns-link" href={account.url} aria-label={snsLabel(account.platform)} rel="noopener noreferrer" data-stat={`sns:${account.platform}`}>
               <SnsIcon platform={account.platform} />
             </a>
           </li>

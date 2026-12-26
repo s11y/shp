@@ -1,6 +1,9 @@
 import { Hono, type Context } from "hono";
+import { isbot } from "isbot";
 import { createRequestHandler } from "react-router";
 import { servePublicPage } from "../src/cache/public-page";
+import { createDb, recordHit } from "../src/db/repo";
+import { ClickTarget, type Hit } from "../src/domain/stats";
 
 const requestHandler = createRequestHandler(
   () => import("virtual:react-router/server-build"),
@@ -14,7 +17,30 @@ app.get("/healthz", (c) => c.text("ok"));
 const render = (c: Context<{ Bindings: Env }>) =>
   requestHandler(c.req.raw, { cloudflare: { env: c.env, ctx: c.executionCtx } });
 
-app.get("/", (c) => servePublicPage(c.req.raw, c.executionCtx, () => render(c)));
+const fromBot = (request: Request) => isbot(request.headers.get("user-agent"));
+
+const isPrefetch = (request: Request) =>
+  ["sec-purpose", "purpose"].some((name) => request.headers.get(name)?.includes("prefetch"));
+
+// Counting neither delays the response nor breaks it.
+const count = (c: Context<{ Bindings: Env }>, hit: Hit) =>
+  c.executionCtx.waitUntil(recordHit(createDb(c.env.DB), hit).catch((error) => console.error("failed to count a hit", error)));
+
+app.get("/", (c) => {
+  // Counted before the cache, so that cache hits count too. Hono also routes HEAD here.
+  const request = c.req.raw;
+  if (request.method === "GET" && !fromBot(request) && !isPrefetch(request)) count(c, { kind: "view" });
+  return servePublicPage(request, c.executionCtx, () => render(c));
+});
+
+// The body is the clicked anchor's data-stat, sent with navigator.sendBeacon.
+app.post("/api/click", async (c) => {
+  if (fromBot(c.req.raw)) return c.body(null, 204);
+  const target = ClickTarget.safeParse(await c.req.text());
+  if (!target.success) return c.body(null, 400);
+  count(c, { kind: "click", target: target.data });
+  return c.body(null, 204);
+});
 
 app.all("*", (c) => render(c));
 
