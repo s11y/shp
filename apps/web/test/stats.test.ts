@@ -5,6 +5,7 @@ import type { Section } from "../src/domain/section";
 import { ClickTarget } from "../src/domain/stats";
 import { base, get, identityHeaders, resetDb } from "./helpers";
 import { UA } from "./user-agents";
+import { THEME_KEYS } from "../src/domain/theme";
 
 const db = createDb(env.DB);
 
@@ -99,7 +100,7 @@ describe("クリックの記録", () => {
     await expectCounted([clicks("sns:x", 1)]);
   });
 
-  it.each(["soft", "editorial", "pop"] as const)("%s のリンクと SNS は記録できる data-stat を持ち、href は変わらない", async (themeKey) => {
+  it.each(THEME_KEYS)("%s のリンクと SNS は記録できる data-stat を持ち、href は変わらない", async (themeKey) => {
     await saveThemeSettings(db, studioId, { themeKey, settings: {} });
     const html = await (await visit({ "user-agent": UA.lineIos })).text();
     const anchors = [...html.matchAll(/<a [^>]*data-stat="([^"]*)"[^>]*>/g)].map(([tag, target]) => [
