@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { integer, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core";
+import { integer, primaryKey, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core";
 
 const timestamps = {
   createdAt: integer("created_at", { mode: "timestamp_ms" })
@@ -46,3 +46,17 @@ export const themesSettings = sqliteTable("themes_settings", {
   settings: text("settings", { mode: "json" }).notNull(),
   ...timestamps,
 });
+
+// Page views and link clicks, counted per UTC hour. Nothing about the visitor is stored.
+export const pageStats = sqliteTable(
+  "page_stats",
+  {
+    // Unix epoch hours.
+    hour: integer("hour").notNull(),
+    kind: text("kind", { enum: ["view", "click"] }).notNull(),
+    // "" for a view; a ClickTarget (src/domain/stats.ts) for a click.
+    target: text("target").notNull().default(""),
+    count: integer("count").notNull().default(0),
+  },
+  (t) => [primaryKey({ columns: [t.hour, t.kind, t.target] })],
+);

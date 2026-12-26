@@ -44,6 +44,16 @@ const NAV: NavItem[] = [
       </svg>
     ),
   },
+  {
+    to: "/admin/stats",
+    label: "アクセス",
+    end: false,
+    icon: (
+      <svg {...icon}>
+        <path d="M4 20h16M7 16v-5M12 16V5M17 16V9" />
+      </svg>
+    ),
+  },
 ];
 
 export default function AdminLayout({ loaderData }: Route.ComponentProps) {

@@ -32,7 +32,7 @@ export const editorialSections: SectionComponents = {
     return (
       <nav className="sk-ed-links" aria-label="リンク">
         {section.items.map((item, i) => (
-          <a key={item.id} className="sk-ed-link" {...linkColorProps(item.color)} href={item.url} rel="noopener noreferrer">
+          <a key={item.id} className="sk-ed-link" {...linkColorProps(item.color)} href={item.url} rel="noopener noreferrer" data-stat={`link:${item.id}`}>
             <span className="sk-ed-index" aria-hidden="true">
               {String(i + 1).padStart(2, "0")}
             </span>
@@ -51,7 +51,7 @@ export const editorialSections: SectionComponents = {
       <ul className="sk-ed-sns" aria-label="SNS">
         {section.accounts.map((account) => (
           <li key={`${account.platform}:${account.url}`}>
-            <a className="sk-ed-sns-link" href={account.url} rel="noopener noreferrer">
+            <a className="sk-ed-sns-link" href={account.url} rel="noopener noreferrer" data-stat={`sns:${account.platform}`}>
               {snsLabel(account.platform)}
             </a>
           </li>

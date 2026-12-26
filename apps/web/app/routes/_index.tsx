@@ -1,4 +1,5 @@
 import { eq } from "drizzle-orm";
+import { useEffect } from "react";
 import { createDb, getHomePage, getThemeSettings } from "../../src/db/repo";
 import { studios } from "../../src/db/schema";
 import { openerFor } from "../../src/domain/in-app";
@@ -33,6 +34,26 @@ export function meta({ data }: Route.MetaArgs) {
   return data ? metaTags(data.meta) : [];
 }
 
+// Reports a click on anything the theme marked with data-stat. The anchor navigates as usual,
+// and sendBeacon outlives the page. Only here, so the admin preview counts nothing.
+function useClickCount() {
+  useEffect(() => {
+    const report = (event: MouseEvent) => {
+      // A middle click opens the link; a right click only opens a menu.
+      if (event.button > 1) return;
+      const target = (event.target as Element).closest<HTMLElement>("[data-stat]")?.dataset.stat;
+      if (target) navigator.sendBeacon("/api/click", target);
+    };
+    document.addEventListener("click", report);
+    document.addEventListener("auxclick", report);
+    return () => {
+      document.removeEventListener("click", report);
+      document.removeEventListener("auxclick", report);
+    };
+  }, []);
+}
+
 export default function Index({ loaderData }: Route.ComponentProps) {
+  useClickCount();
   return <ThemedPage theme={loaderData.theme} sections={loaderData.sections} />;
 }

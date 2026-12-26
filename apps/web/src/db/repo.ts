@@ -1,6 +1,7 @@
-import { and, eq } from "drizzle-orm";
+import { and, eq, gte, sql } from "drizzle-orm";
 import { drizzle, type DrizzleD1Database } from "drizzle-orm/d1";
 import { Sections, type Section } from "../domain/section";
+import { epochHour, type Hit, type HourlyCount } from "../domain/stats";
 import { DEFAULT_THEME, ThemeChoice, ThemeKey, ThemeSettings } from "../domain/theme";
 import * as schema from "./schema";
 
@@ -157,4 +158,19 @@ export async function ensureStudio(d1: D1Database, name: string): Promise<string
       .bind(studioId, DEFAULT_THEME.themeKey, JSON.stringify(DEFAULT_THEME.settings), studioId),
   ]);
   return (await d1.prepare("SELECT id FROM studios LIMIT 1").first<{ id: string }>())!.id;
+}
+
+export async function recordHit(db: Db, hit: Hit): Promise<void> {
+  const { pageStats } = schema;
+  await db
+    .insert(pageStats)
+    .values({ hour: epochHour(Date.now()), kind: hit.kind, target: hit.kind === "click" ? hit.target : "", count: 1 })
+    .onConflictDoUpdate({
+      target: [pageStats.hour, pageStats.kind, pageStats.target],
+      set: { count: sql`${pageStats.count} + 1` },
+    });
+}
+
+export function getHourlyCounts(db: Db, since: number): Promise<HourlyCount[]> {
+  return db.select().from(schema.pageStats).where(gte(schema.pageStats.hour, since));
 }
