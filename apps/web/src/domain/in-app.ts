@@ -1,6 +1,5 @@
 // How to open a link outside an SNS app's in-app browser, in Safari or Chrome.
 // The schemes other than LINE's parameter are undocumented and can stop working without notice.
-// Sources are listed in docs/09_in_app_browser.md.
 
 // Turns an http(s) URL into one that asks the host app to open it in the real browser.
 type Opener = (url: string) => string;
