@@ -5,6 +5,7 @@ import { createDb, saveThemeSettings } from "../src/db/repo";
 import { Block } from "../src/domain/section";
 import { base, get, identityHeaders, resetDb } from "./helpers";
 import { UA } from "./user-agents";
+import { themeClasses } from "./theme-classes";
 
 const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0]);
 const png = () => new File([PNG], "image.bin", { type: "application/octet-stream" });
@@ -169,11 +170,7 @@ describe("画像スライドの公開ページ", () => {
   const anchors = (html: string) => [...html.matchAll(/<a [^>]*data-stat="([^"]*)"[^>]*>/g)].map(([tag, target]) => [target, tag.match(/ href="([^"]*)"/)![1]!.replaceAll("&amp;", "&")]);
   const attribute = (tag: string, name: string) => tag.match(new RegExp(`\\s${name}="([^"]*)"`))?.[1];
 
-  it.each([
-    ["soft", "sk-soft"],
-    ["editorial", "sk-ed"],
-    ["pop", "sk-pop"],
-  ] as const)("%s は順に描画し、URL のあるスライドだけをクリック計測付きのリンクにする", async (themeKey, prefix) => {
+  it.each(themeClasses)("%s は順に描画し、URL のあるスライドだけをクリック計測付きのリンクにする", async (themeKey, prefix) => {
     await save([slides("g", linked("a"), { id: "b" }, linked("c"))], ["a", "b", "c"]);
     await saveThemeSettings(createDb(env.DB), await studioId(), { themeKey, settings: {} });
     await purgePublicPage(`${base}/`);

@@ -19,12 +19,15 @@ export function readableOn(hex: string): "#ffffff" | "#111111" | "#000000" {
   return contrast(hex, best) >= 4.5 ? best : "#000000";
 }
 
-// The color itself where it reads as text on a light page (4.5:1), or else a darker shade of it.
+// The color itself where it reads as text on the page (4.5:1), or else a shade of it that does: darker on
+// a light page, lighter on a dark one.
 export function inkOn(hex: string, page: string): string {
+  const darkPage = contrast(page, "#ffffff") > contrast(page, "#000000");
+  const shade = darkPage ? (c: number) => Math.ceil(c + (255 - c) * 0.1) : (c: number) => Math.floor(c * 0.9);
   let channels = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
   let ink = hex;
   while (contrast(ink, page) < 4.5) {
-    channels = channels.map((c) => Math.floor(c * 0.9));
+    channels = channels.map(shade);
     ink = `#${channels.map((c) => c.toString(16).padStart(2, "0")).join("")}`;
   }
   return ink;

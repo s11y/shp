@@ -1,0 +1,292 @@
+/* A gallery wall: white, black type and hairlines, square corners and a lot of space. */
+.sk-mono {
+  --sk-accent: #111111;
+  --sk-font-display: "IBM Plex Sans JP", "Hiragino Sans", "Noto Sans JP", sans-serif;
+  --sk-font-display-weight: 600;
+  --sk-font-body: "IBM Plex Sans JP", "Hiragino Sans", "Noto Sans JP", sans-serif;
+  min-height: 100dvh;
+  background: #ffffff;
+  color: #111111;
+  font-family: var(--sk-font-body);
+  -webkit-text-size-adjust: 100%;
+}
+
+.sk-mono.sk-embedded {
+  min-height: 0;
+}
+
+.sk-mono-main {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 30rem;
+  margin: 0 auto;
+  padding: 72px 32px 40px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 40px;
+}
+
+.sk-mono-profile {
+  box-sizing: border-box;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+}
+
+/* Framed like a print: a hairline, a white mat, then the picture. */
+.sk-mono-avatar {
+  box-sizing: border-box;
+  width: 112px;
+  height: 112px;
+  margin-bottom: 10px;
+  padding: 6px;
+  border: 1px solid #111111;
+  background: #ffffff;
+  object-fit: cover;
+}
+
+.sk-mono-avatar-placeholder {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #111111;
+  text-shadow: none;
+  font-size: 40px;
+  font-weight: 400;
+  text-transform: uppercase;
+}
+
+.sk-mono-name {
+  margin: 0;
+  font-family: var(--sk-font-display);
+  font-size: 22px;
+  font-weight: var(--sk-font-display-weight);
+  line-height: 1.5;
+  letter-spacing: 0.16em;
+  /* The tracking also trails the last letter; this keeps the name centered. */
+  padding-left: 0.16em;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.sk-mono-bio {
+  margin: 0;
+  font-size: 13px;
+  line-height: 2;
+  color: #555555;
+  text-align: center;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.sk-mono-blocks {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+/* A caption between two rules. */
+.sk-mono-heading {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin: 28px 0 8px;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.8;
+  letter-spacing: 0.2em;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.sk-mono-heading::before,
+.sk-mono-heading::after {
+  content: "";
+  flex: 1;
+  min-width: 16px;
+  height: 1px;
+  background: currentColor;
+}
+
+.sk-mono-heading:first-child {
+  margin-top: 0;
+}
+
+.sk-mono-text {
+  margin: 0;
+  padding: 4px 0;
+  font-size: 14px;
+  line-height: 2;
+  color: #333333;
+  text-align: center;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.sk-mono-embed > .sk-embed-box {
+  border: 1px solid #111111;
+}
+
+.sk-mono-slides .sk-slide {
+  border: 1px solid #111111;
+  background: #ffffff;
+}
+
+.sk-mono-link {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 56px;
+  padding: 12px 20px;
+  border: 1px solid var(--sk-link-ink, #111111);
+  border-radius: var(--sk-button-radius, 0px);
+  background: var(--sk-link-bg, #ffffff);
+  color: var(--sk-link-fg, #111111);
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.6;
+  letter-spacing: 0.08em;
+  text-align: center;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+.sk-mono-label {
+  min-width: 0;
+}
+
+.sk-mono-link:hover .sk-mono-label {
+  text-decoration: underline;
+  text-underline-offset: 5px;
+}
+
+.sk-mono-link-image {
+  object-fit: cover;
+}
+
+/* The third column mirrors the image, so that the label stays centered. */
+.sk-mono-link[data-layout="thumb"] {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) 44px;
+  column-gap: 8px;
+  padding: 5px;
+}
+
+[data-layout="thumb"] > .sk-mono-link-image {
+  width: 44px;
+  height: 44px;
+  border-radius: var(--sk-thumb-radius, 0px);
+}
+
+.sk-mono-link[data-layout="card"] {
+  flex-direction: column;
+  padding: 0;
+  border-radius: var(--sk-card-radius, 0px);
+  overflow: hidden;
+}
+
+[data-layout="card"] > .sk-mono-link-image {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 16 / 9;
+}
+
+[data-layout="card"] > .sk-mono-label {
+  padding: 16px 20px;
+}
+
+/* A chosen fill. A link without a color of its own is filled with the ink. */
+.sk-mono:is([data-button-fill="solid"], [data-button-fill="shadow"]) .sk-mono-link {
+  border-color: var(--sk-link-bg, #111111);
+  background: var(--sk-link-bg, #111111);
+  color: var(--sk-link-fg, #ffffff);
+}
+
+.sk-mono[data-button-fill="shadow"] .sk-mono-link {
+  box-shadow: 0 10px 22px rgb(0 0 0 / 0.22);
+}
+
+/* The theme's own buttons already have a hairline, so the chosen outline is a heavier one. */
+.sk-mono[data-button-fill="outline"] .sk-mono-link {
+  border: 2px solid var(--sk-link-ink, #111111);
+  background: transparent;
+  color: var(--sk-link-text, var(--sk-link-ink, #111111));
+}
+
+.sk-mono-link:focus-visible,
+.sk-mono-slides a:focus-visible,
+.sk-mono-sns-link:focus-visible {
+  outline: 2px solid #111111;
+  outline-offset: 4px;
+}
+
+.sk-mono-sns {
+  box-sizing: border-box;
+  width: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  margin: 0;
+  padding: 24px 0 0;
+  border-top: 1px solid #111111;
+  list-style: none;
+}
+
+.sk-mono-sns-link {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  color: #111111;
+}
+
+.sk-mono-sns-link:hover {
+  background: #111111;
+  color: #ffffff;
+}
+
+/* Over a background image the profile text sits on the photo itself, so it turns light. */
+.sk-photo .sk-mono {
+  background: transparent;
+}
+
+.sk-photo :is(.sk-mono-profile, .sk-mono-heading, .sk-mono-text) {
+  color: #fff;
+  text-shadow: var(--sk-photo-text-shadow);
+}
+
+.sk-photo .sk-mono-bio {
+  color: inherit;
+}
+
+.sk-photo .sk-mono-slides .sk-slides-dots {
+  color: #fff;
+  filter: drop-shadow(0 0 3px rgb(0 0 0 / 0.6));
+}
+
+.sk-photo .sk-mono-sns {
+  border-top-color: #fff;
+}
+
+.sk-photo .sk-mono-sns-link:not(:hover) {
+  background: #ffffff;
+}
+
+/* An outline alone is not readable on a photo, so the button keeps the page color behind it. */
+.sk-photo .sk-mono[data-button-fill="outline"] .sk-mono-link {
+  background: rgb(255 255 255 / 0.94);
+}
+
+.sk-photo .sk-mono-link:focus-visible,
+.sk-photo .sk-mono-slides a:focus-visible,
+.sk-photo .sk-mono-sns-link:focus-visible {
+  outline-color: #fff;
+  box-shadow: 0 0 0 8px #111111;
+}

@@ -5,6 +5,7 @@ import { parseEmbed } from "../src/domain/embed";
 import { Block } from "../src/domain/section";
 import { purgePublicPage } from "../src/cache/public-page";
 import { base, get, identityHeaders, resetDb } from "./helpers";
+import { THEME_KEYS } from "../src/domain/theme";
 
 const YT = "https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ";
 const WIDE = { aspectRatio: "16 / 9" };
@@ -173,7 +174,7 @@ describe("埋め込みの保存と公開ページ", () => {
     expect(await storedBlocks()).toEqual(before);
   });
 
-  it.each(["soft", "editorial", "pop"] as const)("%s は各サービスのプレーヤーを順に描画し、クリック計測を付けない", async (themeKey) => {
+  it.each(THEME_KEYS)("%s は各サービスのプレーヤーを順に描画し、クリック計測を付けない", async (themeKey) => {
     await save(blocks);
     const { id } = (await env.DB.prepare("SELECT id FROM studios").first<{ id: string }>())!;
     await saveThemeSettings(createDb(env.DB), id, { themeKey, settings: {} });

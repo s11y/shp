@@ -1,0 +1,306 @@
+/* Evening: deep navy with a soft light falling from the top, and buttons that glow a little. */
+.sk-night {
+  --sk-accent: #9db8ff;
+  --sk-font-display: "M PLUS 1", "Hiragino Sans", "Noto Sans JP", sans-serif;
+  --sk-font-display-weight: 700;
+  --sk-font-body: "M PLUS 1", "Hiragino Sans", "Noto Sans JP", sans-serif;
+  min-height: 100dvh;
+  background: radial-gradient(40rem 28rem at 50% 0, rgb(122 162 255 / 0.16), transparent) no-repeat, #111627;
+  color: #eef1fa;
+  font-family: var(--sk-font-body);
+  -webkit-text-size-adjust: 100%;
+}
+
+.sk-night.sk-embedded {
+  min-height: 0;
+}
+
+.sk-night-main {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 30rem;
+  margin: 0 auto;
+  padding: 56px 24px 32px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 28px;
+}
+
+.sk-night-profile {
+  box-sizing: border-box;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+}
+
+.sk-night-avatar {
+  box-sizing: border-box;
+  width: 104px;
+  height: 104px;
+  margin-bottom: 6px;
+  border: 2px solid #c3d2ff;
+  border-radius: 50%;
+  object-fit: cover;
+  box-shadow: 0 0 0 6px rgb(157 184 255 / 0.14), 0 0 36px rgb(122 162 255 / 0.5);
+}
+
+.sk-night-avatar-placeholder {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #1c2440;
+  color: #c3d2ff;
+  text-shadow: none;
+  font-size: 40px;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+.sk-night-name {
+  margin: 0;
+  font-family: var(--sk-font-display);
+  font-size: 24px;
+  font-weight: var(--sk-font-display-weight);
+  line-height: 1.5;
+  letter-spacing: 0.06em;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.sk-night-bio {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.9;
+  color: #b9c0d6;
+  text-align: center;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.sk-night-blocks {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.sk-night-heading {
+  margin: 20px 0 0;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.8;
+  letter-spacing: 0.16em;
+  color: #c3d2ff;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+/* A short streak of light under the heading. */
+.sk-night-heading::after {
+  content: "";
+  display: block;
+  width: 64px;
+  height: 1px;
+  margin: 8px auto 0;
+  background: linear-gradient(90deg, transparent, #9db8ff, transparent);
+  box-shadow: 0 0 8px 1px rgb(122 162 255 / 0.5);
+}
+
+.sk-night-heading:first-child {
+  margin-top: 0;
+}
+
+.sk-night-text {
+  margin: 0;
+  padding: 0 8px;
+  font-size: 14px;
+  line-height: 1.9;
+  color: #d3d8e8;
+  text-align: center;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.sk-night-embed > .sk-embed-box {
+  border-radius: 16px;
+  box-shadow: 0 0 24px rgb(122 162 255 / 0.18);
+}
+
+.sk-night-slides {
+  color: #9db8ff;
+}
+
+.sk-night-slides .sk-slide {
+  border: 1px solid rgb(157 184 255 / 0.3);
+  border-radius: 16px;
+  background: #1c2440;
+}
+
+/* The line is the button color's readable shade, so that a dark button still stands out from the page. */
+.sk-night-link {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 56px;
+  padding: 12px 24px;
+  border: 1px solid var(--sk-link-ink, rgb(157 184 255 / 0.34));
+  border-radius: var(--sk-button-radius, 16px);
+  background: var(--sk-link-bg, #1c2440);
+  color: var(--sk-link-fg, #eef1fa);
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 1.5;
+  letter-spacing: 0.02em;
+  text-align: center;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+  box-shadow: 0 0 18px rgb(122 162 255 / 0.14);
+  transition: box-shadow 0.18s ease, transform 0.18s ease;
+}
+
+.sk-night-link[data-color] {
+  box-shadow: 0 0 20px color-mix(in srgb, var(--sk-link-bg) 36%, transparent);
+}
+
+.sk-night-label {
+  min-width: 0;
+}
+
+.sk-night-link-image {
+  object-fit: cover;
+}
+
+/* The third column mirrors the image, so that the label stays centered. */
+.sk-night-link[data-layout="thumb"] {
+  display: grid;
+  grid-template-columns: 46px minmax(0, 1fr) 46px;
+  column-gap: 8px;
+  padding: 6px;
+}
+
+[data-layout="thumb"] > .sk-night-link-image {
+  width: 46px;
+  height: 46px;
+  border-radius: var(--sk-thumb-radius, 11px);
+}
+
+.sk-night-link[data-layout="card"] {
+  flex-direction: column;
+  padding: 0;
+  border-radius: var(--sk-card-radius, 16px);
+  overflow: hidden;
+}
+
+[data-layout="card"] > .sk-night-link-image {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 16 / 9;
+}
+
+[data-layout="card"] > .sk-night-label {
+  padding: 14px 24px;
+}
+
+/* A chosen fill lights the button up. A link without a color of its own takes the accent. */
+.sk-night:is([data-button-fill="solid"], [data-button-fill="shadow"]) .sk-night-link {
+  border-color: var(--sk-link-bg, #a9c0ff);
+  background: var(--sk-link-bg, #a9c0ff);
+  color: var(--sk-link-fg, #111627);
+  box-shadow: none;
+}
+
+/* On a dark page the shadow of this fill is a glow. */
+.sk-night[data-button-fill="shadow"] .sk-night-link {
+  box-shadow: 0 4px 26px color-mix(in srgb, var(--sk-link-bg, #a9c0ff) 60%, transparent);
+}
+
+.sk-night[data-button-fill="outline"] .sk-night-link {
+  border: 2px solid var(--sk-link-ink, #c3d2ff);
+  background: transparent;
+  color: var(--sk-link-text, var(--sk-link-ink, #c3d2ff));
+  box-shadow: none;
+}
+
+.sk-night-link:hover {
+  transform: translateY(-1px);
+}
+
+.sk-night:not([data-button-fill]) .sk-night-link:hover {
+  box-shadow: 0 0 26px rgb(122 162 255 / 0.4);
+}
+
+.sk-night-link:focus-visible,
+.sk-night-slides a:focus-visible,
+.sk-night-sns-link:focus-visible {
+  outline: 3px solid #ffd38a;
+  outline-offset: 3px;
+}
+
+.sk-night-sns {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  /* Narrow enough that one of each account fits a phone's width in a row. */
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.sk-night-sns-link {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 48px;
+  border: 1px solid rgb(157 184 255 / 0.34);
+  border-radius: 50%;
+  background: #1c2440;
+  color: #eef1fa;
+  box-shadow: 0 0 14px rgb(122 162 255 / 0.16);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sk-night-link {
+    transition: none;
+  }
+  .sk-night-link:hover {
+    transform: none;
+  }
+}
+
+/* Over a background image the text sits on the photo itself. */
+.sk-photo .sk-night {
+  background: transparent;
+}
+
+.sk-photo :is(.sk-night-profile, .sk-night-heading, .sk-night-text) {
+  color: #fff;
+  text-shadow: var(--sk-photo-text-shadow);
+}
+
+.sk-photo .sk-night-bio {
+  color: inherit;
+}
+
+.sk-photo .sk-night-slides .sk-slides-dots {
+  color: #fff;
+  filter: drop-shadow(0 0 3px rgb(0 0 0 / 0.6));
+}
+
+/* An outline alone is not readable on a photo, so the button keeps the page color behind it. */
+.sk-photo .sk-night[data-button-fill="outline"] .sk-night-link {
+  background: rgb(17 22 39 / 0.92);
+}
+
+.sk-photo .sk-night-link:focus-visible,
+.sk-photo .sk-night-slides a:focus-visible,
+.sk-photo .sk-night-sns-link:focus-visible {
+  outline-color: #fff;
+  box-shadow: 0 0 0 8px #111627;
+}
