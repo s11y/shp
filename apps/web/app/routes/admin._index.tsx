@@ -305,7 +305,7 @@ export default function AdminIndex({ loaderData, actionData }: Route.ComponentPr
   const previewProfile = {
     type: "profile" as const,
     avatarKey: loaderData.avatarKey,
-    displayName: state.displayName || "表示名",
+    displayName: state.displayName.trim(),
     bio: state.bio,
     textColor: state.textColor,
   };

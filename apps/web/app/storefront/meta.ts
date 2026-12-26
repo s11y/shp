@@ -16,7 +16,9 @@ export function buildMeta(input: {
 }): PublicMeta {
   const profile = input.sections.find((s) => s.type === "profile");
   return {
-    title: profile?.displayName || input.pageTitle || input.studioName,
+    // The page title and studio name start as the first operator's account name, so a profile saved
+    // without a name must not fall back to them.
+    title: profile ? profile.displayName || new URL(input.origin).host : input.pageTitle || input.studioName,
     description: profile?.bio ?? "",
     image: profile?.avatarKey ? `${input.origin}${mediaPath(profile.avatarKey)}` : null,
     url: `${input.origin}/`,
