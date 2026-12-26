@@ -9,7 +9,7 @@ import type { BlockComponents, SectionComponents } from "../types";
 
 const softBlocks: BlockComponents = {
   link: ({ block }) => (
-    <a className="sk-soft-link" data-layout={block.image?.layout} {...linkColorProps(block.color, "soft")} href={block.url} rel="noopener noreferrer" data-stat={`link:${block.id}`}>
+    <a className="sk-soft-link" data-layout={block.image?.layout} {...linkColorProps(block, "soft")} href={block.url} rel="noopener noreferrer" data-stat={`link:${block.id}`}>
       {block.image ? <BlockImg id={block.id} image={block.image} className="sk-soft-link-image" /> : null}
       <span className="sk-soft-label">{block.label}</span>
     </a>

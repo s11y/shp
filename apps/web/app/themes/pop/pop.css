@@ -210,13 +210,13 @@
 }
 
 .sk-pop[data-button-fill="outline"] .sk-pop-link {
-  border-color: currentColor;
+  border-color: var(--sk-link-ink, var(--sk-pop-ink));
   background: transparent;
-  color: var(--sk-link-ink, var(--sk-pop-ink));
+  color: var(--sk-link-text, var(--sk-link-ink, var(--sk-pop-ink)));
 }
 
 .sk-pop[data-button-fill="outline"] .sk-pop-link-image {
-  border-color: currentColor;
+  border-color: var(--sk-link-ink, var(--sk-pop-ink));
 }
 
 .sk-pop-link:hover,

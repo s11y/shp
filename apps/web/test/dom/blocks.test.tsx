@@ -3,7 +3,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { createRoutesStub } from "react-router";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import AdminPage from "../../app/routes/admin._index";
-import { DEFAULT_THEME } from "../../src/domain/theme";
+import { DEFAULT_THEME, type ThemeChoice } from "../../src/domain/theme";
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 
@@ -17,12 +17,14 @@ const initial = {
   sns: [],
   removeAvatar: false,
 };
+// A test that needs other button settings sets this and mounts again.
+let theme: ThemeChoice = DEFAULT_THEME;
 const Stub = createRoutesStub([
   {
     path: "/admin",
     Component: (props) => <AdminPage {...(props as any)} />,
     HydrateFallback: () => null,
-    loader: () => ({ avatarKey: null, images: {}, initial, theme: DEFAULT_THEME }),
+    loader: () => ({ avatarKey: null, images: {}, initial, theme }),
   },
 ]);
 
@@ -46,15 +48,21 @@ const rows = () => [...$("section[aria-labelledby='h-blocks'] ol").children].map
 const dirty = () => $("header").textContent!.includes("未保存の変更があります");
 const payload = () => JSON.parse($<HTMLInputElement>('input[name="payload"]').value).blocks;
 
-beforeEach(async () => {
+async function mount() {
   const container = document.body.appendChild(document.createElement("div"));
   root = createRoot(container);
   await act(async () => root.render(<Stub initialEntries={["/admin"]} />));
-});
-
-afterEach(() => {
+}
+function unmount() {
   act(() => root.unmount());
   document.body.innerHTML = "";
+}
+
+beforeEach(mount);
+
+afterEach(() => {
+  unmount();
+  theme = DEFAULT_THEME;
 });
 
 describe("コンテンツの編集", () => {
@@ -114,5 +122,56 @@ describe("コンテンツの編集", () => {
     await click('[data-add="blocks"]');
     await act(async () => void document.body.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true })));
     expect(document.querySelector("[data-kind]")).toBeNull();
+  });
+});
+
+describe("リンクの文字の色", () => {
+  const swatch = (group: "ボタンの色" | "文字の色", color: string) => click(`[aria-label="ブログの${group} ${color}"]`);
+  const textChoice = () => $('[role="group"][aria-label="ブログの文字の色"]');
+  const defaultSwatch = () => textChoice().querySelector("button")!.getAttribute("aria-label");
+  const warning = () => textChoice().querySelector('[role="status"]')?.textContent;
+  const previewStyle = () => $("section[aria-label='プレビュー'] a").getAttribute("style");
+  const open = () => click('[data-row="blog"] [data-edit]');
+
+  it("ボタンの色と別に選べて、プレビューと送信内容にすぐ出て、標準に戻すと消える", async () => {
+    await open();
+    expect(defaultSwatch()).toBe("ブログの文字の色 #3b2f2a");
+    await swatch("ボタンの色", "#B4533A");
+    // The default is what the page would pick to read on this button.
+    expect(defaultSwatch()).toBe("ブログの文字の色 #ffffff");
+    await swatch("文字の色", "#111111");
+    expect(payload()[0]).toMatchObject({ color: "#B4533A", textColor: "#111111" });
+    expect(previewStyle()).toContain("--sk-link-text: #111111");
+
+    await swatch("文字の色", "#ffffff");
+    expect(payload()[0]).not.toHaveProperty("textColor");
+    expect(previewStyle()).not.toContain("--sk-link-text");
+
+    await swatch("文字の色", "#111111");
+    await click('[data-row="blog"] [data-edit]');
+    expect($('[data-row="blog"] [role="img"]').getAttribute("aria-label")).toBe("リンク 色 #B4533A 文字の色 #111111");
+  });
+
+  it("ボタンの色に近い文字の色は読みにくいと知らせる", async () => {
+    await open();
+    await swatch("ボタンの色", "#B4533A");
+    expect(warning()).toBeUndefined();
+    await swatch("文字の色", "#5B7F6B");
+    expect(warning()).toBe("ボタンの色に近い色で、読みにくくなります");
+    // The same text reads on a white button.
+    await swatch("ボタンの色", "#ffffff");
+    expect(warning()).toBeUndefined();
+  });
+
+  it("枠線だけのボタンは、ボタンの色ではなくページの背景と比べる", async () => {
+    unmount();
+    theme = { themeKey: "soft", settings: { buttonFill: "outline" } };
+    await mount();
+    await open();
+    await swatch("ボタンの色", "#B4533A");
+    await swatch("文字の色", "#111111");
+    expect(warning()).toBeUndefined();
+    await swatch("文字の色", "#ffffff");
+    expect(warning()).toBe("背景に近い色で、読みにくくなります");
   });
 });

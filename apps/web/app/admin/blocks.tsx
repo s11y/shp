@@ -17,7 +17,8 @@ import {
 } from "../../src/domain/section";
 import { Field } from "../components/form";
 import { mediaPath } from "../storefront/media";
-import { readableOn } from "../themes/color";
+import { contrast, readableOn } from "../themes/color";
+import type { LinkLook } from "../themes/page-vars";
 import type { ThemeDefinition } from "../themes/types";
 import { ColorField } from "./color-field";
 import type { FieldErrors } from "./flash";
@@ -52,6 +53,8 @@ type BlockFieldsProps<K extends BlockKind> = {
   name: string;
   errors: FieldErrors;
   theme: ThemeDefinition;
+  // How a link of this button color is drawn on the page.
+  linkLook: (color: string | undefined) => LinkLook;
   image: (id: string) => ImageSlot;
   onChange: (change: Partial<EditorBlockOf<K>>) => void;
 };
@@ -81,6 +84,7 @@ type BlockSpec<K extends BlockKind> = {
   name: (block: EditorBlockOf<K>) => string;
   subtitle?: (block: EditorBlockOf<K>) => ReactNode;
   color?: (block: EditorBlockOf<K>, theme: ThemeDefinition) => string;
+  textColor?: (block: EditorBlockOf<K>) => string | undefined;
   Fields: ComponentType<BlockFieldsProps<K>>;
 };
 
@@ -108,9 +112,11 @@ function LayoutChoice({ label, value, onChange }: { label: string; value: ImageL
   );
 }
 
-function LinkFields({ block, path, name, errors, theme, image, onChange }: BlockFieldsProps<"link">) {
+function LinkFields({ block, path, name, errors, theme, linkLook, image, onChange }: BlockFieldsProps<"link">) {
   const slot = image(block.id);
   const layout = block.image?.layout ?? slot.stored?.layout ?? "thumb";
+  const look = linkLook(block.color);
+  const hardToRead = block.textColor !== undefined && contrast(block.textColor, look.behind) < 3;
   return (
     <>
       <Field name={`${path}.label`} label="ラベル" value={block.label} onChange={(e) => onChange({ label: e.target.value })} errors={errors[`${path}.label`]} />
@@ -130,13 +136,23 @@ function LinkFields({ block, path, name, errors, theme, image, onChange }: Block
         />
       </div>
       <ColorField
-        label="色"
-        name={`${name}の色`}
+        label="ボタンの色"
+        name={`${name}のボタンの色`}
         color={block.color}
         defaultColor={theme.linkDefault}
         presets={theme.colorPresets}
         errors={errors[`${path}.color`]}
         onChange={(color) => onChange({ color })}
+      />
+      <ColorField
+        label="文字の色"
+        name={`${name}の文字の色`}
+        color={block.textColor}
+        defaultColor={look.text}
+        presets={["#ffffff", "#111111", theme.textPresets[0], theme.textPresets[1]]}
+        warning={hardToRead ? `${look.behind === theme.background ? "背景" : "ボタンの色"}に近い色で、読みにくくなります` : undefined}
+        errors={errors[`${path}.textColor`]}
+        onChange={(textColor) => onChange({ textColor })}
       />
       <OpenInBrowserField name={`${path}.openInBrowser`} checked={block.openInBrowser} onChange={(openInBrowser) => onChange({ openInBrowser })} />
     </>
@@ -245,7 +261,7 @@ const BLOCKS: { [K in BlockKind]: BlockSpec<K> } = {
   link: {
     label: "リンク",
     icon: "M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7",
-    draft: LinkBlock.extend({ label: z.string(), url: z.string(), color: z.string().optional(), image: z.object({ layout: ImageLayout }).optional() }),
+    draft: LinkBlock.extend({ label: z.string(), url: z.string(), color: z.string().optional(), textColor: z.string().optional(), image: z.object({ layout: ImageLayout }).optional() }),
     empty: (id) => ({ kind: "link", id, label: "", url: "" }),
     stored: (block) => ({ ...block, label: block.label.trim(), url: block.url.trim() }),
     images: (block) => (block.image ? [{ id: block.id, path: "image" }] : []),
@@ -259,6 +275,7 @@ const BLOCKS: { [K in BlockKind]: BlockSpec<K> } = {
     name: (block) => block.label,
     subtitle: (block) => rowSubtitle(block.url, block.openInBrowser),
     color: (block, theme) => block.color ?? theme.linkDefault,
+    textColor: (block) => block.textColor,
     Fields: LinkFields,
   },
   heading: {
@@ -349,9 +366,10 @@ export const isDrawable = (block: EditorBlock): boolean => specOf(block.kind).dr
 // The stored block as the editor takes it: the draft schema drops the image keys.
 export const editorBlock = (block: Block): EditorBlock => DraftBlock.parse(block);
 
-// The kind of a row, filled with the block's color when it has one. A block with an image shows that instead.
-function BlockMark({ spec, icon = spec.icon, color, image }: { spec: BlockSpec<BlockKind>; icon?: string; color?: string; image?: string }) {
-  const label = color ? `${spec.label} 色 ${color}` : spec.label;
+// The kind of a row, filled with the block's color when it has one, with a dot of a chosen text color.
+// A block with an image shows that instead.
+function BlockMark({ spec, icon = spec.icon, color, textColor, image }: { spec: BlockSpec<BlockKind>; icon?: string; color?: string; textColor?: string; image?: string }) {
+  const label = [spec.label, color && `色 ${color}`, textColor && `文字の色 ${textColor}`].filter(Boolean).join(" ");
   if (image) return <img src={image} alt={label} title={label} width={32} height={32} className="size-8 shrink-0 rounded-lg border border-black/15 object-cover" />;
   return (
     <span
@@ -359,9 +377,10 @@ function BlockMark({ spec, icon = spec.icon, color, image }: { spec: BlockSpec<B
       aria-label={label}
       title={label}
       style={color ? { background: color, color: readableOn(color) } : undefined}
-      className={`flex size-8 shrink-0 items-center justify-center rounded-lg border border-black/15 ${color ? "" : "bg-[#eeeeee]"}`}
+      className={`relative flex size-8 shrink-0 items-center justify-center rounded-lg border border-black/15 ${color ? "" : "bg-[#eeeeee]"}`}
     >
       <Icon d={icon} />
+      {textColor ? <span style={{ background: textColor }} className="absolute -right-1 -bottom-1 size-3 rounded-full border border-black/25 ring-2 ring-white" /> : null}
     </span>
   );
 }
@@ -373,6 +392,7 @@ export function BlockRow({
   expanded,
   errors,
   theme,
+  linkLook,
   image,
   onChange,
   onMove,
@@ -385,6 +405,7 @@ export function BlockRow({
   expanded: boolean;
   errors: FieldErrors;
   theme: ThemeDefinition;
+  linkLook: (color: string | undefined) => LinkLook;
   image: (id: string) => ImageSlot;
   onChange: (block: EditorBlock) => void;
   onMove: (to: number) => void;
@@ -401,7 +422,7 @@ export function BlockRow({
     <ListRow
       id={block.id}
       name={name}
-      leading={<BlockMark spec={spec} icon={spec.rowIcon?.(block)} color={spec.color?.(block, theme)} image={mark} />}
+      leading={<BlockMark spec={spec} icon={spec.rowIcon?.(block)} color={spec.color?.(block, theme)} textColor={spec.textColor?.(block)} image={mark} />}
       title={spec.summary(block) || spec.untitled}
       subtitle={spec.subtitle?.(block)}
       expanded={expanded}
@@ -417,6 +438,7 @@ export function BlockRow({
         name={name}
         errors={errors}
         theme={theme}
+        linkLook={linkLook}
         image={image}
         onChange={(change) => onChange({ ...block, ...change } as EditorBlock)}
       />
