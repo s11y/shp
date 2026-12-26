@@ -11,6 +11,7 @@
     "typecheck": "pnpm -r typecheck",
     "test": "pnpm -r test",
     "build": "pnpm -r build",
-    "shp": "node packages/cli/src/cli.ts"
+    "shp": "node packages/cli/src/cli.ts",
+    "site:deploy": "git push --force origin \"$(git subtree split --prefix site)\":refs/heads/gh-pages"
   }
 }
