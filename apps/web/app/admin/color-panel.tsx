@@ -1,4 +1,4 @@
-import { useState, type KeyboardEvent, type PointerEvent } from "react";
+import { useState, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
 import { focusRing, inputClass } from "./ui";
 
 // Hue in degrees, saturation and value (brightness) in percent.
@@ -82,8 +82,11 @@ function parseCode(text: string): string | null {
 
 const percent = (part: number, whole: number) => Math.min(100, Math.max(0, (part / whole) * 100));
 
+type Props = { id: string; name: string; color: string; onChange: (color: string) => void; children?: ReactNode };
+
 // Picks any color, from a grid or freely by strength and hue, or by its code. `color` is #rrggbb.
-export function ColorPanel({ id, name, color, onChange }: { id: string; name: string; color: string; onChange: (color: string) => void }) {
+// The children are notes on the color.
+export function ColorPanel({ id, name, color, onChange, children }: Props) {
   const hex = color.toLowerCase();
   const [mode, setMode] = useState<(typeof MODES)[number][0]>("grid");
   // Grays have no hue and black has no saturation, so what was picked is kept while it still makes this color.
@@ -189,6 +192,7 @@ export function ColorPanel({ id, name, color, onChange }: { id: string; name: st
           className={`${inputClass} min-w-0 tabular-nums`}
         />
       </label>
+      {children}
     </div>
   );
 }

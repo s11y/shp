@@ -5,6 +5,7 @@ import { Icon } from "./list-row";
 import { ColorSwatch, errorText, focusRing } from "./ui";
 
 const DROPPER = "M13 6l5 5M11 8l5 5M12.5 9.5L5 17v2.5h2.5L15 12M14.5 7.5l2.3-2.3a1.8 1.8 0 0 1 2.5 2.5L17 10";
+const ALERT = "M12 4L2.5 20h19ZM12 10v4.5M12 17.2v.1";
 
 type Props = {
   label: string;
@@ -25,6 +26,12 @@ export function ColorField({ label, name, color, defaultColor, presets, warning,
   const panelId = useId();
   const [open, setOpen] = useState(false);
   const custom = color !== undefined && ![defaultColor, ...presets].some((preset) => preset.toLowerCase() === color.toLowerCase());
+  const notice = warning ? (
+    <p role="status" className="m-0 flex items-start gap-1.5 text-xs text-[#8A5300]">
+      <Icon d={ALERT} />
+      {warning}
+    </p>
+  ) : null;
   return (
     <div role="group" aria-label={name} aria-describedby={errors ? errorId : undefined} className="flex flex-col gap-1.5">
       <span aria-hidden="true" className="text-[13px] font-semibold">
@@ -62,13 +69,12 @@ export function ColorField({ label, name, color, defaultColor, presets, warning,
           name={name}
           color={color ?? defaultColor}
           onChange={(next) => onChange(next === defaultColor.toLowerCase() ? undefined : next)}
-        />
-      ) : null}
-      {warning ? (
-        <p role="status" className="m-0 text-xs text-[#8A5300]">
-          {warning}
-        </p>
-      ) : null}
+        >
+          {notice}
+        </ColorPanel>
+      ) : (
+        notice
+      )}
       {errors ? (
         <p id={errorId} className={`m-0 ${errorText}`}>
           {errors.join(" ")}

@@ -15,7 +15,7 @@ function Screen() {
   color = value;
   return (
     <form onSubmit={submit}>
-      <ColorField label="色" name="色" color={value} defaultColor="#FFFFFF" presets={["#B4533A"]} onChange={setValue} />
+      <ColorField label="色" name="色" color={value} defaultColor="#FFFFFF" presets={["#B4533A"]} warning={value === "#ffff00" ? "読みにくい" : undefined} onChange={setValue} />
     </form>
   );
 }
@@ -98,6 +98,15 @@ describe("ほかの色のパネル", () => {
     expect(color).toBeUndefined();
     await type("色 鮮やかさ", "100");
     expect(color).toBe("#0000ff");
+  });
+
+  it("警告は、パネルが開いていればその中に、閉じていれば外に出る", async () => {
+    const warning = () => document.querySelector('[role="status"]')!;
+    const panel = $("色 ほかの色").getAttribute("aria-controls")!;
+    await type("色 カラーコード", "#ffff00");
+    expect(document.getElementById(panel)!.contains(warning())).toBe(true);
+    await click("色 ほかの色");
+    expect(warning().textContent).toBe("読みにくい");
   });
 
   it("標準と同じ色にすると、標準に戻る", async () => {
