@@ -343,7 +343,7 @@ describe("文字の色の保存", () => {
   it("ページ画面で付けた色が公開ページと編集画面とテーマ画面に出て、外すと消える", async () => {
     await save({ textColor: "#1f4e79" });
     expect(await publicPage()).toContain("color:#1f4e79");
-    expect(choice(await editor())).toContain('value="#1f4e79"');
+    expect(choice(await editor())).toContain('style="background:#1f4e79');
     expect(await (await exports.default.fetch(`${base}/admin/theme`, { headers: auth })).text()).toContain("color:#1f4e79");
     await save({});
     expect(await publicPage()).not.toContain("color:#1f4e79");
