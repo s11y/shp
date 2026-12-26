@@ -72,11 +72,46 @@
   overflow-wrap: anywhere;
 }
 
-.sk-soft-links {
+.sk-soft-blocks {
   width: 100%;
   display: flex;
   flex-direction: column;
   gap: 12px;
+}
+
+.sk-soft-heading {
+  margin: 16px 0 0;
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 1.6;
+  letter-spacing: 0.06em;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.sk-soft-heading::after {
+  content: "";
+  display: block;
+  width: 24px;
+  height: 3px;
+  margin: 6px auto 0;
+  border-radius: 999px;
+  background: var(--sk-accent);
+}
+
+.sk-soft-heading:first-child {
+  margin-top: 0;
+}
+
+.sk-soft-text {
+  margin: 0;
+  padding: 0 8px;
+  font-size: 14px;
+  line-height: 1.9;
+  color: #6b5a52;
+  text-align: center;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 
 .sk-soft-link {
@@ -153,12 +188,19 @@
 .sk-photo .sk-soft-profile {
   box-sizing: border-box;
   padding: 24px 20px;
+}
+
+.sk-photo :is(.sk-soft-profile, .sk-soft-heading, .sk-soft-text) {
   color: #fff;
   text-shadow: var(--sk-photo-text-shadow);
 }
 
 .sk-photo .sk-soft-bio {
   color: inherit;
+}
+
+.sk-photo .sk-soft-heading::after {
+  background: #fff;
 }
 
 .sk-photo .sk-soft-link:focus-visible,

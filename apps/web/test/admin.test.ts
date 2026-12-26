@@ -14,20 +14,22 @@ type Payload = {
   displayName?: string;
   bio?: string;
   textColor?: string;
-  links?: { id: string; label: string; url: string; color?: string }[];
+  blocks?: ({ kind: "link"; id: string; label: string; url: string; color?: string } | { kind: "heading" | "text"; id: string; text: string })[];
   sns?: { platform: string; url: string }[];
   removeAvatar?: boolean;
 };
 
 async function save(payload: Payload, avatar?: File) {
   const form = new FormData();
-  form.set("payload", JSON.stringify({ displayName: "Hana", bio: "", links: [], sns: [], removeAvatar: false, ...payload }));
+  form.set("payload", JSON.stringify({ displayName: "Hana", bio: "", blocks: [], sns: [], removeAvatar: false, ...payload }));
   if (avatar) form.set("avatar", avatar);
   return exports.default.fetch(`${base}/admin?index`, { method: "POST", redirect: "manual", headers: auth, body: form });
 }
 
 const storedSections = async () =>
   JSON.parse((await env.DB.prepare("SELECT sections FROM pages WHERE slug = ''").first<{ sections: string }>())!.sections);
+
+const asLink = <T extends { id: string }>(link: T) => ({ kind: "link" as const, ...link });
 
 async function mediaKeys() {
   return (await env.MEDIA.list()).objects.map((o) => o.key);
@@ -42,10 +44,10 @@ beforeEach(async () => {
 
 describe("リンクの検証", () => {
   it("不正な URL は保存されず、その入力欄にエラーが出る", async () => {
-    const res = await save({ links: [{ id: "a", label: "ブログ", url: "not a url" }] });
+    const res = await save({ blocks: [asLink({ id: "a", label: "ブログ", url: "not a url" })] });
     expect(res.status).toBe(200);
     const html = await res.text();
-    expect(html).toContain('id="links.0.url-error"');
+    expect(html).toContain('id="blocks.0.url-error"');
     expect(html).toContain("URL の形式で入力してください");
     expect(await storedSections()).toEqual([]);
   });
@@ -53,30 +55,77 @@ describe("リンクの検証", () => {
   it("エラーのあるリンクは展開されてエラーを示し、他のリンクは畳まれたまま", async () => {
     const html = await (
       await save({
-        links: [
-          { id: "ok", label: "ブログ", url: "https://example.com/blog" },
-          { id: "bad", label: "ショップ", url: "example.com/shop" },
+        blocks: [
+          asLink({ id: "ok", label: "ブログ", url: "https://example.com/blog" }),
+          asLink({ id: "bad", label: "ショップ", url: "example.com/shop" }),
         ],
       })
     ).text();
-    expect(html).toMatch(/<input[^>]*id="links\.1\.url"[^>]*aria-invalid="true"[^>]*aria-describedby="links\.1\.url-error"/);
-    expect(html).toContain('id="links.1.url-error"');
-    expect(html).not.toContain('id="links.0.url"');
+    expect(html).toMatch(/<input[^>]*id="blocks\.1\.url"[^>]*aria-invalid="true"[^>]*aria-describedby="blocks\.1\.url-error"/);
+    expect(html).toContain('id="blocks.1.url-error"');
+    expect(html).not.toContain('id="blocks.0.url"');
     expect(html).toContain("ブログ");
   });
 
   it("javascript: URL も保存できない", async () => {
-    await save({ links: [{ id: "a", label: "x", url: "javascript:alert(1)" }] });
+    await save({ blocks: [asLink({ id: "a", label: "x", url: "javascript:alert(1)" })] });
+    expect(await storedSections()).toEqual([]);
+  });
+});
+
+describe("見出しとテキストの保存", () => {
+  const link = asLink({ id: "l", label: "ブログ", url: "https://example.com/blog" });
+  const editor = async () => (await exports.default.fetch(`${base}/admin`, { headers: auth })).text();
+
+  it("リンクと混ぜた順序のまま保存し、前後の余白を除き、テキストの改行と字下げは残す", async () => {
+    await save({
+      blocks: [
+        { kind: "heading", id: "h", text: "  お知らせ " },
+        link,
+        { kind: "text", id: "t", text: "　1 行目\n\n2 行目\n\n" },
+      ],
+    });
+    expect(await storedSections()).toContainEqual({
+      type: "blocks",
+      blocks: [{ kind: "heading", id: "h", text: "お知らせ" }, link, { kind: "text", id: "t", text: "　1 行目\n\n2 行目" }],
+    });
+    const html = await editor();
+    expect(html.indexOf("お知らせ")).toBeLessThan(html.indexOf("ブログ"));
+    expect(html.indexOf("ブログ")).toBeLessThan(html.indexOf("2 行目"));
+    expect(html).not.toContain("未保存の変更があります");
+  });
+
+  it("空や長すぎる見出しとテキストは保存せず、その行を開いてエラーを出す", async () => {
+    const html = await (
+      await save({
+        blocks: [
+          { kind: "heading", id: "h", text: "   " },
+          link,
+          { kind: "text", id: "t", text: "あ".repeat(1001) },
+        ],
+      })
+    ).text();
+    expect(html).toContain('id="blocks.0.text-error"');
+    expect(html).toContain("見出しを入力してください");
+    expect(html).toMatch(/<textarea[^>]*id="blocks\.2\.text"[^>]*aria-invalid="true"/);
+    expect(html).toContain("テキストは 1000 文字以内で入力してください");
+    expect(html).not.toContain('id="blocks.1.label"');
+    expect(await storedSections()).toEqual([]);
+  });
+
+  it("知らない種類のブロックは受け付けない", async () => {
+    const html = await (await save({ blocks: [{ kind: "video", id: "v", text: "x" } as never] })).text();
+    expect(html).toContain("フォームの内容を読み取れませんでした");
     expect(await storedSections()).toEqual([]);
   });
 });
 
 describe("並べ替え", () => {
   it("保存した順序が公開ページと再読み込みで保たれる", async () => {
-    const link = (id: string) => ({ id, label: `L-${id}`, url: `https://example.com/${id}` });
-    await save({ links: [link("1"), link("3"), link("2")] });
-    const links = (await storedSections()).find((s: { type: string }) => s.type === "links");
-    expect(links.items.map((i: { id: string }) => i.id)).toEqual(["1", "3", "2"]);
+    const link = (id: string) => asLink({ id, label: `L-${id}`, url: `https://example.com/${id}` });
+    await save({ blocks: [link("1"), link("3"), link("2")] });
+    const content = (await storedSections()).find((s: { type: string }) => s.type === "blocks");
+    expect(content.blocks.map((i: { id: string }) => i.id)).toEqual(["1", "3", "2"]);
     const html = await (await exports.default.fetch(`${base}/`)).text();
     expect(html.indexOf("L-3")).toBeLessThan(html.indexOf("L-2"));
     const admin = await (await exports.default.fetch(`${base}/admin`, { headers: auth })).text();
@@ -86,7 +135,7 @@ describe("並べ替え", () => {
 
 describe("編集画面", () => {
   it("読み込み直後は未保存の変更を表示しない", async () => {
-    await save({ links: [{ id: "a", label: "ブログ", url: "https://example.com/blog" }] });
+    await save({ blocks: [asLink({ id: "a", label: "ブログ", url: "https://example.com/blog" })] });
     const html = await (await exports.default.fetch(`${base}/admin`, { headers: auth })).text();
     expect(html).toContain("ブログ");
     expect(html).not.toContain("未保存の変更があります");
@@ -199,22 +248,22 @@ describe("リンクの色の保存", () => {
   const publicPage = async () => (await exports.default.fetch(`${base}/`)).text();
 
   it("ページ画面で付けたリンクごとの色が公開ページに出て、外すと消える", async () => {
-    const a = { id: "a", label: "A", url: "https://example.com/a" };
-    const b = { id: "b", label: "B", url: "https://example.com/b" };
-    await save({ links: [{ ...a, color: "#0b2545" }, { ...b, color: "#fff1a8" }] });
+    const a = asLink({ id: "a", label: "A", url: "https://example.com/a" });
+    const b = asLink({ id: "b", label: "B", url: "https://example.com/b" });
+    await save({ blocks: [{ ...a, color: "#0b2545" }, { ...b, color: "#fff1a8" }] });
     const html = await publicPage();
     expect(html).toMatch(/--sk-link-bg:#0b2545;--sk-link-fg:#ffffff" href="https:\/\/example.com\/a"/);
     expect(html).toMatch(/--sk-link-bg:#fff1a8;--sk-link-fg:#111111" href="https:\/\/example.com\/b"/);
-    await save({ links: [a, b] });
+    await save({ blocks: [a, b] });
     expect(await publicPage()).not.toContain("--sk-link-bg");
-    expect(await storedSections()).toContainEqual({ type: "links", items: [a, b] });
+    expect(await storedSections()).toContainEqual({ type: "blocks", blocks: [a, b] });
   });
 
   it("リンクの不正な色は保存せず、その行を開いてエラーを出す", async () => {
-    const res = await save({ links: [{ id: "a", label: "A", url: "https://example.com/a", color: "red" }] });
+    const res = await save({ blocks: [asLink({ id: "a", label: "A", url: "https://example.com/a", color: "red" })] });
     const html = await res.text();
     expect(html).toContain("#rrggbb 形式");
-    expect(html).toContain('id="links.0.url"');
+    expect(html).toContain('id="blocks.0.url"');
     expect(await storedSections()).toEqual([]);
   });
 });
@@ -434,7 +483,7 @@ describe("操作の結果の通知（フラッシュ）", () => {
     (await exports.default.fetch(`${base}${path}`, { method: "POST", headers: auth, body })).text();
   const profile = (displayName: string) => {
     const form = new FormData();
-    form.set("payload", JSON.stringify({ displayName, bio: "", links: [], sns: [], removeAvatar: false }));
+    form.set("payload", JSON.stringify({ displayName, bio: "", blocks: [], sns: [], removeAvatar: false }));
     return form;
   };
 

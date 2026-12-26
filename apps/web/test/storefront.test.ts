@@ -23,10 +23,10 @@ beforeEach(async () => {
 const full: Section[] = [
   { type: "profile", avatarKey: "avatars/a b.png", displayName: "Hana", bio: "はじめまして" },
   {
-    type: "links",
-    items: [
-      { id: "1", label: "ブログ", url: "https://example.com/blog" },
-      { id: "2", label: "ショップ", url: "https://example.com/shop?a=1&b=2", color: "#0b2545" },
+    type: "blocks",
+    blocks: [
+      { kind: "link", id: "1", label: "ブログ", url: "https://example.com/blog" },
+      { kind: "link", id: "2", label: "ショップ", url: "https://example.com/shop?a=1&b=2", color: "#0b2545" },
     ],
   },
   {
@@ -51,8 +51,8 @@ describe("sections", () => {
     expect(html).toContain('href="https://example.com/shop?a=1&amp;b=2"');
     expect(html).toContain('aria-label="X"');
     expect(html).toContain('aria-label="LINE"');
-    expect(html.indexOf("sk-soft-profile")).toBeLessThan(html.indexOf("sk-soft-links"));
-    expect(html.indexOf("sk-soft-links")).toBeLessThan(html.indexOf("sk-soft-sns"));
+    expect(html.indexOf("sk-soft-profile")).toBeLessThan(html.indexOf("sk-soft-blocks"));
+    expect(html.indexOf("sk-soft-blocks")).toBeLessThan(html.indexOf("sk-soft-sns"));
   });
 
   it("avatarKey が null なら img を出さず頭文字を出す", async () => {
@@ -94,7 +94,7 @@ describe("themes", () => {
     await seed(
       [
         { type: "profile", avatarKey: null, displayName: "Hana", bio: "" },
-        { type: "links", items: [] },
+        { type: "blocks", blocks: [] },
         { type: "sns", accounts: [] },
       ],
       { themeKey, settings: {} },
@@ -103,7 +103,7 @@ describe("themes", () => {
     expect(res.status).toBe(200);
     const html = await res.text();
     expect(html).toContain(`class="${className}`);
-    expect(html).not.toContain('aria-label="リンク"');
+    expect(html).not.toContain(`${className}-blocks`);
     expect(html).not.toContain('aria-label="SNS"');
   });
 
@@ -123,6 +123,36 @@ describe("themes", () => {
   });
 });
 
+describe("見出しとテキスト", () => {
+  const page: Section[] = [
+    {
+      type: "blocks",
+      blocks: [
+        { kind: "heading", id: "h", text: "お知らせ <3" },
+        { kind: "link", id: "1", label: "ブログ", url: "https://example.com/blog" },
+        { kind: "text", id: "t", text: "1 行目\n2 行目 <script>alert(1)</script>" },
+        { kind: "link", id: "2", label: "ショップ", url: "https://example.com/shop" },
+      ],
+    },
+  ];
+
+  it.each([
+    ["soft", "sk-soft"],
+    ["editorial", "sk-ed"],
+    ["pop", "sk-pop"],
+  ] as const)("%s はリンクの間の順序どおりに描画し、改行を残し、HTML は文字として出す", async (themeKey, prefix) => {
+    await seed(page, { themeKey, settings: {} });
+    const html = await (await get()).text();
+    const heading = html.indexOf(`<h2 class="${prefix}-heading">お知らせ &lt;3</h2>`);
+    const text = html.indexOf(`<p class="${prefix}-text">1 行目\n2 行目 &lt;script&gt;alert(1)&lt;/script&gt;</p>`);
+    const [blog, shop] = [html.indexOf('href="https://example.com/blog"'), html.indexOf('href="https://example.com/shop"')];
+    expect(heading).toBeGreaterThan(-1);
+    expect(heading).toBeLessThan(blog);
+    expect(blog).toBeLessThan(text);
+    expect(text).toBeLessThan(shop);
+  });
+});
+
 describe("リンクの色", () => {
   const themeKeys = ["soft", "editorial", "pop"] as const;
   const SHOP = "https://example.com/shop?a=1&amp;b=2";
@@ -133,7 +163,7 @@ describe("リンクの色", () => {
         .map(([tag]) => [tag.match(/href="([^"]*)"/)![1]!, tag.match(/style="([^"]*)"/)?.[1]])
         .filter(([, style]) => style),
     );
-  const plain: Section[] = [{ type: "links", items: [{ id: "1", label: "ブログ", url: "https://example.com/blog" }] }];
+  const plain: Section[] = [{ type: "blocks", blocks: [{ kind: "link", id: "1", label: "ブログ", url: "https://example.com/blog" }] }];
 
   it.each(themeKeys)("%s は色を持つリンクだけにその色と読める文字色を付ける", async (themeKey) => {
     await seed(full, { themeKey, settings: {} });
