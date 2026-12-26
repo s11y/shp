@@ -74,10 +74,37 @@
   overflow-wrap: anywhere;
 }
 
-.sk-ed-links {
+.sk-ed-blocks {
   display: flex;
   flex-direction: column;
   border-top: 1px solid #1a1a1a;
+  counter-reset: sk-ed-link;
+}
+
+/* Headings and text are rows of the same ruled list as the links. */
+.sk-ed-heading {
+  margin: 0;
+  padding: 28px var(--sk-link-pad, 0) 10px;
+  border-bottom: 1px solid #1a1a1a;
+  font-family: var(--sk-ed-serif);
+  font-size: 20px;
+  font-weight: 800;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.sk-ed-heading:first-child {
+  padding-top: 14px;
+}
+
+.sk-ed-text {
+  margin: 0;
+  padding: 16px var(--sk-link-pad, 0);
+  border-bottom: 1px solid #c9c3b8;
+  font-size: 14px;
+  line-height: 1.9;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 
 .sk-ed-link {
@@ -90,10 +117,11 @@
   background: var(--sk-link-bg, transparent);
   color: var(--sk-link-fg, #1a1a1a);
   text-decoration: none;
+  counter-increment: sk-ed-link;
 }
 
 /* Rows have no side padding until one of them gets a fill, and then all align. */
-.sk-ed-links:has([data-color]) {
+.sk-ed-blocks:has([data-color]) {
   --sk-link-pad: 12px;
 }
 
@@ -111,6 +139,10 @@
   font-size: 11px;
   letter-spacing: 0.1em;
   color: var(--sk-link-fg, var(--sk-accent));
+}
+
+.sk-ed-index::before {
+  content: counter(sk-ed-link, decimal-leading-zero);
 }
 
 .sk-ed-label {
@@ -182,12 +214,12 @@
   text-shadow: none;
 }
 
-.sk-photo :is(.sk-ed-links, .sk-ed-sns) {
+.sk-photo :is(.sk-ed-blocks, .sk-ed-sns) {
   padding-inline: 16px;
   background: rgb(245 243 238 / 0.95);
 }
 
-.sk-photo .sk-ed-links {
+.sk-photo .sk-ed-blocks {
   border-top: 0;
   padding-block: 8px;
 }

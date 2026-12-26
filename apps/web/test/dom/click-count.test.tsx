@@ -9,7 +9,7 @@ import { DEFAULT_THEME } from "../../src/domain/theme";
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 
 const sections: Section[] = [
-  { type: "links", items: [{ id: "blog", label: "ブログ", url: "https://example.com/blog" }] },
+  { type: "blocks", blocks: [{ kind: "heading", id: "h", text: "読みもの" }, { kind: "link", id: "blog", label: "ブログ", url: "https://example.com/blog" }] },
   { type: "sns", accounts: [{ platform: "x", url: "https://x.com/hana" }] },
 ];
 
@@ -58,7 +58,7 @@ describe("クリックの送信", () => {
   it("右クリックとリンクの外のクリックは送らない", async () => {
     await render(publicPage());
     press('a[href="https://example.com/blog"]', "auxclick", 2);
-    press("nav", "click", 0);
+    press("h2", "click", 0);
     expect(sendBeacon).not.toHaveBeenCalled();
   });
 

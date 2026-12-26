@@ -1,0 +1,256 @@
+import { useEffect, useRef, useState, type ComponentType, type ReactNode } from "react";
+import { z } from "zod";
+import { HeadingBlock, LinkBlock, TextBlock, type Block, type BlockKind, type BlockOf } from "../../src/domain/section";
+import { Field } from "../components/form";
+import { readableOn } from "../themes/color";
+import type { ThemeDefinition } from "../themes/types";
+import { ColorField } from "./color-field";
+import type { FieldErrors } from "./flash";
+import { Icon, iconButton, ListRow, PLUS } from "./list-row";
+import { OpenInBrowserField, rowSubtitle } from "./open-in-browser";
+import { focusRing } from "./ui";
+
+type BlockFieldsProps<K extends BlockKind> = {
+  block: BlockOf<K>;
+  // "blocks.2". Input names and error keys start with it.
+  path: string;
+  // What the row is called, to tell its choices apart for assistive technology.
+  name: string;
+  errors: FieldErrors;
+  theme: ThemeDefinition;
+  onChange: (change: Partial<BlockOf<K>>) => void;
+};
+
+type BlockSpec<K extends BlockKind> = {
+  label: string;
+  // Path of the 24px stroke icon.
+  icon: string;
+  // The loose shape the form posts. The domain schema does the real validation.
+  draft: z.ZodType<BlockOf<K>>;
+  empty: (id: string) => BlockOf<K>;
+  // The block as the server stores it.
+  stored: (block: BlockOf<K>) => BlockOf<K>;
+  // Enough is filled in to draw it in the preview.
+  drawable: (block: BlockOf<K>) => boolean;
+  // The collapsed row's first line, and what it says while that is empty.
+  summary: (block: BlockOf<K>) => string;
+  untitled: string;
+  // What the row's buttons call it. "" falls back to the kind and position.
+  name: (block: BlockOf<K>) => string;
+  subtitle?: (block: BlockOf<K>) => ReactNode;
+  color?: (block: BlockOf<K>, theme: ThemeDefinition) => string;
+  Fields: ComponentType<BlockFieldsProps<K>>;
+};
+
+function LinkFields({ block, path, name, errors, theme, onChange }: BlockFieldsProps<"link">) {
+  return (
+    <>
+      <Field name={`${path}.label`} label="ラベル" value={block.label} onChange={(e) => onChange({ label: e.target.value })} errors={errors[`${path}.label`]} />
+      <Field name={`${path}.url`} label="URL" type="url" placeholder="https://" value={block.url} onChange={(e) => onChange({ url: e.target.value })} errors={errors[`${path}.url`]} />
+      <ColorField
+        label="色"
+        name={`${name}の色`}
+        color={block.color}
+        defaultColor={theme.linkDefault}
+        presets={theme.colorPresets}
+        errors={errors[`${path}.color`]}
+        onChange={(color) => onChange({ color })}
+      />
+      <OpenInBrowserField name={`${path}.openInBrowser`} checked={block.openInBrowser} onChange={(openInBrowser) => onChange({ openInBrowser })} />
+    </>
+  );
+}
+
+function HeadingFields({ block, path, errors, onChange }: BlockFieldsProps<"heading">) {
+  return <Field name={`${path}.text`} label="見出し" value={block.text} onChange={(e) => onChange({ text: e.target.value })} errors={errors[`${path}.text`]} />;
+}
+
+function TextFields({ block, path, errors, onChange }: BlockFieldsProps<"text">) {
+  return <Field name={`${path}.text`} label="テキスト" multiline value={block.text} onChange={(e) => onChange({ text: e.target.value })} errors={errors[`${path}.text`]} />;
+}
+
+// Everything the editor knows about each kind of block. The add menu lists them in this order.
+const BLOCKS: { [K in BlockKind]: BlockSpec<K> } = {
+  link: {
+    label: "リンク",
+    icon: "M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7",
+    draft: LinkBlock.extend({ label: z.string(), url: z.string(), color: z.string().optional() }),
+    empty: (id) => ({ kind: "link", id, label: "", url: "" }),
+    stored: (block) => ({ ...block, label: block.label.trim(), url: block.url.trim() }),
+    drawable: (block) => Boolean(block.label && block.url),
+    summary: (block) => block.label,
+    untitled: "（ラベル未入力）",
+    name: (block) => block.label,
+    subtitle: (block) => rowSubtitle(block.url, block.openInBrowser),
+    color: (block, theme) => block.color ?? theme.linkDefault,
+    Fields: LinkFields,
+  },
+  heading: {
+    label: "見出し",
+    icon: "M6 4.5v15M18 4.5v15M6 12h12",
+    draft: HeadingBlock.extend({ text: z.string() }),
+    empty: (id) => ({ kind: "heading", id, text: "" }),
+    stored: (block) => ({ ...block, text: block.text.trim() }),
+    drawable: (block) => block.text.trim() !== "",
+    summary: (block) => block.text,
+    untitled: "（見出し未入力）",
+    name: (block) => block.text,
+    Fields: HeadingFields,
+  },
+  text: {
+    label: "テキスト",
+    icon: "M4 6h16M4 12h16M4 18h10",
+    draft: TextBlock.extend({ text: z.string() }),
+    empty: (id) => ({ kind: "text", id, text: "" }),
+    // Leading spaces stay: a paragraph may be indented with them.
+    stored: (block) => ({ ...block, text: block.text.trimEnd() }),
+    drawable: (block) => block.text.trim() !== "",
+    summary: (block) => block.text,
+    untitled: "（テキスト未入力）",
+    // Too long to name a button with.
+    name: () => "",
+    Fields: TextFields,
+  },
+};
+
+// BLOCKS[block.kind] is correlated with the block by construction; TypeScript cannot follow that.
+const specOf = (kind: BlockKind) => BLOCKS[kind] as unknown as BlockSpec<BlockKind>;
+
+export const DraftBlock = z.union(Object.values(BLOCKS).map((spec) => spec.draft));
+
+export const storedBlock = (block: Block): Block => specOf(block.kind).stored(block);
+export const isDrawable = (block: Block): boolean => specOf(block.kind).drawable(block);
+
+// The kind of a row, filled with the block's color when it has one.
+function BlockMark({ spec, color }: { spec: BlockSpec<BlockKind>; color?: string }) {
+  const label = color ? `${spec.label} 色 ${color}` : spec.label;
+  return (
+    <span
+      role="img"
+      aria-label={label}
+      title={label}
+      style={color ? { background: color, color: readableOn(color) } : undefined}
+      className={`flex size-8 shrink-0 items-center justify-center rounded-lg border border-black/15 ${color ? "" : "bg-[#eeeeee]"}`}
+    >
+      <Icon d={spec.icon} />
+    </span>
+  );
+}
+
+export function BlockRow({
+  block,
+  index,
+  count,
+  expanded,
+  errors,
+  theme,
+  onChange,
+  onMove,
+  onToggle,
+  onRemove,
+}: {
+  block: Block;
+  index: number;
+  count: number;
+  expanded: boolean;
+  errors: FieldErrors;
+  theme: ThemeDefinition;
+  onChange: (block: Block) => void;
+  onMove: (to: number) => void;
+  onToggle: () => void;
+  onRemove: () => void;
+}) {
+  const spec = specOf(block.kind);
+  const name = spec.name(block) || `${spec.label} ${index + 1}`;
+  return (
+    <ListRow
+      id={block.id}
+      name={name}
+      leading={<BlockMark spec={spec} color={spec.color?.(block, theme)} />}
+      title={spec.summary(block) || spec.untitled}
+      subtitle={spec.subtitle?.(block)}
+      expanded={expanded}
+      index={index}
+      count={count}
+      onMove={onMove}
+      onToggle={onToggle}
+      onRemove={onRemove}
+    >
+      <spec.Fields
+        block={block}
+        path={`blocks.${index}`}
+        name={name}
+        errors={errors}
+        theme={theme}
+        onChange={(change) => onChange({ ...block, ...change } as Block)}
+      />
+    </ListRow>
+  );
+}
+
+export function AddBlockMenu({ onAdd }: { onAdd: (block: Block) => void }) {
+  const [open, setOpen] = useState(false);
+  const root = useRef<HTMLDivElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    root.current?.querySelector<HTMLElement>("[data-kind]")?.focus();
+    // Not on blur alone: Safari does not focus a clicked button, so a blur can precede the click on a choice.
+    const closeOutside = (event: PointerEvent) => {
+      if (!root.current?.contains(event.target as Node)) setOpen(false);
+    };
+    document.addEventListener("pointerdown", closeOutside);
+    return () => document.removeEventListener("pointerdown", closeOutside);
+  }, [open]);
+
+  return (
+    <div
+      ref={root}
+      className="relative"
+      onKeyDown={(event) => {
+        if (event.key !== "Escape" || !open) return;
+        setOpen(false);
+        trigger.current?.focus();
+      }}
+      onBlur={(event) => {
+        if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) setOpen(false);
+      }}
+    >
+      <button
+        ref={trigger}
+        type="button"
+        data-add="blocks"
+        aria-label="コンテンツを追加"
+        aria-expanded={open}
+        title="追加"
+        className={`${iconButton} text-[#333333]`}
+        onClick={() => setOpen(!open)}
+      >
+        <Icon d={PLUS} />
+      </button>
+      {open ? (
+        <div className="absolute top-full right-0 z-10 mt-1.5 flex gap-1 rounded-xl border border-[#d4d4d4] bg-white p-1.5 shadow-lg">
+          {(Object.keys(BLOCKS) as BlockKind[]).map((kind) => {
+            const spec = specOf(kind);
+            return (
+              <button
+                key={kind}
+                type="button"
+                data-kind={kind}
+                className={`flex w-18 cursor-pointer flex-col items-center gap-1 rounded-lg py-2 text-[11px] font-semibold whitespace-nowrap text-[#333333] hover:bg-[#f5f5f5] ${focusRing}`}
+                onClick={() => {
+                  setOpen(false);
+                  onAdd(spec.empty(crypto.randomUUID()));
+                }}
+              >
+                <Icon d={spec.icon} />
+                {spec.label}
+              </button>
+            );
+          })}
+        </div>
+      ) : null}
+    </div>
+  );
+}

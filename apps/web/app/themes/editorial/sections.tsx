@@ -1,7 +1,23 @@
 import { mediaPath } from "../../storefront/media";
 import { snsLabel } from "../../storefront/icons";
+import { BlockList } from "../block-list";
 import { linkColorProps, textColorStyle } from "../page-vars";
-import type { SectionComponents } from "../types";
+import type { BlockComponents, SectionComponents } from "../types";
+
+const editorialBlocks: BlockComponents = {
+  link: ({ block }) => (
+    <a className="sk-ed-link" {...linkColorProps(block.color)} href={block.url} rel="noopener noreferrer" data-stat={`link:${block.id}`}>
+      {/* The number is a CSS counter, so it counts links only. */}
+      <span className="sk-ed-index" aria-hidden="true" />
+      <span className="sk-ed-label">{block.label}</span>
+      <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5">
+        <path d="M5 12h14M13 6l6 6-6 6" />
+      </svg>
+    </a>
+  ),
+  heading: ({ block }) => <h2 className="sk-ed-heading">{block.text}</h2>,
+  text: ({ block }) => <p className="sk-ed-text">{block.text}</p>,
+};
 
 export const editorialSections: SectionComponents = {
   profile({ section, avatarSrc }) {
@@ -27,22 +43,12 @@ export const editorialSections: SectionComponents = {
       </>
     );
   },
-  links({ section }) {
-    if (section.items.length === 0) return null;
+  blocks({ section }) {
+    if (section.blocks.length === 0) return null;
     return (
-      <nav className="sk-ed-links" aria-label="リンク">
-        {section.items.map((item, i) => (
-          <a key={item.id} className="sk-ed-link" {...linkColorProps(item.color)} href={item.url} rel="noopener noreferrer" data-stat={`link:${item.id}`}>
-            <span className="sk-ed-index" aria-hidden="true">
-              {String(i + 1).padStart(2, "0")}
-            </span>
-            <span className="sk-ed-label">{item.label}</span>
-            <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5">
-              <path d="M5 12h14M13 6l6 6-6 6" />
-            </svg>
-          </a>
-        ))}
-      </nav>
+      <div className="sk-ed-blocks">
+        <BlockList blocks={section.blocks} components={editorialBlocks} />
+      </div>
     );
   },
   sns({ section }) {

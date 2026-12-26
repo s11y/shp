@@ -1,8 +1,8 @@
 import { z } from "zod";
-import { SNS_PLATFORMS, type Section, type SnsPlatform } from "./section";
+import { SNS_PLATFORMS, type Block, type Section, type SnsPlatform } from "./section";
 
 // What a click counts against. The themes put it on each anchor as `data-stat`.
-// The id is the link's id in the links section, which the admin makes with crypto.randomUUID().
+// The id is the link block's id, which the admin makes with crypto.randomUUID().
 export const ClickTarget = z.union([
   z.templateLiteral(["link:", z.string().regex(/^[A-Za-z0-9_-]{1,64}$/)]),
   z.enum(SNS_PLATFORMS.map((platform) => `sns:${platform}` as const)),
@@ -63,12 +63,28 @@ export function summarize(rows: HourlyCount[], { now, timeZone, days }: { now: n
 
 export type ClickRow = { target: string; label: string; clicks: number };
 
+// What the stats screen calls a block; null for a block that takes no clicks.
+function clickLabel(block: Block): string | null {
+  switch (block.kind) {
+    case "link":
+      return block.label;
+    case "heading":
+    case "text":
+      return null;
+  }
+}
+
 // One row per link and SNS service now on the page, in page order. Clicks on anything no longer there
 // add up in one last row, which only exists when there are some.
 export function clickRows(clicksByTarget: ReadonlyMap<string, number>, sections: Section[], snsName: (platform: SnsPlatform) => string): ClickRow[] {
   const labels = new Map<string, string>();
   for (const section of sections) {
-    if (section.type === "links") for (const link of section.items) labels.set(`link:${link.id}`, link.label);
+    if (section.type === "blocks") {
+      for (const block of section.blocks) {
+        const label = clickLabel(block);
+        if (label !== null) labels.set(`link:${block.id}`, label);
+      }
+    }
     // Two accounts on one service share a target, and so a row.
     if (section.type === "sns") for (const { platform } of section.accounts) labels.set(`sns:${platform}`, snsName(platform));
   }
