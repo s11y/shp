@@ -157,7 +157,7 @@ describe("リンクの文字の色", () => {
     await swatch("ボタンの色", "#B4533A");
     expect(warning()).toBeUndefined();
     await swatch("文字の色", "#5B7F6B");
-    expect(warning()).toBe("ボタンの色に近い色で、読みにくくなります");
+    expect(warning()).toBe("文字の色がボタンの色に近く、読みにくくなります");
     // The same text reads on a white button.
     await swatch("ボタンの色", "#ffffff");
     expect(warning()).toBeUndefined();
@@ -172,6 +172,6 @@ describe("リンクの文字の色", () => {
     await swatch("文字の色", "#111111");
     expect(warning()).toBeUndefined();
     await swatch("文字の色", "#ffffff");
-    expect(warning()).toBe("背景に近い色で、読みにくくなります");
+    expect(warning()).toBe("文字の色が背景に近く、読みにくくなります");
   });
 });
