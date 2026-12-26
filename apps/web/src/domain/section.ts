@@ -17,7 +17,7 @@ const OpenInBrowser = z.boolean().optional();
 export const ProfileSection = z.object({
   type: z.literal("profile"),
   avatarKey: z.string().min(1).nullable(),
-  displayName: z.string().min(1, "表示名を入力してください").max(100, "表示名は 100 文字以内で入力してください"),
+  displayName: z.string().max(100, "表示名は 100 文字以内で入力してください"),
   bio: z.string().max(1000, "紹介文は 1000 文字以内で入力してください"),
   // Name, bio and the theme's profile labels. Unset is the theme's own colors.
   textColor: HexColor.optional(),

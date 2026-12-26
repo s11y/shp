@@ -29,22 +29,25 @@ export const editorialSections: SectionComponents = {
   profile({ section, avatarSrc }) {
     const src = avatarSrc !== undefined ? avatarSrc : section.avatarKey ? mediaPath(section.avatarKey) : null;
     const initial = Array.from(section.displayName)[0] ?? "";
+    if (!src && !section.displayName && !section.bio) return null;
     const textStyle = textColorStyle(section.textColor);
     return (
       <>
         <p className="sk-ed-eyebrow" aria-hidden="true" style={textStyle}>
           PROFILE
         </p>
-        <header className="sk-ed-profile">
-          {src ? (
-            <img className="sk-ed-avatar" src={src} alt={section.displayName} width={88} height={112} fetchPriority="high" />
-          ) : (
-            <div className="sk-ed-avatar sk-ed-avatar-placeholder" aria-hidden="true">
-              {initial}
-            </div>
-          )}
-          <h1 className="sk-ed-name" style={textStyle}>{section.displayName}</h1>
-        </header>
+        {src || section.displayName ? (
+          <header className="sk-ed-profile">
+            {src ? (
+              <img className="sk-ed-avatar" src={src} alt={section.displayName} width={88} height={112} fetchPriority="high" />
+            ) : initial ? (
+              <div className="sk-ed-avatar sk-ed-avatar-placeholder" aria-hidden="true">
+                {initial}
+              </div>
+            ) : null}
+            {section.displayName ? <h1 className="sk-ed-name" style={textStyle}>{section.displayName}</h1> : null}
+          </header>
+        ) : null}
         {section.bio ? <p className="sk-ed-bio" style={textStyle}>{section.bio}</p> : null}
       </>
     );
