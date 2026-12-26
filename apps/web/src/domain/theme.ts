@@ -20,6 +20,15 @@ export const FONT_KEYS = [
 export const FontKey = z.enum(FONT_KEYS, { error: "フォントを選んでください" });
 export type FontKey = z.infer<typeof FontKey>;
 
+// Stored settings are validated on read, so a value is never removed from these lists.
+export const BUTTON_SHAPES = ["pill", "rounded", "square"] as const;
+export const ButtonShape = z.enum(BUTTON_SHAPES, { error: "ボタンの形を選んでください" });
+export type ButtonShape = z.infer<typeof ButtonShape>;
+
+export const BUTTON_FILLS = ["solid", "outline", "shadow"] as const;
+export const ButtonFill = z.enum(BUTTON_FILLS, { error: "ボタンの塗りを選んでください" });
+export type ButtonFill = z.infer<typeof ButtonFill>;
+
 export const BACKGROUND_KEY_PATTERN = /^backgrounds\/[0-9a-f-]{36}\.(png|jpg|webp|gif)$/;
 export const MAX_BACKGROUND_DIM = 80;
 export const DEFAULT_BACKGROUND_DIM = 30;
@@ -38,6 +47,9 @@ export const ThemeSettings = z.object({
   background: Background.optional(),
   // Unset keeps the theme's own fonts.
   font: FontKey.optional(),
+  // The link buttons. Unset keeps the theme's own shape or fill.
+  buttonShape: ButtonShape.optional(),
+  buttonFill: ButtonFill.optional(),
 });
 export type ThemeSettings = z.infer<typeof ThemeSettings>;
 

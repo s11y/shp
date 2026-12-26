@@ -10,6 +10,36 @@
   min-height: 100%;
 }
 
+/* The chosen button shape, for each theme's link rules. Unchosen, their fallbacks keep the theme's own. */
+[data-button-shape="pill"] {
+  --sk-button-radius: 999px;
+  /* A card or a thumbnail is too tall for the full round. */
+  --sk-card-radius: 28px;
+  --sk-thumb-radius: 50%;
+}
+
+[data-button-shape="rounded"] {
+  --sk-button-radius: 14px;
+  --sk-card-radius: 14px;
+  --sk-thumb-radius: 10px;
+}
+
+[data-button-shape="square"] {
+  --sk-button-radius: 0px;
+  --sk-card-radius: 0px;
+  --sk-thumb-radius: 0px;
+}
+
+/* A theme's page holding one link, as the admin's sample of a button, scaled to keep its proportions. */
+.sk-sample main {
+  padding: 16px 8px;
+  zoom: 0.65;
+}
+
+.sk-sample a {
+  white-space: nowrap;
+}
+
 /* The player of an embed block. Each theme rounds and frames the box, or rules off the row around it. */
 .sk-embed-box {
   box-sizing: border-box;

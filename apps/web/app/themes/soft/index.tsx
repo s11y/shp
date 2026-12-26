@@ -3,9 +3,9 @@ import "./soft.css";
 
 export { softSections } from "./sections";
 
-export function SoftPage({ embedded, style, children }: PageProps) {
+export function SoftPage({ embedded, rootProps, children }: PageProps) {
   return (
-    <div className={embedded ? "sk-soft sk-embedded" : "sk-soft"} style={style}>
+    <div className={embedded ? "sk-soft sk-embedded" : "sk-soft"} {...rootProps}>
       <main className="sk-soft-main">{children}</main>
     </div>
   );

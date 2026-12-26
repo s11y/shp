@@ -203,6 +203,62 @@
   aspect-ratio: 16 / 9;
 }
 
+/*
+ * The theme's links are rows of a ruled list, which have no corners or fill to change.
+ * Either choice makes them bordered buttons.
+ */
+.sk-ed:is([data-button-shape], [data-button-fill]) .sk-ed-link {
+  margin-block: 6px;
+  padding-inline: 16px;
+  border: 1px solid var(--sk-link-bg, #1a1a1a);
+  border-radius: var(--sk-button-radius, 0px);
+  overflow: hidden;
+}
+
+.sk-ed:is([data-button-shape], [data-button-fill]) .sk-ed-link[data-layout="thumb"] {
+  padding-left: 8px;
+}
+
+.sk-ed:is([data-button-shape], [data-button-fill]) [data-layout="thumb"] > .sk-ed-link-image {
+  border-radius: var(--sk-thumb-radius, 0px);
+}
+
+.sk-ed:is([data-button-shape], [data-button-fill]) .sk-ed-link[data-layout="card"] {
+  padding-block: 0 4px;
+  border-radius: var(--sk-card-radius, 0px);
+}
+
+/* The image reaches the button's edges, past the base style's max-width. */
+.sk-ed:is([data-button-shape], [data-button-fill]) [data-layout="card"] > .sk-ed-link-image {
+  width: calc(100% + 32px);
+  max-width: none;
+  margin-inline: -16px;
+}
+
+/* A link without a color of its own is filled with the ink. */
+.sk-ed:is([data-button-fill="solid"], [data-button-fill="shadow"]) .sk-ed-link {
+  background: var(--sk-link-bg, #1a1a1a);
+  color: var(--sk-link-fg, #f5f3ee);
+}
+
+.sk-ed:is([data-button-fill="solid"], [data-button-fill="shadow"]) .sk-ed-index {
+  color: var(--sk-link-fg, #f5f3ee);
+}
+
+.sk-ed[data-button-fill="shadow"] .sk-ed-link {
+  box-shadow: 0 6px 14px rgb(26 26 26 / 0.3);
+}
+
+.sk-ed[data-button-fill="outline"] .sk-ed-link {
+  border-color: currentColor;
+  background: transparent;
+  color: var(--sk-link-ink, #1a1a1a);
+}
+
+.sk-ed[data-button-fill="outline"] .sk-ed-index {
+  color: inherit;
+}
+
 .sk-ed-link:focus-visible,
 .sk-ed-slides a:focus-visible,
 .sk-ed-sns-link:focus-visible {
