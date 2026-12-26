@@ -4,6 +4,7 @@ import { requireOperator } from "../../src/auth/operator";
 import { createDb, getHomePage, getHourlyCounts } from "../../src/db/repo";
 import { studios } from "../../src/db/schema";
 import { clickRows, firstHour, summarize } from "../../src/domain/stats";
+import { LineChart } from "../admin/line-chart";
 import { Card, focusRing } from "../admin/ui";
 import { snsLabel } from "../storefront/icons";
 import type { Route } from "./+types/admin.stats";
@@ -39,7 +40,6 @@ const shortDate = (date: string) => date.slice(5).split("-").map(Number).join("/
 
 export default function AdminStats({ loaderData }: Route.ComponentProps) {
   const { days, daily, views, clicks, links } = loaderData;
-  const most = Math.max(1, ...daily.map((d) => d.views));
   return (
     <div className="flex max-w-180 flex-col gap-4">
       <header className="mb-2 flex flex-wrap items-center justify-between gap-3">
@@ -63,6 +63,25 @@ export default function AdminStats({ loaderData }: Route.ComponentProps) {
         <Total label="クリック数" value={clicks} />
       </dl>
 
+      <Card id="h-daily" title="日ごとの閲覧数">
+        {/* Today is still being counted, so its point is named rather than dated. */}
+        <LineChart key={days} points={daily.map((d, i) => ({ label: i === daily.length - 1 ? "今日" : shortDate(d.date), value: d.views }))} />
+        <details className="text-[13px]">
+          <summary className={`w-fit cursor-pointer rounded text-[#555555] ${focusRing}`}>数字で見る</summary>
+          {/* Newest first, so that today needs no scrolling. */}
+          <ol className="m-0 mt-2 flex list-none flex-col p-0 tabular-nums">
+            {[...daily].reverse().map((day) => (
+              <li key={day.date} className="flex justify-between border-t border-[#eeeeee] py-1.5 first:border-t-0">
+                <time dateTime={day.date} className="text-[#555555]">
+                  {shortDate(day.date)}
+                </time>
+                <span>{day.views.toLocaleString("ja-JP")}</span>
+              </li>
+            ))}
+          </ol>
+        </details>
+      </Card>
+
       <Card id="h-links" title="リンクごとのクリック数">
         <table className="w-full table-fixed border-collapse text-sm">
           <thead className="sr-only">
@@ -84,23 +103,6 @@ export default function AdminStats({ loaderData }: Route.ComponentProps) {
             ))}
           </tbody>
         </table>
-      </Card>
-
-      <Card id="h-daily" title="日ごとの閲覧数">
-        {/* Newest first, so that today needs no scrolling. */}
-        <ol className="m-0 flex list-none flex-col gap-1.5 p-0 text-[13px] tabular-nums">
-          {[...daily].reverse().map((day) => (
-            <li key={day.date} className="flex items-center gap-3">
-              <time dateTime={day.date} className="w-11 shrink-0 text-[#555555]">
-                {shortDate(day.date)}
-              </time>
-              <span aria-hidden="true" className="min-w-0 flex-1 border-l border-[#d4d4d4]">
-                <span className="block h-2.5 rounded-r-[4px] bg-[#111111]" style={{ width: `${(day.views / most) * 100}%` }} />
-              </span>
-              <span className="w-12 shrink-0 text-right">{day.views.toLocaleString("ja-JP")}</span>
-            </li>
-          ))}
-        </ol>
       </Card>
     </div>
   );
