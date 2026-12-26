@@ -27,7 +27,7 @@ export const popSections: SectionComponents = {
     return (
       <nav className="sk-pop-links" aria-label="リンク">
         {section.items.map((item) => (
-          <a key={item.id} className="sk-pop-link" {...linkColorProps(item.color)} href={item.url} rel="noopener noreferrer">
+          <a key={item.id} className="sk-pop-link" {...linkColorProps(item.color)} href={item.url} rel="noopener noreferrer" data-stat={`link:${item.id}`}>
             <span className="sk-pop-label">{item.label}</span>
             <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round">
               <path d="M5 12h14M13 6l6 6-6 6" />
@@ -43,7 +43,7 @@ export const popSections: SectionComponents = {
       <ul className="sk-pop-sns" aria-label="SNS">
         {section.accounts.map((account) => (
           <li key={`${account.platform}:${account.url}`}>
-            <a className="sk-pop-sns-link" href={account.url} aria-label={snsLabel(account.platform)} rel="noopener noreferrer">
+            <a className="sk-pop-sns-link" href={account.url} aria-label={snsLabel(account.platform)} rel="noopener noreferrer" data-stat={`sns:${account.platform}`}>
               <SnsIcon platform={account.platform} />
             </a>
           </li>

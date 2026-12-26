@@ -29,6 +29,6 @@ export function post(path: string, fields: Record<string, string>, headers: Head
 }
 
 export async function resetDb() {
-  await env.DB.batch(["pages", "themes_settings", "studios"].map((t) => env.DB.prepare(`DELETE FROM ${t}`)));
+  await env.DB.batch(["page_stats", "pages", "themes_settings", "studios"].map((t) => env.DB.prepare(`DELETE FROM ${t}`)));
   await purgePublicPage(`${base}/`);
 }
