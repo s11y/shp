@@ -150,7 +150,7 @@ function LinkFields({ block, path, name, errors, theme, linkLook, image, onChang
         color={block.textColor}
         defaultColor={look.text}
         presets={["#ffffff", "#111111", theme.textPresets[0], theme.textPresets[1]]}
-        warning={hardToRead ? `${look.behind === theme.background ? "背景" : "ボタンの色"}に近い色で、読みにくくなります` : undefined}
+        warning={hardToRead ? `文字の色が${look.behind === theme.background ? "背景" : "ボタンの色"}に近く、読みにくくなります` : undefined}
         errors={errors[`${path}.textColor`]}
         onChange={(textColor) => onChange({ textColor })}
       />
