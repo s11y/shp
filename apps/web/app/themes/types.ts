@@ -1,4 +1,4 @@
-import type { ComponentType, ReactNode } from "react";
+import type { ComponentType, CSSProperties, ReactNode } from "react";
 import type { BlockKind, BlockOf, Section } from "../../src/domain/section";
 
 // `avatarSrc` lets the admin preview show a picked file that has no key yet.
@@ -20,6 +20,8 @@ export type BlockComponents = {
 export type PageProps = {
   // Inside the admin preview the page fits its content instead of filling the viewport.
   embedded: boolean;
+  // The chosen font's variables, for the page's root.
+  style?: CSSProperties;
   children: ReactNode;
 };
 

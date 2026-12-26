@@ -124,6 +124,18 @@ describe("背景画像の設定", () => {
   });
 });
 
+describe("フォントの設定", () => {
+  it("知らないフォントは書き込みで拒否し、フォント指定のない行は読み出せる", async () => {
+    const studio = await newStudio();
+    await expect(
+      saveThemeSettings(db, studio.id, { themeKey: "soft", settings: { font: "comic-sans" as "klee-one" } }),
+    ).rejects.toThrow();
+    expect(await getThemeSettings(db, studio.id)).toBeNull();
+    await saveThemeSettings(db, studio.id, { themeKey: "soft", settings: {} });
+    expect((await getThemeSettings(db, studio.id))?.settings).toEqual({});
+  });
+});
+
 describe("リンクの色の検証", () => {
   const item = { id: "1", label: "x", url: "https://example.com" };
   const badColors = ["red", "#fff", "#12345g", "#000000;x:y"];
