@@ -119,6 +119,16 @@
   box-shadow: 0 2px 10px rgba(139, 84, 60, 0.1);
 }
 
+.sk-soft-slides {
+  color: var(--sk-accent);
+}
+
+.sk-soft-slides .sk-slide {
+  border-radius: 20px;
+  background: #fff;
+  box-shadow: 0 2px 10px rgba(139, 84, 60, 0.1);
+}
+
 .sk-soft-link {
   box-sizing: border-box;
   display: flex;
@@ -188,6 +198,7 @@
 }
 
 .sk-soft-link:focus-visible,
+.sk-soft-slides a:focus-visible,
 .sk-soft-sns-link:focus-visible {
   outline: 3px solid #3b2f2a;
   outline-offset: 3px;
@@ -247,7 +258,13 @@
   background: #fff;
 }
 
+.sk-photo .sk-soft-slides .sk-slides-dots {
+  color: #fff;
+  filter: drop-shadow(0 0 3px rgb(0 0 0 / 0.5));
+}
+
 .sk-photo .sk-soft-link:focus-visible,
+.sk-photo .sk-soft-slides a:focus-visible,
 .sk-photo .sk-soft-sns-link:focus-visible {
   outline-color: #fff;
   box-shadow: 0 0 0 8px #3b2f2a;

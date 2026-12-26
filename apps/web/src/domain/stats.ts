@@ -63,16 +63,21 @@ export function summarize(rows: HourlyCount[], { now, timeZone, days }: { now: n
 
 export type ClickRow = { target: string; label: string; clicks: number };
 
-// What the stats screen calls a block; null for a block that takes no clicks.
-function clickLabel(block: Block): string | null {
+// The links a block holds, by the id their clicks count against, and what the stats screen calls each.
+function clickLabels(block: Block): [id: string, label: string][] {
   switch (block.kind) {
     case "link":
-      return block.label;
+      return [[block.id, block.label]];
+    // A slide has no name of its own: its place in the block and where it leads tell it apart.
+    case "slides":
+      return block.slides.flatMap((slide, i): [string, string][] =>
+        slide.url ? [[slide.id, `スライド ${i + 1}（${slide.url.replace(/^https?:\/\//i, "").replace(/\/$/, "")}）`]] : [],
+      );
     case "heading":
     case "text":
     // Clicks inside another site's iframe are not visible to the page.
     case "embed":
-      return null;
+      return [];
   }
 }
 
@@ -82,10 +87,7 @@ export function clickRows(clicksByTarget: ReadonlyMap<string, number>, sections:
   const labels = new Map<string, string>();
   for (const section of sections) {
     if (section.type === "blocks") {
-      for (const block of section.blocks) {
-        const label = clickLabel(block);
-        if (label !== null) labels.set(`link:${block.id}`, label);
-      }
+      for (const [id, label] of section.blocks.flatMap(clickLabels)) labels.set(`link:${id}`, label);
     }
     // Two accounts on one service share a target, and so a row.
     if (section.type === "sns") for (const { platform } of section.accounts) labels.set(`sns:${platform}`, snsName(platform));

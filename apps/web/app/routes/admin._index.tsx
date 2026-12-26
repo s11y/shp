@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { Form, useNavigation } from "react-router";
 import { z } from "zod";
 import { requirePermission } from "../../src/auth/operator";
@@ -22,7 +22,7 @@ import {
 } from "../admin/blocks";
 import { ColorField } from "../admin/color-field";
 import { rejected, saved, useFlash, type FieldErrors } from "../admin/flash";
-import { Icon, iconButton, ListRow, PLUS } from "../admin/list-row";
+import { Icon, iconButton, ListRow, PLUS, useFocusAfterRender } from "../admin/list-row";
 import { OpenInBrowserField, rowSubtitle } from "../admin/open-in-browser";
 import { Card, inputClass, PageHeader } from "../admin/ui";
 import { Field } from "../components/form";
@@ -47,18 +47,21 @@ const Payload = z.object({
   removeAvatar: z.boolean(),
 });
 
-// Section paths ([1, "blocks", 2, "url"]) become the field names the form uses ("blocks.2.url").
+// Section paths ([1, "blocks", 2, "slides", 0, "url"]) become the field names the form uses ("blocks.2.slides.0.url").
 function fieldName(path: PropertyKey[]): string {
   const [section, ...rest] = path as [number, ...(string | number)[]];
   if (section === 0) return String(rest[0]);
-  if (section === 1) return `blocks.${rest[1]}.${rest[2]}`;
+  if (section === 1) return rest.join(".");
   return `sns.${rest[1]}.${rest[2]}`;
 }
 
-function toSections(state: EditorState, avatarKey: string | null, imageKeys: ReadonlyMap<string, string>): unknown[] {
+// Stands in for the key of an image that is not uploaded yet, while the rest is validated.
+const PENDING_KEY = "blocks/00000000-0000-0000-0000-000000000000.png";
+
+function toSections(state: EditorState, avatarKey: string | null, keyOf: (id: string) => string | undefined): unknown[] {
   return [
     { type: "profile", avatarKey, displayName: state.displayName.trim(), bio: state.bio, textColor: state.textColor },
-    { type: "blocks", blocks: state.blocks.map((block) => keyedBlock(storedBlock(block), (id) => imageKeys.get(id))) },
+    { type: "blocks", blocks: state.blocks.map((block) => keyedBlock(storedBlock(block), keyOf)) },
     { type: "sns", accounts: state.sns.map((a) => ({ ...a, url: a.url.trim() })) },
   ];
 }
@@ -124,15 +127,17 @@ export async function action({ request, context }: Route.ActionArgs) {
   const avatar = await checkUpload("avatar", "avatar");
   const uploads: { id: string; image: CheckedImage }[] = [];
   for (const [i, block] of payload.blocks.entries()) {
-    for (const { id, path } of blockUploads(block)) {
-      const image = await checkUpload(imageField(id), `blocks.${i}.${path}`);
+    for (const { id, path, required } of blockUploads(block)) {
+      const errorKey = `blocks.${i}.${path}`;
+      const image = await checkUpload(imageField(id), errorKey);
       if (image) uploads.push({ id, image });
+      else if (required && !currentImages.has(id)) errors[errorKey] ??= ["画像を選んでください"];
     }
   }
 
   const clearsAvatar = payload.removeAvatar && !avatar;
   const draftKey = clearsAvatar ? null : currentKey;
-  const parsed = Sections.safeParse(toSections(payload, draftKey, currentImages));
+  const parsed = Sections.safeParse(toSections(payload, draftKey, (id) => currentImages.get(id) ?? PENDING_KEY));
   if (!parsed.success) {
     for (const issue of parsed.error.issues) (errors[fieldName(issue.path)] ??= []).push(issue.message);
   }
@@ -150,7 +155,7 @@ export async function action({ request, context }: Route.ActionArgs) {
     const avatarKey = avatar ? await upload("avatars", avatar) : draftKey;
     const imageKeys = new Map(currentImages);
     for (const { id, image } of uploads) imageKeys.set(id, await upload("blocks", image));
-    sections = Sections.parse(toSections(payload, avatarKey, imageKeys));
+    sections = Sections.parse(toSections(payload, avatarKey, (id) => imageKeys.get(id)));
     await savePageSections(db, studioId, "", sections);
   } catch (error) {
     await Promise.all(added.map((key) => deleteImage(bucket, key)));
@@ -206,19 +211,9 @@ function move<T>(list: T[], from: number, to: number): T[] {
   return next;
 }
 
-function focusFirst(selectors: string[]) {
-  for (const selector of selectors) {
-    const el = document.querySelector<HTMLElement>(selector);
-    if (el && !(el instanceof HTMLButtonElement && el.disabled)) {
-      el.focus();
-      return;
-    }
-  }
-}
-
 const rowSelector = (id: string, inner: string) => `[data-row="${CSS.escape(id)}"] ${inner}`;
-// The first input of an open row.
-const FIRST_FIELD = ":is(input, textarea)";
+// The first input of an open row, or what a row without one starts with.
+const FIRST_FIELD = ":is(input:not([type=file]), textarea, [data-first])";
 
 export default function AdminIndex({ loaderData, actionData }: Route.ComponentProps) {
   const [state, setState] = useState<Editing>(() => startEditing((actionData && "values" in actionData ? actionData.values : null) ?? loaderData.initial));
@@ -257,14 +252,7 @@ export default function AdminIndex({ loaderData, actionData }: Route.ComponentPr
     }
   }, [actionData]);
 
-  // Reordering, opening and closing change the DOM under the focused element. Put focus back where the user was.
-  const focusAfterRender = useRef<string[] | null>(null);
-  useLayoutEffect(() => {
-    const selectors = focusAfterRender.current;
-    if (!selectors) return;
-    focusAfterRender.current = null;
-    focusFirst(selectors);
-  });
+  const focusAfterRender = useFocusAfterRender();
 
   const moveSelectors = (id: string, dir: "up" | "down") => [
     rowSelector(id, `[data-move="${dir}"]`),
@@ -272,26 +260,26 @@ export default function AdminIndex({ loaderData, actionData }: Route.ComponentPr
   ];
   const toggleRow = (id: string) => {
     const expanded = !open.has(id);
-    focusAfterRender.current = [rowSelector(id, expanded ? FIRST_FIELD : "[data-edit]")];
+    focusAfterRender([rowSelector(id, expanded ? FIRST_FIELD : "[data-edit]")]);
     setRowOpen(id, expanded);
   };
   const addRow = (id: string, next: Partial<Editing>) => {
-    focusAfterRender.current = [rowSelector(id, FIRST_FIELD)];
+    focusAfterRender([rowSelector(id, FIRST_FIELD)]);
     setRowOpen(id, true);
     patch(next);
   };
   const removeRow = (id: string, section: "blocks" | "sns", next: Partial<Editing>) => {
-    focusAfterRender.current = [`[data-add="${section}"]`];
+    focusAfterRender([`[data-add="${section}"]`]);
     setRowOpen(id, false);
     patch(next);
   };
 
   const moveBlock = (from: number, to: number) => {
-    focusAfterRender.current = moveSelectors(state.blocks[from]!.id, to < from ? "up" : "down");
+    focusAfterRender(moveSelectors(state.blocks[from]!.id, to < from ? "up" : "down"));
     patch({ blocks: move(state.blocks, from, to) });
   };
   const moveSns = (from: number, to: number) => {
-    focusAfterRender.current = moveSelectors(state.sns[from]!.id, to < from ? "up" : "down");
+    focusAfterRender(moveSelectors(state.sns[from]!.id, to < from ? "up" : "down"));
     patch({ sns: move(state.sns, from, to) });
   };
   const removeBlock = (i: number) => {

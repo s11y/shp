@@ -4,6 +4,7 @@ import { BlockImg } from "../block-img";
 import { BlockList } from "../block-list";
 import { EmbedFrame } from "../embed-frame";
 import { linkColorProps, textColorStyle } from "../page-vars";
+import { SlideCarousel } from "../slide-carousel";
 import type { BlockComponents, SectionComponents } from "../types";
 
 const softBlocks: BlockComponents = {
@@ -16,6 +17,7 @@ const softBlocks: BlockComponents = {
   heading: ({ block }) => <h2 className="sk-soft-heading">{block.text}</h2>,
   text: ({ block }) => <p className="sk-soft-text">{block.text}</p>,
   embed: ({ block }) => <EmbedFrame url={block.url} className="sk-soft-embed" />,
+  slides: ({ block }) => <SlideCarousel block={block} className="sk-soft-slides" />,
 };
 
 export const softSections: SectionComponents = {

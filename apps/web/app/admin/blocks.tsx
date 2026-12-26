@@ -7,6 +7,9 @@ import {
   IMAGE_LAYOUTS,
   ImageLayout,
   LinkBlock,
+  MAX_SLIDES,
+  Slide,
+  SlidesBlock,
   TextBlock,
   type Block,
   type BlockKind,
@@ -18,19 +21,24 @@ import { readableOn } from "../themes/color";
 import type { ThemeDefinition } from "../themes/types";
 import { ColorField } from "./color-field";
 import type { FieldErrors } from "./flash";
-import { BlockImagePicker, type ImageSlot } from "./image-picker";
-import { Icon, iconButton, ListRow, PLUS } from "./list-row";
+import { AddImagesTile, BlockImagePicker, type ImageSlot } from "./image-picker";
+import { Icon, iconButton, ListRow, PLUS, useFocusAfterRender } from "./list-row";
 import { OpenInBrowserField, rowSubtitle } from "./open-in-browser";
-import { focusRing } from "./ui";
+import { errorText, focusRing } from "./ui";
 
 // What the editor holds of an image, and all the form says about it: its presence keeps the stored file or
 // takes an uploaded one, its absence removes it. The key stays with the server.
 type DraftImage = { layout: ImageLayout };
 
+// A slide always has its image, stored or picked, so the form says nothing about it.
+type DraftSlide = Omit<Slide, "image">;
+
 // A block while it is edited.
 export type EditorBlockOf<K extends BlockKind> = K extends "link"
   ? Omit<BlockOf<"link">, "image"> & { image?: DraftImage }
-  : BlockOf<K>;
+  : K extends "slides"
+    ? Omit<BlockOf<"slides">, "slides"> & { slides: DraftSlide[] }
+    : BlockOf<K>;
 export type EditorBlock = EditorBlockOf<BlockKind>;
 
 // The form field that uploads the image of this id.
@@ -60,7 +68,8 @@ type BlockSpec<K extends BlockKind> = {
   // The block as the server stores it, its image keys aside.
   stored: (block: EditorBlockOf<K>) => EditorBlockOf<K>;
   // The images the block holds now: the id each is uploaded under, and its error key under the block's.
-  images: (block: EditorBlockOf<K>) => { id: string; path: string }[];
+  // A required one has to be stored already or come with the save.
+  images: (block: EditorBlockOf<K>) => { id: string; path: string; required?: boolean }[];
   // The block with each image's key. An image without a key is left out.
   keyed: (block: EditorBlockOf<K>, keyOf: (id: string) => string | undefined) => BlockOf<K>;
   // Enough is filled in to draw it in the preview.
@@ -156,6 +165,81 @@ function EmbedFields({ block, path, errors, onChange }: BlockFieldsProps<"embed"
   );
 }
 
+const slideArrow = `size-8 cursor-pointer rounded text-[#555555] disabled:cursor-not-allowed disabled:text-[#b3b3b3] ${focusRing}`;
+
+function SlidesFields({ block, path, errors, image, onChange }: BlockFieldsProps<"slides">) {
+  const { slides } = block;
+  const focusAfterRender = useFocusAfterRender();
+  const inSlide = (id: string, inner: string) => `[data-slide="${CSS.escape(id)}"] ${inner}`;
+  const setSlides = (next: DraftSlide[]) => onChange({ slides: next });
+  const setSlide = (id: string, change: Partial<DraftSlide>) => setSlides(slides.map((slide) => (slide.id === id ? { ...slide, ...change } : slide)));
+  const move = (from: number, to: number) => {
+    const next = slides.slice();
+    const [slide] = next.splice(from, 1);
+    next.splice(to, 0, slide!);
+    const [same, other] = to < from ? ["left", "right"] : ["right", "left"];
+    focusAfterRender([inSlide(slide!.id, `[data-move="${same}"]`), inSlide(slide!.id, `[data-move="${other}"]`)]);
+    setSlides(next);
+  };
+  const add = (files: File[]) => {
+    const added = files.slice(0, MAX_SLIDES - slides.length).map((file) => {
+      const id = crypto.randomUUID();
+      image(id).pick(file);
+      return { id };
+    });
+    setSlides([...slides, ...added]);
+  };
+  return (
+    <div className="flex min-w-0 flex-col gap-2">
+      {/* relative: the hidden file inputs are absolute, and would otherwise widen the page from off-screen slides. */}
+      <ol aria-label="スライド" className="relative m-0 flex list-none gap-3 overflow-x-auto p-1 empty:hidden">
+        {slides.map((slide, i) => (
+          <li key={slide.id} data-slide={slide.id} className="flex w-52 shrink-0 flex-col gap-3 rounded-lg border border-[#e5e5e5] bg-white p-3">
+            <div className="flex items-center justify-between">
+              <button type="button" data-move="left" className={slideArrow} disabled={i === 0} onClick={() => move(i, i - 1)} aria-label={`スライド ${i + 1}を左へ`}>
+                ◀
+              </button>
+              <span className="text-[13px] font-semibold tabular-nums">{i + 1}</span>
+              <button type="button" data-move="right" className={slideArrow} disabled={i === slides.length - 1} onClick={() => move(i, i + 1)} aria-label={`スライド ${i + 1}を右へ`}>
+                ▶
+              </button>
+            </div>
+            <div className="self-center">
+              <BlockImagePicker
+                id={`${path}.slides.${i}.image`}
+                label={`スライド ${i + 1}`}
+                slot={image(slide.id)}
+                present
+                errors={errors[`${path}.slides.${i}.image`]}
+                // Removing a slide's image removes the slide.
+                onPresence={(present) => {
+                  if (present) return;
+                  focusAfterRender([`[data-row="${CSS.escape(block.id)}"] [data-first]`]);
+                  setSlides(slides.filter((other) => other.id !== slide.id));
+                }}
+              />
+            </div>
+            <Field
+              name={`${path}.slides.${i}.url`}
+              label="URL（任意）"
+              type="url"
+              placeholder="https://"
+              value={slide.url ?? ""}
+              onChange={(e) => setSlide(slide.id, { url: e.target.value })}
+              errors={errors[`${path}.slides.${i}.url`]}
+            />
+            {slide.url ? (
+              <OpenInBrowserField name={`${path}.slides.${i}.openInBrowser`} checked={slide.openInBrowser} onChange={(openInBrowser) => setSlide(slide.id, { openInBrowser })} />
+            ) : null}
+          </li>
+        ))}
+      </ol>
+      {slides.length < MAX_SLIDES ? <AddImagesTile label="スライドの画像を追加" hint={`${MAX_SLIDES} 枚まで`} onAdd={add} /> : null}
+      {errors[`${path}.slides`] ? <p className={`m-0 ${errorText}`}>{errors[`${path}.slides`]!.join(" ")}</p> : null}
+    </div>
+  );
+}
+
 // Everything the editor knows about each kind of block. The add menu lists them in this order.
 const BLOCKS: { [K in BlockKind]: BlockSpec<K> } = {
   link: {
@@ -226,6 +310,30 @@ const BLOCKS: { [K in BlockKind]: BlockSpec<K> } = {
     name: () => "",
     subtitle: (block) => block.url,
     Fields: EmbedFields,
+  },
+  slides: {
+    label: "画像スライド",
+    icon: "M7 5h10v14H7zM3 8v8M21 8v8",
+    draft: SlidesBlock.extend({ slides: z.array(Slide.omit({ image: true }).extend({ url: z.string().optional() })) }),
+    empty: (id) => ({ kind: "slides", id, slides: [] }),
+    // A slide without a URL is not a link, so it has nothing to open anywhere.
+    stored: (block) => ({
+      ...block,
+      slides: block.slides.map(({ url, openInBrowser, ...slide }) => (url?.trim() ? { ...slide, url: url.trim(), openInBrowser } : slide)),
+    }),
+    images: (block) => block.slides.map((slide, i) => ({ id: slide.id, path: `slides.${i}.image`, required: true })),
+    keyed: (block, keyOf) => ({
+      ...block,
+      slides: block.slides.flatMap((slide) => {
+        const key = keyOf(slide.id);
+        return key === undefined ? [] : [{ ...slide, image: { key } }];
+      }),
+    }),
+    drawable: (block) => block.slides.length > 0,
+    summary: (block) => (block.slides.length ? `${block.slides.length} 枚` : ""),
+    untitled: "（画像なし）",
+    name: () => "",
+    Fields: SlidesFields,
   },
 };
 
@@ -358,7 +466,7 @@ export function AddBlockMenu({ onAdd }: { onAdd: (block: EditorBlock) => void })
         <Icon d={PLUS} />
       </button>
       {open ? (
-        <div className="absolute top-full right-0 z-10 mt-1.5 flex gap-1 rounded-xl border border-[#d4d4d4] bg-white p-1.5 shadow-lg">
+        <div className="absolute top-full right-0 z-10 mt-1.5 grid w-max grid-cols-3 gap-1 rounded-xl border border-[#d4d4d4] bg-white p-1.5 shadow-lg">
           {(Object.keys(BLOCKS) as BlockKind[]).map((kind) => {
             const spec = specOf(kind);
             return (
