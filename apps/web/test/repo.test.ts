@@ -154,10 +154,10 @@ describe("リンクの色の検証", () => {
   const item = { id: "1", label: "x", url: "https://example.com" };
   const badColors = ["red", "#fff", "#12345g", "#000000;x:y"];
 
-  it("リンクの color が #rrggbb でなければ書き込みで拒否する", async () => {
+  it.each(["color", "textColor"])("リンクの %s が #rrggbb でなければ書き込みで拒否する", async (field) => {
     const studio = await newStudio();
     for (const color of badColors) {
-      const bad: Section[] = [{ type: "blocks", blocks: [{ kind: "link", ...item, color }] }];
+      const bad: Section[] = [{ type: "blocks", blocks: [{ kind: "link", ...item, [field]: color }] }];
       await expect(createPage(db, studio.id, { title: "t", sections: bad })).rejects.toThrow();
     }
     expect(await getHomePage(db, studio.id)).toBeNull();

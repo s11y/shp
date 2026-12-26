@@ -209,9 +209,9 @@
 }
 
 .sk-soft[data-button-fill="outline"] .sk-soft-link {
-  border: 2px solid;
+  border: 2px solid var(--sk-link-ink, #3b2f2a);
   background: transparent;
-  color: var(--sk-link-ink, #3b2f2a);
+  color: var(--sk-link-text, var(--sk-link-ink, #3b2f2a));
   box-shadow: none;
 }
 

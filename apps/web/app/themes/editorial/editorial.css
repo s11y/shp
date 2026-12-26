@@ -250,9 +250,9 @@
 }
 
 .sk-ed[data-button-fill="outline"] .sk-ed-link {
-  border-color: currentColor;
+  border-color: var(--sk-link-ink, #1a1a1a);
   background: transparent;
-  color: var(--sk-link-ink, #1a1a1a);
+  color: var(--sk-link-text, var(--sk-link-ink, #1a1a1a));
 }
 
 .sk-ed[data-button-fill="outline"] .sk-ed-index {

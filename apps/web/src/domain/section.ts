@@ -48,8 +48,10 @@ export const LinkBlock = z.object({
   id: BlockId,
   label: z.string().min(1, "ラベルを入力してください").max(100, "ラベルは 100 文字以内で入力してください"),
   url: HttpUrl,
-  // Unset follows the page's link color.
+  // The button: its fill, or its line when outlined. Unset is the theme's own.
   color: HexColor.optional(),
+  // Unset is picked to read on the button.
+  textColor: HexColor.optional(),
   openInBrowser: OpenInBrowser,
   image: BlockImage.optional(),
 });

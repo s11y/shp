@@ -14,7 +14,7 @@ type Payload = {
   displayName?: string;
   bio?: string;
   textColor?: string;
-  blocks?: ({ kind: "link"; id: string; label: string; url: string; color?: string } | { kind: "heading" | "text"; id: string; text: string })[];
+  blocks?: ({ kind: "link"; id: string; label: string; url: string; color?: string; textColor?: string } | { kind: "heading" | "text"; id: string; text: string })[];
   sns?: { platform: string; url: string }[];
   removeAvatar?: boolean;
 };
@@ -311,6 +311,26 @@ describe("リンクの色の保存", () => {
     const html = await res.text();
     expect(html).toContain("#rrggbb 形式");
     expect(html).toContain('id="blocks.0.url"');
+    expect(await storedSections()).toEqual([]);
+  });
+});
+
+describe("リンクの文字の色の保存", () => {
+  const publicPage = async () => (await exports.default.fetch(`${base}/`)).text();
+  const link = asLink({ id: "a", label: "A", url: "https://example.com/a" });
+
+  it("ボタンの色とは別に保存して公開ページに出し、外すと消える", async () => {
+    await save({ blocks: [{ ...link, color: "#0b2545", textColor: "#ffe14d" }] });
+    expect(await publicPage()).toContain("--sk-link-bg:#0b2545;--sk-link-fg:#ffe14d;--sk-link-text:#ffe14d");
+    expect(await storedSections()).toContainEqual({ type: "blocks", blocks: [{ ...link, color: "#0b2545", textColor: "#ffe14d" }] });
+    await save({ blocks: [{ ...link, color: "#0b2545" }] });
+    expect(await publicPage()).not.toContain("--sk-link-text");
+    expect(await storedSections()).toContainEqual({ type: "blocks", blocks: [{ ...link, color: "#0b2545" }] });
+  });
+
+  it("不正な色は保存せず、その行を開いて文字の色の欄にエラーを出す", async () => {
+    const html = await (await save({ blocks: [{ ...link, textColor: "red" }] })).text();
+    expect(html).toMatch(/<div role="group" aria-label="Aの文字の色" aria-describedby=.*?#rrggbb 形式/s);
     expect(await storedSections()).toEqual([]);
   });
 });

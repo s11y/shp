@@ -219,6 +219,37 @@ describe("リンクの色", () => {
   });
 });
 
+describe("リンクの文字の色", () => {
+  const blocks = [
+    { kind: "link" as const, id: "both", label: "両方", url: "https://example.com/both", color: "#0b2545", textColor: "#ffe14d" },
+    { kind: "link" as const, id: "text", label: "文字だけ", url: "https://example.com/text", textColor: "#ffe14d" },
+    { kind: "link" as const, id: "button", label: "ボタンだけ", url: "https://example.com/button", color: "#0b2545" },
+    { kind: "link" as const, id: "none", label: "指定なし", url: "https://example.com/none" },
+  ];
+  const attributes = (html: string) =>
+    Object.fromEntries(
+      [...html.matchAll(/<a [^>]*>/g)].map(([tag]) => [
+        tag.match(/href="https:\/\/example\.com\/([^"]*)"/)![1]!,
+        { color: tag.match(/data-color="([^"]*)"/)?.[1], style: tag.match(/style="([^"]*)"/)?.[1] },
+      ]),
+    );
+  const cases = (["soft", "editorial", "pop"] as const).flatMap((themeKey) =>
+    ([undefined, "solid", "outline", "shadow"] as const).map((buttonFill) => [themeKey, buttonFill] as const),
+  );
+
+  // The variables are the same under every fill; each theme's CSS picks the ones its fill reads.
+  it.each(cases)("%s の塗り %s でも、指定した文字の色はボタンの色と別に出て、指定のないリンクは変わらない", async (themeKey, buttonFill) => {
+    await seed([{ type: "blocks", blocks }], { themeKey, settings: { buttonFill } });
+    expect(attributes(await (await get()).text())).toEqual({
+      both: { color: "#0b2545", style: "--sk-link-ink:#0b2545;--sk-link-bg:#0b2545;--sk-link-fg:#ffe14d;--sk-link-text:#ffe14d" },
+      // No button color of its own, so it is not marked as having one.
+      text: { color: undefined, style: "--sk-link-fg:#ffe14d;--sk-link-text:#ffe14d" },
+      button: { color: "#0b2545", style: "--sk-link-ink:#0b2545;--sk-link-bg:#0b2545;--sk-link-fg:#ffffff" },
+      none: { color: undefined, style: undefined },
+    });
+  });
+});
+
 describe("ボタンのデザイン", () => {
   const themes = [
     { themeKey: "soft", root: "sk-soft" },
