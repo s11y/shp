@@ -32,6 +32,7 @@ import { SnsIcon, snsLabel } from "../storefront/icons";
 import { mediaPath } from "../storefront/media";
 import { THEMES } from "../themes";
 import { contrast } from "../themes/color";
+import { linkLook } from "../themes/page-vars";
 import type { Route } from "./+types/admin._index";
 
 type SnsRow = { platform: SnsPlatform; url: string; openInBrowser?: boolean };
@@ -389,6 +390,7 @@ export default function AdminIndex({ loaderData, actionData }: Route.ComponentPr
                   expanded={open.has(block.id)}
                   errors={errors}
                   theme={theme}
+                  linkLook={(color) => linkLook(color, loaderData.theme.themeKey, loaderData.theme.settings.buttonFill)}
                   image={imageSlot}
                   onChange={(next) => setBlock(i, next)}
                   onMove={(to) => moveBlock(i, to)}
