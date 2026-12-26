@@ -1,9 +1,10 @@
 .sk-soft {
   --sk-accent: #b4533a;
+  --sk-font-body: "Zen Maru Gothic", "Hiragino Maru Gothic ProN", "Hiragino Sans", "Noto Sans JP", sans-serif;
   min-height: 100dvh;
   background: #fbf6f0;
   color: #3b2f2a;
-  font-family: "Zen Maru Gothic", "Hiragino Maru Gothic ProN", "Hiragino Sans", "Noto Sans JP", sans-serif;
+  font-family: var(--sk-font-body);
   -webkit-text-size-adjust: 100%;
 }
 

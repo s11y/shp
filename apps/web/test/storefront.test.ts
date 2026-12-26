@@ -117,6 +117,37 @@ describe("themes", () => {
     expect(html).toContain('rel="preconnect"');
   });
 
+  const fontStylesheets = (html: string) =>
+    [...html.matchAll(/<link rel="stylesheet" href="(https:\/\/fonts\.googleapis\.com[^"]*)"/g)].map(([, href]) => href);
+
+  it.each(themes)("$themeKey は選んだフォントだけを読み込み、ページの根に指定する", async ({ themeKey, className }) => {
+    await seed(full, { themeKey, settings: { font: "shippori-mincho" } });
+    const html = await (await get()).text();
+    expect(fontStylesheets(html)).toEqual([
+      "https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@500;700&amp;display=swap",
+    ]);
+    const style = html.match(new RegExp(`<div class="${className}" style="([^"]*)"`))![1]!;
+    for (const name of ["body", "display"]) expect(style).toContain(`--sk-font-${name}:&quot;Shippori Mincho&quot;`);
+    expect(style).toContain("--sk-font-display-weight:700");
+    expect(style).not.toContain("font-synthesis");
+  });
+
+  it("太字のないフォントはブラウザに太字を作らせない", async () => {
+    await seed(full, { themeKey: "soft", settings: { font: "yusei-magic" } });
+    const html = await (await get()).text();
+    expect(html).toMatch(/<div class="sk-soft" style="[^"]*font-synthesis:none/);
+  });
+
+  it.each(themes)("$themeKey はフォント未指定ならテーマのフォントを上書きしない", async ({ themeKey, className, font }) => {
+    await seed(full, { themeKey, settings: {} });
+    const html = await (await get()).text();
+    const hrefs = fontStylesheets(html);
+    expect(hrefs).toHaveLength(1);
+    expect(hrefs[0]).toContain(font);
+    expect(html).toContain(`<div class="${className}">`);
+    expect(html).not.toContain("--sk-font-");
+  });
+
   it("テーマ未設定なら soft で描画する", async () => {
     await seed(full);
     expect(await (await get()).text()).toContain('class="sk-soft"');
