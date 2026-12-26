@@ -1,13 +1,15 @@
 import { SnsIcon, snsLabel } from "../../storefront/icons";
 import { mediaPath } from "../../storefront/media";
+import { BlockImg } from "../block-img";
 import { BlockList } from "../block-list";
 import { linkColorProps, textColorStyle } from "../page-vars";
 import type { BlockComponents, SectionComponents } from "../types";
 
 const softBlocks: BlockComponents = {
   link: ({ block }) => (
-    <a className="sk-soft-link" {...linkColorProps(block.color)} href={block.url} rel="noopener noreferrer" data-stat={`link:${block.id}`}>
-      {block.label}
+    <a className="sk-soft-link" data-layout={block.image?.layout} {...linkColorProps(block.color)} href={block.url} rel="noopener noreferrer" data-stat={`link:${block.id}`}>
+      {block.image ? <BlockImg id={block.id} image={block.image} className="sk-soft-link-image" /> : null}
+      <span className="sk-soft-label">{block.label}</span>
     </a>
   ),
   heading: ({ block }) => <h2 className="sk-soft-heading">{block.text}</h2>,

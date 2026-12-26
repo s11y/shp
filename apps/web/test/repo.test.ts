@@ -28,6 +28,8 @@ describe("sections validation on write", () => {
     ["sns の url が URL でない", [{ type: "sns", accounts: [{ platform: "x", url: "nope" }] }]],
     ["javascript: スキームの url", [{ type: "blocks", blocks: [{ kind: "link", id: "1", label: "x", url: "javascript:alert(1)" }] }]],
     ["未知の kind", [{ type: "blocks", blocks: [{ kind: "video", id: "1" }] }]],
+    ["ブロック画像でないキー", [{ type: "blocks", blocks: [{ kind: "link", id: "1", label: "x", url: "https://example.com", image: { key: "avatars/00000000-0000-0000-0000-000000000000.png", layout: "thumb" } }] }]],
+    ["未知の画像レイアウト", [{ type: "blocks", blocks: [{ kind: "link", id: "1", label: "x", url: "https://example.com", image: { key: "blocks/00000000-0000-0000-0000-000000000000.png", layout: "wide" } }] }]],
     ["空の見出し", [{ type: "blocks", blocks: [{ kind: "heading", id: "1", text: "" }] }]],
     ["101 文字の見出し", [{ type: "blocks", blocks: [{ kind: "heading", id: "1", text: "a".repeat(101) }] }]],
     ["空のテキスト", [{ type: "blocks", blocks: [{ kind: "text", id: "1", text: "" }] }]],

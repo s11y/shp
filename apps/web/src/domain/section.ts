@@ -24,6 +24,19 @@ export const ProfileSection = z.object({
 
 const BlockId = z.string().min(1);
 
+export const IMAGE_LAYOUTS = ["thumb", "card"] as const;
+export const ImageLayout = z.enum(IMAGE_LAYOUTS);
+export type ImageLayout = z.infer<typeof ImageLayout>;
+
+// The R2 keys an image on a block can have (see src/storage/r2.ts).
+export const BLOCK_IMAGE_KEY_PATTERN = /^blocks\/[0-9a-f-]{36}\.(png|jpg|webp|gif)$/;
+
+export const BlockImage = z.object({
+  key: z.string().regex(BLOCK_IMAGE_KEY_PATTERN),
+  layout: ImageLayout,
+});
+export type BlockImage = z.infer<typeof BlockImage>;
+
 export const LinkBlock = z.object({
   kind: z.literal("link"),
   id: BlockId,
@@ -32,6 +45,7 @@ export const LinkBlock = z.object({
   // Unset follows the page's link color.
   color: HexColor.optional(),
   openInBrowser: OpenInBrowser,
+  image: BlockImage.optional(),
 });
 
 export const HeadingBlock = z.object({
@@ -67,6 +81,33 @@ export const Section = z.discriminatedUnion("type", [ProfileSection, BlocksSecti
 export type Section = z.infer<typeof Section>;
 
 export const Sections = z.array(Section);
+
+// Every image the blocks hold, by the id of what holds it (a link's image goes by the block's id).
+export function blockImages(blocks: Block[]): [id: string, image: BlockImage][] {
+  return blocks.flatMap((block): [string, BlockImage][] => {
+    switch (block.kind) {
+      case "link":
+        return block.image ? [[block.id, block.image]] : [];
+      case "heading":
+      case "text":
+        return [];
+    }
+  });
+}
+
+// Every uploaded image a page uses. A save deletes the ones it stops using.
+export function pageImageKeys(sections: Section[]): string[] {
+  return sections.flatMap((section) => {
+    switch (section.type) {
+      case "profile":
+        return section.avatarKey ? [section.avatarKey] : [];
+      case "blocks":
+        return blockImages(section.blocks).map(([, image]) => image.key);
+      case "sns":
+        return [];
+    }
+  });
+}
 
 // The sections as one visitor's browser gets them: flagged links go through `open`, and the flag
 // itself stays on the server. The URLs stored and edited stay as they are.

@@ -1,12 +1,14 @@
 import { mediaPath } from "../../storefront/media";
 import { SnsIcon, snsLabel } from "../../storefront/icons";
+import { BlockImg } from "../block-img";
 import { BlockList } from "../block-list";
 import { linkColorProps, textColorStyle } from "../page-vars";
 import type { BlockComponents, SectionComponents } from "../types";
 
 const popBlocks: BlockComponents = {
   link: ({ block }) => (
-    <a className="sk-pop-link" {...linkColorProps(block.color)} href={block.url} rel="noopener noreferrer" data-stat={`link:${block.id}`}>
+    <a className="sk-pop-link" data-layout={block.image?.layout} {...linkColorProps(block.color)} href={block.url} rel="noopener noreferrer" data-stat={`link:${block.id}`}>
+      {block.image ? <BlockImg id={block.id} image={block.image} className="sk-pop-link-image" /> : null}
       <span className="sk-pop-label">{block.label}</span>
       <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round">
         <path d="M5 12h14M13 6l6 6-6 6" />

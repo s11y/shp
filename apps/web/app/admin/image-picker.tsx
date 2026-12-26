@@ -1,4 +1,6 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import type { BlockImage } from "../../src/domain/section";
+import { mediaPath } from "../storefront/media";
 import { deleteButton, Icon, iconButton, PENCIL, PLUS, TRASH } from "./list-row";
 import { errorText, focusRing, secondaryButton } from "./ui";
 
@@ -40,6 +42,136 @@ export function useImagePick(resize: (file: File) => Promise<File>) {
   return { inputRef, picked, resizing, pick, clear };
 }
 
+// Files picked for upload, by the id of what each is for. <ImageUploads> posts them.
+export function useImagePicks(resize: (file: File) => Promise<File>) {
+  const [picked, setPicked] = useState<Record<string, PickedImage>>({});
+  const [resizing, setResizing] = useState(0);
+  // A pick that another pick or a removal of the same id overtook is dropped.
+  const turns = useRef(new Map<string, number>());
+  const takeTurn = (id: string) => {
+    const turn = (turns.current.get(id) ?? 0) + 1;
+    turns.current.set(id, turn);
+    return turn;
+  };
+
+  const put = (id: string, next: PickedImage | null) =>
+    setPicked((current) => {
+      const { [id]: previous, ...rest } = current;
+      if (previous) URL.revokeObjectURL(previous.url);
+      return next ? { ...rest, [id]: next } : rest;
+    });
+
+  const pick = async (id: string, chosen: File) => {
+    const turn = takeTurn(id);
+    setResizing((n) => n + 1);
+    const file = await resize(chosen);
+    setResizing((n) => n - 1);
+    if (turns.current.get(id) === turn) put(id, { file, url: URL.createObjectURL(file) });
+  };
+
+  const unpick = (id: string) => {
+    takeTurn(id);
+    put(id, null);
+  };
+
+  const latest = useRef(picked);
+  latest.current = picked;
+  useEffect(() => () => Object.values(latest.current).forEach(({ url }) => URL.revokeObjectURL(url)), []);
+
+  return { picked, resizing: resizing > 0, pick, unpick };
+}
+
+function fill(input: HTMLInputElement | null, file: File) {
+  if (!input) return;
+  const transfer = new DataTransfer();
+  transfer.items.add(file);
+  input.files = transfer.files;
+}
+
+// The inputs that post the picked files. They stay mounted while rows open and close.
+export function ImageUploads({ picked, field }: { picked: Record<string, PickedImage>; field: (id: string) => string }) {
+  return Object.entries(picked).map(([id, { file }]) => <input key={id} type="file" name={field(id)} hidden ref={(input) => fill(input, file)} />);
+}
+
+// What the editor knows about the image of one id, and how to change the pick.
+export type ImageSlot = {
+  picked?: PickedImage;
+  stored?: BlockImage;
+  pick: (file: File) => void;
+  unpick: () => void;
+};
+
+// The image of anything a block holds. `present` is what the form posts: false removes the stored file.
+export function BlockImagePicker({
+  id,
+  label,
+  slot,
+  present,
+  errors,
+  onPresence,
+  beside,
+}: {
+  id: string;
+  label: string;
+  slot: ImageSlot;
+  present: boolean;
+  errors: string[] | undefined;
+  onPresence: (present: boolean) => void;
+  beside?: React.ReactNode;
+}) {
+  const inputRef = useRef<HTMLInputElement>(null);
+  const { picked, stored } = slot;
+  const src = picked?.url ?? (present && stored ? mediaPath(stored.key) : undefined);
+  return (
+    <ImagePicker
+      id={id}
+      label={label}
+      shape="square"
+      filled={Boolean(src)}
+      preview={
+        src ? (
+          <img src={src} alt="" width={96} height={96} className="block size-24 object-cover" />
+        ) : (
+          <span className="flex size-24 items-center justify-center bg-[#eeeeee] text-[#888888]">
+            <Icon d="M4 5h16v14H4zM4 16l5-5 4 4 3-3 4 4M15.5 9h.01" />
+          </span>
+        )
+      }
+      action={
+        picked
+          ? {
+              kind: "remove",
+              // Back to the stored image, if there is one.
+              onClick: () => {
+                slot.unpick();
+                if (!stored) onPresence(false);
+              },
+            }
+          : stored
+            ? {
+                kind: present ? "remove" : "undo",
+                onClick: () => {
+                  // Also drops a replacement that is still being resized.
+                  slot.unpick();
+                  onPresence(!present);
+                },
+              }
+            : undefined
+      }
+      errors={errors}
+      inputRef={inputRef}
+      beside={beside}
+      onPick={(file) => {
+        if (!file) return;
+        onPresence(true);
+        slot.pick(file);
+        // So that picking the same file again is still a change.
+        if (inputRef.current) inputRef.current.value = "";
+      }}
+    />
+  );
+}
+
 type Action = { kind: "remove" | "undo"; onClick: () => void };
 
 const ACTION_LABEL = { remove: "削除", undo: "元に戻す" } as const;
@@ -72,6 +204,7 @@ function useDrop(onDrop: (file: File) => void) {
 // The preview opens a dialog to choose, drop, remove, or restore the image. An image dropped on the preview
 // itself is taken too.
 export function ImagePicker({
+  id,
   name,
   label,
   shape,
@@ -81,8 +214,11 @@ export function ImagePicker({
   errors,
   inputRef,
   onPick,
+  beside,
 }: {
-  name: string;
+  id: string;
+  // Set when this input itself posts the file.
+  name?: string;
   label: string;
   shape: "circle" | "square";
   filled: boolean;
@@ -91,6 +227,8 @@ export function ImagePicker({
   errors: string[] | undefined;
   inputRef: React.RefObject<HTMLInputElement | null>;
   onPick: (file: File | undefined) => void;
+  // Controls shown next to the thumbnail.
+  beside?: React.ReactNode;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const close = () => dialog.current?.close();
@@ -104,24 +242,27 @@ export function ImagePicker({
   const dashed = "outline-2 outline-offset-2 outline-dashed outline-[#111111]";
   return (
     <div className="flex flex-col items-start gap-1.5">
-      <button
-        type="button"
-        aria-label={`${label}を編集`}
-        aria-haspopup="dialog"
-        title="編集"
-        onClick={() => dialog.current?.showModal()}
-        {...thumb.handlers}
-        className={`group relative block size-24 cursor-pointer overflow-hidden ${round} ${focusRing} ${thumb.over ? dashed : ""}`}
-      >
-        {preview}
-        <span
-          className={`absolute inset-0 flex items-center justify-center bg-black/45 text-white transition-opacity ${thumb.over ? "opacity-100" : "opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100"}`}
+      <div className="flex flex-wrap items-center gap-3">
+        <button
+          type="button"
+          aria-label={`${label}を編集`}
+          aria-haspopup="dialog"
+          title="編集"
+          onClick={() => dialog.current?.showModal()}
+          {...thumb.handlers}
+          className={`group relative block size-24 cursor-pointer overflow-hidden ${round} ${focusRing} ${thumb.over ? dashed : ""}`}
         >
-          <Icon d={filled ? PENCIL : PLUS} />
-        </span>
-      </button>
+          {preview}
+          <span
+            className={`absolute inset-0 flex items-center justify-center bg-black/45 text-white transition-opacity ${thumb.over ? "opacity-100" : "opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100"}`}
+          >
+            <Icon d={filled ? PENCIL : PLUS} />
+          </span>
+        </button>
+        {beside}
+      </div>
       <input
-        id={name}
+        id={id}
         ref={inputRef}
         name={name}
         type="file"
@@ -136,7 +277,7 @@ export function ImagePicker({
         className="sr-only"
       />
       {errors ? (
-        <p id={`${name}-error`} className={`m-0 ${errorText}`}>
+        <p id={`${id}-error`} className={`m-0 ${errorText}`}>
           {errors.join(" ")}
         </p>
       ) : null}

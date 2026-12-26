@@ -1,24 +1,49 @@
-import { useEffect, useRef, useState, type ComponentType, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type ComponentType, type ReactNode } from "react";
 import { z } from "zod";
-import { HeadingBlock, LinkBlock, TextBlock, type Block, type BlockKind, type BlockOf } from "../../src/domain/section";
+import {
+  HeadingBlock,
+  IMAGE_LAYOUTS,
+  ImageLayout,
+  LinkBlock,
+  TextBlock,
+  type Block,
+  type BlockKind,
+  type BlockOf,
+} from "../../src/domain/section";
 import { Field } from "../components/form";
+import { mediaPath } from "../storefront/media";
 import { readableOn } from "../themes/color";
 import type { ThemeDefinition } from "../themes/types";
 import { ColorField } from "./color-field";
 import type { FieldErrors } from "./flash";
+import { BlockImagePicker, type ImageSlot } from "./image-picker";
 import { Icon, iconButton, ListRow, PLUS } from "./list-row";
 import { OpenInBrowserField, rowSubtitle } from "./open-in-browser";
 import { focusRing } from "./ui";
 
+// What the editor holds of an image, and all the form says about it: its presence keeps the stored file or
+// takes an uploaded one, its absence removes it. The key stays with the server.
+type DraftImage = { layout: ImageLayout };
+
+// A block while it is edited.
+export type EditorBlockOf<K extends BlockKind> = K extends "link"
+  ? Omit<BlockOf<"link">, "image"> & { image?: DraftImage }
+  : BlockOf<K>;
+export type EditorBlock = EditorBlockOf<BlockKind>;
+
+// The form field that uploads the image of this id.
+export const imageField = (id: string) => `blockImage.${id}`;
+
 type BlockFieldsProps<K extends BlockKind> = {
-  block: BlockOf<K>;
+  block: EditorBlockOf<K>;
   // "blocks.2". Input names and error keys start with it.
   path: string;
   // What the row is called, to tell its choices apart for assistive technology.
   name: string;
   errors: FieldErrors;
   theme: ThemeDefinition;
-  onChange: (change: Partial<BlockOf<K>>) => void;
+  image: (id: string) => ImageSlot;
+  onChange: (change: Partial<EditorBlockOf<K>>) => void;
 };
 
 type BlockSpec<K extends BlockKind> = {
@@ -26,27 +51,71 @@ type BlockSpec<K extends BlockKind> = {
   // Path of the 24px stroke icon.
   icon: string;
   // The loose shape the form posts. The domain schema does the real validation.
-  draft: z.ZodType<BlockOf<K>>;
-  empty: (id: string) => BlockOf<K>;
-  // The block as the server stores it.
-  stored: (block: BlockOf<K>) => BlockOf<K>;
+  draft: z.ZodType<EditorBlockOf<K>>;
+  empty: (id: string) => EditorBlockOf<K>;
+  // The block as the server stores it, its image keys aside.
+  stored: (block: EditorBlockOf<K>) => EditorBlockOf<K>;
+  // The images the block holds now: the id each is uploaded under, and its error key under the block's.
+  images: (block: EditorBlockOf<K>) => { id: string; path: string }[];
+  // The block with each image's key. An image without a key is left out.
+  keyed: (block: EditorBlockOf<K>, keyOf: (id: string) => string | undefined) => BlockOf<K>;
   // Enough is filled in to draw it in the preview.
-  drawable: (block: BlockOf<K>) => boolean;
+  drawable: (block: EditorBlockOf<K>) => boolean;
   // The collapsed row's first line, and what it says while that is empty.
-  summary: (block: BlockOf<K>) => string;
+  summary: (block: EditorBlockOf<K>) => string;
   untitled: string;
   // What the row's buttons call it. "" falls back to the kind and position.
-  name: (block: BlockOf<K>) => string;
-  subtitle?: (block: BlockOf<K>) => ReactNode;
-  color?: (block: BlockOf<K>, theme: ThemeDefinition) => string;
+  name: (block: EditorBlockOf<K>) => string;
+  subtitle?: (block: EditorBlockOf<K>) => ReactNode;
+  color?: (block: EditorBlockOf<K>, theme: ThemeDefinition) => string;
   Fields: ComponentType<BlockFieldsProps<K>>;
 };
 
-function LinkFields({ block, path, name, errors, theme, onChange }: BlockFieldsProps<"link">) {
+const LAYOUTS: Record<ImageLayout, { label: string; icon: string }> = {
+  thumb: { label: "小", icon: "M3 7h18v10H3zM6 10h4v4H6zM13 12h5" },
+  card: { label: "大", icon: "M3 4h18v16H3zM3 14h18M8 17h8" },
+};
+
+function LayoutChoice({ label, value, onChange }: { label: string; value: ImageLayout; onChange: (layout: ImageLayout) => void }) {
+  // Not the row's index path: rows move, and radios that pass through a shared name uncheck each other.
+  const group = useId();
+  return (
+    <div role="radiogroup" aria-label={label} className="flex gap-1 rounded-lg bg-[#eeeeee] p-1">
+      {IMAGE_LAYOUTS.map((layout) => (
+        <label
+          key={layout}
+          className="relative flex min-h-8 cursor-pointer items-center gap-1.5 rounded-md px-3 text-[13px] font-semibold text-[#555555] has-checked:bg-white has-checked:text-[#111111] has-checked:shadow-sm has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-[#111111]"
+        >
+          <input type="radio" name={group} value={layout} checked={value === layout} onChange={() => onChange(layout)} className="sr-only" />
+          <Icon d={LAYOUTS[layout].icon} />
+          {LAYOUTS[layout].label}
+        </label>
+      ))}
+    </div>
+  );
+}
+
+function LinkFields({ block, path, name, errors, theme, image, onChange }: BlockFieldsProps<"link">) {
+  const slot = image(block.id);
+  const layout = block.image?.layout ?? slot.stored?.layout ?? "thumb";
   return (
     <>
       <Field name={`${path}.label`} label="ラベル" value={block.label} onChange={(e) => onChange({ label: e.target.value })} errors={errors[`${path}.label`]} />
       <Field name={`${path}.url`} label="URL" type="url" placeholder="https://" value={block.url} onChange={(e) => onChange({ url: e.target.value })} errors={errors[`${path}.url`]} />
+      <div className="flex flex-col gap-1.5">
+        <span aria-hidden="true" className="text-[13px] font-semibold">
+          画像
+        </span>
+        <BlockImagePicker
+          id={`${path}.image`}
+          label={`${name}の画像`}
+          slot={slot}
+          present={block.image !== undefined}
+          errors={errors[`${path}.image`]}
+          onPresence={(present) => onChange({ image: present ? { layout } : undefined })}
+          beside={block.image ? <LayoutChoice label={`${name}の画像の大きさ`} value={layout} onChange={(next) => onChange({ image: { layout: next } })} /> : null}
+        />
+      </div>
       <ColorField
         label="色"
         name={`${name}の色`}
@@ -74,9 +143,14 @@ const BLOCKS: { [K in BlockKind]: BlockSpec<K> } = {
   link: {
     label: "リンク",
     icon: "M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7",
-    draft: LinkBlock.extend({ label: z.string(), url: z.string(), color: z.string().optional() }),
+    draft: LinkBlock.extend({ label: z.string(), url: z.string(), color: z.string().optional(), image: z.object({ layout: ImageLayout }).optional() }),
     empty: (id) => ({ kind: "link", id, label: "", url: "" }),
     stored: (block) => ({ ...block, label: block.label.trim(), url: block.url.trim() }),
+    images: (block) => (block.image ? [{ id: block.id, path: "image" }] : []),
+    keyed: ({ image, ...block }, keyOf) => {
+      const key = keyOf(block.id);
+      return image && key !== undefined ? { ...block, image: { ...image, key } } : block;
+    },
     drawable: (block) => Boolean(block.label && block.url),
     summary: (block) => block.label,
     untitled: "（ラベル未入力）",
@@ -91,6 +165,8 @@ const BLOCKS: { [K in BlockKind]: BlockSpec<K> } = {
     draft: HeadingBlock.extend({ text: z.string() }),
     empty: (id) => ({ kind: "heading", id, text: "" }),
     stored: (block) => ({ ...block, text: block.text.trim() }),
+    images: () => [],
+    keyed: (block) => block,
     drawable: (block) => block.text.trim() !== "",
     summary: (block) => block.text,
     untitled: "（見出し未入力）",
@@ -104,6 +180,8 @@ const BLOCKS: { [K in BlockKind]: BlockSpec<K> } = {
     empty: (id) => ({ kind: "text", id, text: "" }),
     // Leading spaces stay: a paragraph may be indented with them.
     stored: (block) => ({ ...block, text: block.text.trimEnd() }),
+    images: () => [],
+    keyed: (block) => block,
     drawable: (block) => block.text.trim() !== "",
     summary: (block) => block.text,
     untitled: "（テキスト未入力）",
@@ -118,12 +196,17 @@ const specOf = (kind: BlockKind) => BLOCKS[kind] as unknown as BlockSpec<BlockKi
 
 export const DraftBlock = z.union(Object.values(BLOCKS).map((spec) => spec.draft));
 
-export const storedBlock = (block: Block): Block => specOf(block.kind).stored(block);
-export const isDrawable = (block: Block): boolean => specOf(block.kind).drawable(block);
+export const storedBlock = (block: EditorBlock): EditorBlock => specOf(block.kind).stored(block);
+export const blockUploads = (block: EditorBlock) => specOf(block.kind).images(block);
+export const keyedBlock = (block: EditorBlock, keyOf: (id: string) => string | undefined): Block => specOf(block.kind).keyed(block, keyOf);
+export const isDrawable = (block: EditorBlock): boolean => specOf(block.kind).drawable(block);
+// The stored block as the editor takes it: the draft schema drops the image keys.
+export const editorBlock = (block: Block): EditorBlock => DraftBlock.parse(block);
 
-// The kind of a row, filled with the block's color when it has one.
-function BlockMark({ spec, color }: { spec: BlockSpec<BlockKind>; color?: string }) {
+// The kind of a row, filled with the block's color when it has one. A block with an image shows that instead.
+function BlockMark({ spec, color, image }: { spec: BlockSpec<BlockKind>; color?: string; image?: string }) {
   const label = color ? `${spec.label} 色 ${color}` : spec.label;
+  if (image) return <img src={image} alt={label} title={label} width={32} height={32} className="size-8 shrink-0 rounded-lg border border-black/15 object-cover" />;
   return (
     <span
       role="img"
@@ -144,29 +227,35 @@ export function BlockRow({
   expanded,
   errors,
   theme,
+  image,
   onChange,
   onMove,
   onToggle,
   onRemove,
 }: {
-  block: Block;
+  block: EditorBlock;
   index: number;
   count: number;
   expanded: boolean;
   errors: FieldErrors;
   theme: ThemeDefinition;
-  onChange: (block: Block) => void;
+  image: (id: string) => ImageSlot;
+  onChange: (block: EditorBlock) => void;
   onMove: (to: number) => void;
   onToggle: () => void;
   onRemove: () => void;
 }) {
   const spec = specOf(block.kind);
   const name = spec.name(block) || `${spec.label} ${index + 1}`;
+  // The row is marked with the first image it holds.
+  const [first] = spec.images(block);
+  const slot = first ? image(first.id) : undefined;
+  const mark = slot?.picked?.url ?? (slot?.stored ? mediaPath(slot.stored.key) : undefined);
   return (
     <ListRow
       id={block.id}
       name={name}
-      leading={<BlockMark spec={spec} color={spec.color?.(block, theme)} />}
+      leading={<BlockMark spec={spec} color={spec.color?.(block, theme)} image={mark} />}
       title={spec.summary(block) || spec.untitled}
       subtitle={spec.subtitle?.(block)}
       expanded={expanded}
@@ -182,13 +271,14 @@ export function BlockRow({
         name={name}
         errors={errors}
         theme={theme}
-        onChange={(change) => onChange({ ...block, ...change } as Block)}
+        image={image}
+        onChange={(change) => onChange({ ...block, ...change } as EditorBlock)}
       />
     </ListRow>
   );
 }
 
-export function AddBlockMenu({ onAdd }: { onAdd: (block: Block) => void }) {
+export function AddBlockMenu({ onAdd }: { onAdd: (block: EditorBlock) => void }) {
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
