@@ -4,6 +4,7 @@ import { matchesAny } from "@shp/app-sdk";
 import manifest from "../shp.app";
 import { sniffImageType } from "../src/storage/r2";
 import { forgedIdentityHeaders, get, identityHeaders, resetDb } from "./helpers";
+import { THEME_KEYS } from "../src/domain/theme";
 
 const base = "http://example.com";
 const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0]);
@@ -297,9 +298,9 @@ describe("テーマ", () => {
     expect(await storedTheme()).toEqual(before);
   });
 
-  it("管理画面のテーマ選択は 3 つのテーマをラジオで出す", async () => {
+  it("管理画面のテーマ選択はすべてのテーマをラジオで出す", async () => {
     const html = await (await exports.default.fetch(`${base}/admin/theme`, { headers: auth })).text();
-    for (const key of ["soft", "editorial", "pop"]) expect(html).toContain(`value="${key}"`);
+    for (const key of THEME_KEYS) expect(html).toContain(`value="${key}"`);
     expect(html).toContain('type="radio"');
     expect(html).not.toContain('type="color"');
   });

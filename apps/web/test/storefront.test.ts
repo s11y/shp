@@ -4,6 +4,8 @@ import { contrast, readableOn } from "../app/themes/color";
 import { purgePublicPage } from "../src/cache/public-page";
 import { createDb, createPage, createStudio, saveThemeSettings } from "../src/db/repo";
 import type { Section } from "../src/domain/section";
+import { THEME_KEYS, type ThemeKey } from "../src/domain/theme";
+import { THEME_CLASSES, themeClasses } from "./theme-classes";
 
 const db = createDb(env.DB);
 const URL_ = "http://example.com/";
@@ -38,6 +40,9 @@ const full: Section[] = [
   },
 ];
 
+// The outline ink of a #0b2545 link: the color itself where it already reads on the page, lighter on a dark one.
+const NAVY_INK: Record<ThemeKey, string> = { soft: "#0b2545", editorial: "#0b2545", pop: "#0b2545", mono: "#0b2545", night: "#8c99a8", pastel: "#0b2545" };
+
 describe("sections", () => {
   it("3 種のセクションを順に描画する", async () => {
     await seed(full);
@@ -71,11 +76,16 @@ describe("sections", () => {
 });
 
 describe("themes", () => {
-  const themes = [
-    { themeKey: "soft", className: "sk-soft", font: "Zen+Maru+Gothic" },
-    { themeKey: "editorial", className: "sk-ed", font: "Shippori+Mincho" },
-    { themeKey: "pop", className: "sk-pop", font: "Dela+Gothic+One" },
-  ] as const;
+  // A family that only this theme's stylesheet asks for.
+  const ownFonts: Record<ThemeKey, string> = {
+    soft: "Zen+Maru+Gothic",
+    editorial: "Shippori+Mincho",
+    pop: "Dela+Gothic+One",
+    mono: "IBM+Plex+Sans+JP",
+    night: "M+PLUS+1",
+    pastel: "M+PLUS+Rounded+1c",
+  };
+  const themes = THEME_KEYS.map((themeKey) => ({ themeKey, className: THEME_CLASSES[themeKey], font: ownFonts[themeKey] }));
 
   it.each(themes)("$themeKey は 3 種のセクションを描画し、Powered by の表記を出さない", async ({ themeKey, className }) => {
     await seed(full, { themeKey, settings: {} });
@@ -167,11 +177,7 @@ describe("見出しとテキスト", () => {
     },
   ];
 
-  it.each([
-    ["soft", "sk-soft"],
-    ["editorial", "sk-ed"],
-    ["pop", "sk-pop"],
-  ] as const)("%s はリンクの間の順序どおりに描画し、改行を残し、HTML は文字として出す", async (themeKey, prefix) => {
+  it.each(themeClasses)("%s はリンクの間の順序どおりに描画し、改行を残し、HTML は文字として出す", async (themeKey, prefix) => {
     await seed(page, { themeKey, settings: {} });
     const html = await (await get()).text();
     const heading = html.indexOf(`<h2 class="${prefix}-heading">お知らせ &lt;3</h2>`);
@@ -185,7 +191,6 @@ describe("見出しとテキスト", () => {
 });
 
 describe("リンクの色", () => {
-  const themeKeys = ["soft", "editorial", "pop"] as const;
   const SHOP = "https://example.com/shop?a=1&amp;b=2";
   // href -> inline style, for the links that have one.
   const styled = (html: string) =>
@@ -196,13 +201,12 @@ describe("リンクの色", () => {
     );
   const plain: Section[] = [{ type: "blocks", blocks: [{ kind: "link", id: "1", label: "ブログ", url: "https://example.com/blog" }] }];
 
-  it.each(themeKeys)("%s は色を持つリンクだけにその色と読める文字色を付ける", async (themeKey) => {
+  it.each(THEME_KEYS)("%s は色を持つリンクだけにその色と読める文字色を付ける", async (themeKey) => {
     await seed(full, { themeKey, settings: {} });
-    // #0b2545 already reads on every theme's page, so the outline ink is the color itself.
-    expect(styled(await (await get()).text())).toEqual({ [SHOP]: "--sk-link-ink:#0b2545;--sk-link-bg:#0b2545;--sk-link-fg:#ffffff" });
+    expect(styled(await (await get()).text())).toEqual({ [SHOP]: `--sk-link-ink:${NAVY_INK[themeKey]};--sk-link-bg:#0b2545;--sk-link-fg:#ffffff` });
   });
 
-  it.each(themeKeys)("%s はどこにも色がなければリンクの色を上書きしない", async (themeKey) => {
+  it.each(THEME_KEYS)("%s はどこにも色がなければリンクの色を上書きしない", async (themeKey) => {
     await seed(plain, { themeKey, settings: {} });
     expect(await (await get()).text()).not.toContain("--sk-link-");
   });
@@ -233,7 +237,7 @@ describe("リンクの文字の色", () => {
         { color: tag.match(/data-color="([^"]*)"/)?.[1], style: tag.match(/style="([^"]*)"/)?.[1] },
       ]),
     );
-  const cases = (["soft", "editorial", "pop"] as const).flatMap((themeKey) =>
+  const cases = THEME_KEYS.flatMap((themeKey) =>
     ([undefined, "solid", "outline", "shadow"] as const).map((buttonFill) => [themeKey, buttonFill] as const),
   );
 
@@ -241,21 +245,17 @@ describe("リンクの文字の色", () => {
   it.each(cases)("%s の塗り %s でも、指定した文字の色はボタンの色と別に出て、指定のないリンクは変わらない", async (themeKey, buttonFill) => {
     await seed([{ type: "blocks", blocks }], { themeKey, settings: { buttonFill } });
     expect(attributes(await (await get()).text())).toEqual({
-      both: { color: "#0b2545", style: "--sk-link-ink:#0b2545;--sk-link-bg:#0b2545;--sk-link-fg:#ffe14d;--sk-link-text:#ffe14d" },
+      both: { color: "#0b2545", style: `--sk-link-ink:${NAVY_INK[themeKey]};--sk-link-bg:#0b2545;--sk-link-fg:#ffe14d;--sk-link-text:#ffe14d` },
       // No button color of its own, so it is not marked as having one.
       text: { color: undefined, style: "--sk-link-fg:#ffe14d;--sk-link-text:#ffe14d" },
-      button: { color: "#0b2545", style: "--sk-link-ink:#0b2545;--sk-link-bg:#0b2545;--sk-link-fg:#ffffff" },
+      button: { color: "#0b2545", style: `--sk-link-ink:${NAVY_INK[themeKey]};--sk-link-bg:#0b2545;--sk-link-fg:#ffffff` },
       none: { color: undefined, style: undefined },
     });
   });
 });
 
 describe("ボタンのデザイン", () => {
-  const themes = [
-    { themeKey: "soft", root: "sk-soft" },
-    { themeKey: "editorial", root: "sk-ed" },
-    { themeKey: "pop", root: "sk-pop" },
-  ] as const;
+  const themes = THEME_KEYS.map((themeKey) => ({ themeKey, root: THEME_CLASSES[themeKey] }));
   const rootTag = (html: string, root: string) => html.match(new RegExp(`<div class="${root}"[^>]*>`))![0];
 
   it.each(themes)("$themeKey は選んだ形と塗りをページの根に指定し、指定がなければ何も付けない", async ({ themeKey, root }) => {
@@ -276,7 +276,8 @@ describe("ボタンのデザイン", () => {
   });
 
   it.each(themes)("$themeKey は淡い色のリンクの枠線の色を、ページの上で読める濃さにする", async ({ themeKey }) => {
-    const pages = { soft: "#fbf6f0", editorial: "#f5f3ee", pop: "#ffe14d" };
+    // What each theme's CSS paints the page; for a gradient, the spot that text is hardest to read on.
+    const pages: Record<ThemeKey, string> = { soft: "#fbf6f0", editorial: "#f5f3ee", pop: "#ffe14d", mono: "#ffffff", night: "#222c4a", pastel: "#ebe5ff" };
     const colors = ["#ffffff", "#ffe14d", "#a8e6cf", "#ffc6d9", "#b4533a", "#808080"];
     const blocks = colors.map((color, i) => ({ kind: "link" as const, id: String(i), label: color, url: "https://example.com", color }));
     await seed([{ type: "blocks", blocks }], { themeKey, settings: { buttonFill: "outline" } });
@@ -288,29 +289,28 @@ describe("ボタンのデザイン", () => {
 });
 
 describe("表示名が空のプロフィール", () => {
-  const themeKeys = ["soft", "editorial", "pop"] as const;
   const unnamed = (rest: { avatarKey?: string; bio?: string }): Section[] => [
     { type: "profile", avatarKey: null, displayName: "", bio: "", ...rest },
   ];
-  const htmlOf = async (themeKey: (typeof themeKeys)[number], sections: Section[]) => {
+  const htmlOf = async (themeKey: (typeof THEME_KEYS)[number], sections: Section[]) => {
     await seed(sections, { themeKey, settings: {} });
     return (await get()).text();
   };
 
-  it.each(themeKeys)("%s は名前の見出しも頭文字の丸も出さず、紹介文を出す", async (themeKey) => {
+  it.each(THEME_KEYS)("%s は名前の見出しも頭文字の丸も出さず、紹介文を出す", async (themeKey) => {
     const html = await htmlOf(themeKey, unnamed({ bio: "はじめまして" }));
     expect(html).toContain(">はじめまして</p>");
     expect(html).not.toContain("<h1");
     expect(html).not.toContain("avatar-placeholder");
   });
 
-  it.each(themeKeys)("%s はアバターがあれば出す", async (themeKey) => {
+  it.each(THEME_KEYS)("%s はアバターがあれば出す", async (themeKey) => {
     const html = await htmlOf(themeKey, unnamed({ avatarKey: "avatars/a.png" }));
     expect(html).toContain('src="/media/avatars/a.png"');
     expect(html).not.toContain("<h1");
   });
 
-  it.each(themeKeys)("%s は全部空ならプロフィールの枠ごと出さない", async (themeKey) => {
+  it.each(THEME_KEYS)("%s は全部空ならプロフィールの枠ごと出さない", async (themeKey) => {
     const html = await htmlOf(themeKey, unnamed({}));
     expect(html).not.toContain("<header");
     expect(html).not.toContain("PROFILE");
@@ -326,7 +326,6 @@ describe("表示名が空のプロフィール", () => {
 });
 
 describe("プロフィールの文字の色", () => {
-  const themeKeys = ["soft", "editorial", "pop"] as const;
   const profile = (textColor?: string): Section[] => [{ type: "profile", avatarKey: null, displayName: "Hana", bio: "はじめまして", textColor }];
   // The text of each element that has its own style -> that style.
   const styled = (html: string) =>
@@ -335,12 +334,12 @@ describe("プロフィールの文字の色", () => {
     );
   const textsOf = (themeKey: string) => ["Hana", "はじめまして", ...(themeKey === "editorial" ? ["PROFILE"] : [])];
 
-  it.each(themeKeys)("%s は指定した色を表示名と紹介文（と見出し）にだけ付ける", async (themeKey) => {
+  it.each(THEME_KEYS)("%s は指定した色を表示名と紹介文（と見出し）にだけ付ける", async (themeKey) => {
     await seed(profile("#ffe14d"), { themeKey, settings: {} });
     expect(styled(await (await get()).text())).toEqual(Object.fromEntries(textsOf(themeKey).map((t) => [t, "color:#ffe14d"])));
   });
 
-  it.each(themeKeys)("%s は指定がなければ文字の style を出さない", async (themeKey) => {
+  it.each(THEME_KEYS)("%s は指定がなければ文字の style を出さない", async (themeKey) => {
     await seed(profile(), { themeKey, settings: {} });
     expect(styled(await (await get()).text())).toEqual({});
   });
