@@ -114,6 +114,12 @@
   overflow-wrap: anywhere;
 }
 
+.sk-pop-embed > .sk-embed-box {
+  border: 3px solid var(--sk-pop-ink);
+  border-radius: 14px;
+  box-shadow: 4px 4px 0 var(--sk-pop-ink);
+}
+
 .sk-pop-link {
   box-sizing: border-box;
   display: flex;

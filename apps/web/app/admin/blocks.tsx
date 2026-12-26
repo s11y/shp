@@ -1,6 +1,8 @@
 import { useEffect, useId, useRef, useState, type ComponentType, type ReactNode } from "react";
 import { z } from "zod";
+import { parseEmbed, type EmbedProviderId } from "../../src/domain/embed";
 import {
+  EmbedBlock,
   HeadingBlock,
   IMAGE_LAYOUTS,
   ImageLayout,
@@ -50,6 +52,8 @@ type BlockSpec<K extends BlockKind> = {
   label: string;
   // Path of the 24px stroke icon.
   icon: string;
+  // The icon of this row, when it differs by what the block holds.
+  rowIcon?: (block: EditorBlockOf<K>) => string | undefined;
   // The loose shape the form posts. The domain schema does the real validation.
   draft: z.ZodType<EditorBlockOf<K>>;
   empty: (id: string) => EditorBlockOf<K>;
@@ -138,6 +142,20 @@ function TextFields({ block, path, errors, onChange }: BlockFieldsProps<"text">)
   return <Field name={`${path}.text`} label="テキスト" multiline value={block.text} onChange={(e) => onChange({ text: e.target.value })} errors={errors[`${path}.text`]} />;
 }
 
+// Simple marks in the icons' stroke style, to tell embed rows apart.
+const PROVIDER_ICONS: Record<EmbedProviderId, string> = {
+  youtube: "M3 6h18v12H3zM10 9.5l5 2.5-5 2.5z",
+  spotify: "M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0M7 9.5c3.5-1 7-.7 10 1M7.5 13c2.8-.7 5.5-.4 8 .9M8 16c2-.4 4-.2 5.8.7",
+  appleMusic: "M9 18V6l11-2v12M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0M20 16a3 3 0 1 1-6 0 3 3 0 0 1 6 0",
+  soundcloud: "M3 14v4M6 12v6M9 10v8M12 18V7c4-1.5 6 1 6.5 4 3.5-.5 4 7 0 7z",
+};
+
+function EmbedFields({ block, path, errors, onChange }: BlockFieldsProps<"embed">) {
+  return (
+    <Field name={`${path}.url`} label="URL" type="url" placeholder="YouTube や音楽サービスの URL" value={block.url} onChange={(e) => onChange({ url: e.target.value })} errors={errors[`${path}.url`]} />
+  );
+}
+
 // Everything the editor knows about each kind of block. The add menu lists them in this order.
 const BLOCKS: { [K in BlockKind]: BlockSpec<K> } = {
   link: {
@@ -189,6 +207,26 @@ const BLOCKS: { [K in BlockKind]: BlockSpec<K> } = {
     name: () => "",
     Fields: TextFields,
   },
+  embed: {
+    label: "埋め込み",
+    icon: "M3 5h18v14H3zM10 9l5 3-5 3z",
+    rowIcon: (block) => {
+      const embed = parseEmbed(block.url.trim());
+      return embed ? PROVIDER_ICONS[embed.provider] : undefined;
+    },
+    draft: EmbedBlock.extend({ url: z.string() }),
+    empty: (id) => ({ kind: "embed", id, url: "" }),
+    stored: (block) => ({ ...block, url: block.url.trim() }),
+    images: () => [],
+    keyed: (block) => block,
+    drawable: (block) => parseEmbed(block.url.trim()) !== null,
+    summary: (block) => parseEmbed(block.url.trim())?.name ?? (block.url.trim() ? "未対応の URL" : ""),
+    untitled: "（URL 未入力）",
+    // Two rows of one service would share a name.
+    name: () => "",
+    subtitle: (block) => block.url,
+    Fields: EmbedFields,
+  },
 };
 
 // BLOCKS[block.kind] is correlated with the block by construction; TypeScript cannot follow that.
@@ -204,7 +242,7 @@ export const isDrawable = (block: EditorBlock): boolean => specOf(block.kind).dr
 export const editorBlock = (block: Block): EditorBlock => DraftBlock.parse(block);
 
 // The kind of a row, filled with the block's color when it has one. A block with an image shows that instead.
-function BlockMark({ spec, color, image }: { spec: BlockSpec<BlockKind>; color?: string; image?: string }) {
+function BlockMark({ spec, icon = spec.icon, color, image }: { spec: BlockSpec<BlockKind>; icon?: string; color?: string; image?: string }) {
   const label = color ? `${spec.label} 色 ${color}` : spec.label;
   if (image) return <img src={image} alt={label} title={label} width={32} height={32} className="size-8 shrink-0 rounded-lg border border-black/15 object-cover" />;
   return (
@@ -215,7 +253,7 @@ function BlockMark({ spec, color, image }: { spec: BlockSpec<BlockKind>; color?:
       style={color ? { background: color, color: readableOn(color) } : undefined}
       className={`flex size-8 shrink-0 items-center justify-center rounded-lg border border-black/15 ${color ? "" : "bg-[#eeeeee]"}`}
     >
-      <Icon d={spec.icon} />
+      <Icon d={icon} />
     </span>
   );
 }
@@ -255,7 +293,7 @@ export function BlockRow({
     <ListRow
       id={block.id}
       name={name}
-      leading={<BlockMark spec={spec} color={spec.color?.(block, theme)} image={mark} />}
+      leading={<BlockMark spec={spec} icon={spec.rowIcon?.(block)} color={spec.color?.(block, theme)} image={mark} />}
       title={spec.summary(block) || spec.untitled}
       subtitle={spec.subtitle?.(block)}
       expanded={expanded}
