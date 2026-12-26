@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { EMBED_SERVICE_NAMES, parseEmbed } from "./embed";
 import { HexColor } from "./theme";
 
 export const SNS_PLATFORMS = ["x", "instagram", "youtube", "tiktok", "threads", "line"] as const;
@@ -8,7 +9,7 @@ export type SnsPlatform = z.infer<typeof SnsPlatform>;
 // z.url() accepts any scheme, including javascript:. These URLs become hrefs.
 const HttpUrl = z
   .url({ error: "URL の形式で入力してください", abort: true })
-  .refine((value) => /^https?:\/\//i.test(value), { message: "http(s) の URL のみ指定できます" });
+  .refine((value) => /^https?:\/\//i.test(value), { message: "http(s) の URL のみ指定できます", abort: true });
 
 // Inside an SNS app's in-app browser, a tap asks for Safari or Chrome (see in-app.ts). Absent is off.
 const OpenInBrowser = z.boolean().optional();
@@ -61,7 +62,14 @@ export const TextBlock = z.object({
   text: z.string().min(1, "テキストを入力してください").max(1000, "テキストは 1000 文字以内で入力してください"),
 });
 
-export const Block = z.discriminatedUnion("kind", [LinkBlock, HeadingBlock, TextBlock]);
+// The page the user copied. The player is derived from it when drawn (see embed.ts).
+export const EmbedBlock = z.object({
+  kind: z.literal("embed"),
+  id: BlockId,
+  url: HttpUrl.refine((value) => parseEmbed(value) !== null, { message: `${EMBED_SERVICE_NAMES.join("、")} の URL を入力してください` }),
+});
+
+export const Block = z.discriminatedUnion("kind", [LinkBlock, HeadingBlock, TextBlock, EmbedBlock]);
 export type Block = z.infer<typeof Block>;
 export type BlockKind = Block["kind"];
 export type BlockOf<K extends BlockKind> = Extract<Block, { kind: K }>;
@@ -90,6 +98,7 @@ export function blockImages(blocks: Block[]): [id: string, image: BlockImage][] 
         return block.image ? [[block.id, block.image]] : [];
       case "heading":
       case "text":
+      case "embed":
         return [];
     }
   });
@@ -120,6 +129,7 @@ export function withExternalLinks(sections: Section[], open: ((url: string) => s
         return resolve(block);
       case "heading":
       case "text":
+      case "embed":
         return block;
     }
   };

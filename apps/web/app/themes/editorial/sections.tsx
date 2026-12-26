@@ -2,6 +2,7 @@ import { mediaPath } from "../../storefront/media";
 import { snsLabel } from "../../storefront/icons";
 import { BlockImg } from "../block-img";
 import { BlockList } from "../block-list";
+import { EmbedFrame } from "../embed-frame";
 import { linkColorProps, textColorStyle } from "../page-vars";
 import type { BlockComponents, SectionComponents } from "../types";
 
@@ -19,6 +20,7 @@ const editorialBlocks: BlockComponents = {
   ),
   heading: ({ block }) => <h2 className="sk-ed-heading">{block.text}</h2>,
   text: ({ block }) => <p className="sk-ed-text">{block.text}</p>,
+  embed: ({ block }) => <EmbedFrame url={block.url} className="sk-ed-embed" />,
 };
 
 export const editorialSections: SectionComponents = {

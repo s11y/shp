@@ -2,6 +2,7 @@ import { SnsIcon, snsLabel } from "../../storefront/icons";
 import { mediaPath } from "../../storefront/media";
 import { BlockImg } from "../block-img";
 import { BlockList } from "../block-list";
+import { EmbedFrame } from "../embed-frame";
 import { linkColorProps, textColorStyle } from "../page-vars";
 import type { BlockComponents, SectionComponents } from "../types";
 
@@ -14,6 +15,7 @@ const softBlocks: BlockComponents = {
   ),
   heading: ({ block }) => <h2 className="sk-soft-heading">{block.text}</h2>,
   text: ({ block }) => <p className="sk-soft-text">{block.text}</p>,
+  embed: ({ block }) => <EmbedFrame url={block.url} className="sk-soft-embed" />,
 };
 
 export const softSections: SectionComponents = {

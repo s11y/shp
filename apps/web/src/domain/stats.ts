@@ -70,6 +70,8 @@ function clickLabel(block: Block): string | null {
       return block.label;
     case "heading":
     case "text":
+    // Clicks inside another site's iframe are not visible to the page.
+    case "embed":
       return null;
   }
 }
