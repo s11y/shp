@@ -11,8 +11,6 @@ import type { ThemeDefinition } from "./types";
 export const THEMES: Record<ThemeKey, ThemeDefinition> = {
   soft: {
     label: "やわらか",
-    colorPresets: ["#B4533A", "#5B7F6B", "#6A5FA8"],
-    textPresets: ["#B4533A", "#5B7F6B", "#6A5FA8"],
     linkDefault: "#ffffff",
     background: PAGE_COLORS.soft,
     textDefault: "#3b2f2a",
@@ -22,8 +20,6 @@ export const THEMES: Record<ThemeKey, ThemeDefinition> = {
   },
   editorial: {
     label: "エディトリアル",
-    colorPresets: ["#9A3B2E", "#1F4E79", "#1A1A1A"],
-    textPresets: ["#9A3B2E", "#1F4E79", "#1A1A1A"],
     // Rows are unfilled, so this is the paper color.
     linkDefault: "#f5f3ee",
     background: PAGE_COLORS.editorial,
@@ -35,8 +31,6 @@ export const THEMES: Record<ThemeKey, ThemeDefinition> = {
   },
   pop: {
     label: "ポップ",
-    colorPresets: ["#FFE14D", "#A8E6CF", "#FFC6D9"],
-    textPresets: ["#2F5FE0", "#C2185B", "#1B5E20"],
     linkDefault: "#ffffff",
     background: PAGE_COLORS.pop,
     textDefault: "#111111",
@@ -47,8 +41,6 @@ export const THEMES: Record<ThemeKey, ThemeDefinition> = {
   },
   mono: {
     label: "モノクロ",
-    colorPresets: ["#111111", "#6E6E6E", "#E6E6E6"],
-    textPresets: ["#555555", "#1F3A5F", "#7A2E2E"],
     linkDefault: "#ffffff",
     background: PAGE_COLORS.mono,
     textDefault: "#111111",
@@ -58,8 +50,6 @@ export const THEMES: Record<ThemeKey, ThemeDefinition> = {
   },
   night: {
     label: "ナイト",
-    colorPresets: ["#9DB8FF", "#FFD38A", "#F2A7C8"],
-    textPresets: ["#9DB8FF", "#FFD38A", "#8FE3C8"],
     linkDefault: "#1c2440",
     background: PAGE_COLORS.night,
     textDefault: "#eef1fa",
@@ -69,8 +59,6 @@ export const THEMES: Record<ThemeKey, ThemeDefinition> = {
   },
   pastel: {
     label: "パステル",
-    colorPresets: ["#FFC9DC", "#D9CCFF", "#BFE9DD"],
-    textPresets: ["#A3305F", "#5A45A8", "#1C6660"],
     linkDefault: "#ffffff",
     background: PAGE_COLORS.pastel,
     textDefault: "#463754",

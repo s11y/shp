@@ -353,7 +353,7 @@ describe("リンクの文字の色の保存", () => {
 describe("文字の色の保存", () => {
   const publicPage = async () => (await exports.default.fetch(`${base}/`)).text();
   const editor = async () => (await exports.default.fetch(`${base}/admin`, { headers: auth })).text();
-  const choice = (html: string) => html.match(/<div role="group" aria-label="文字の色".*?<\/div><\/div>/s)![0];
+  const choice = (html: string) => html.match(/<div role="group" aria-label="文字の色".*?<\/div>/s)![0];
 
   it("ページ画面で付けた色が公開ページと編集画面とテーマ画面に出て、外すと消える", async () => {
     await save({ textColor: "#1f4e79" });

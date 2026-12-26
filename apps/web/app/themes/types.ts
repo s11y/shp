@@ -33,10 +33,6 @@ export type PageProps = {
 
 export type ThemeDefinition = {
   label: string;
-  // The preset colors of the link color choice.
-  colorPresets: readonly [string, string, string];
-  // The preset colors of the profile text color choice, readable on the theme's page color.
-  textPresets: readonly [string, string, string];
   // What an unset link color looks like, for the link editor's color picker.
   linkDefault: string;
   // The page color and the display name's color as each theme's CSS sets them, for the text color choice.

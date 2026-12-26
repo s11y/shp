@@ -15,7 +15,7 @@ function Screen() {
   color = value;
   return (
     <form onSubmit={submit}>
-      <ColorField label="色" name="色" color={value} defaultColor="#FFFFFF" presets={["#B4533A"]} warning={value === "#ffff00" ? "読みにくい" : undefined} onChange={setValue} />
+      <ColorField label="色" name="色" color={value} defaultColor="#FFFFFF" warning={value === "#ffff00" ? "読みにくい" : undefined} onChange={setValue} />
     </form>
   );
 }
@@ -29,13 +29,17 @@ async function type(label: string, value: string) {
     field.dispatchEvent(new Event("input", { bubbles: true }));
   });
 }
+const leave = (label: string) => act(async () => ($(label).focus(), $(label).blur()));
 const code = () => $<HTMLInputElement>("色 カラーコード").value;
+const swatch = () => document.querySelector<HTMLButtonElement>('[role="group"][aria-label="色"] > button')!;
+const clickSwatch = () => act(async () => swatch().click());
+const escape = (target: Element) => act(async () => void target.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })));
 
 beforeEach(async () => {
   submit.mockClear();
   root = createRoot(document.body.appendChild(document.createElement("div")));
   await act(async () => root.render(<Screen />));
-  await click("色 ほかの色");
+  await click("色 #FFFFFF");
 });
 
 afterEach(() => {
@@ -43,13 +47,46 @@ afterEach(() => {
   document.body.innerHTML = "";
 });
 
-describe("ほかの色のパネル", () => {
-  it("ボタンで開閉し、選んだ色見本の色から始まる", async () => {
-    await click("色 #B4533A");
-    expect(code()).toBe("#b4533a");
-    await click("色 ほかの色");
+describe("色のパネル", () => {
+  it("色の丸で開閉し、選んだ色が丸に出る", async () => {
+    expect(swatch().getAttribute("aria-label")).toBe("色 #FFFFFF");
+    expect(swatch().getAttribute("aria-expanded")).toBe("true");
+    expect(code()).toBe("#ffffff");
+    await type("色 カラーコード", "#b4533a");
+    await clickSwatch();
     expect($("色 カラーコード")).toBeNull();
-    expect(color).toBe("#B4533A");
+    expect(swatch().getAttribute("aria-expanded")).toBe("false");
+    expect(swatch().getAttribute("aria-label")).toBe("色 #b4533a");
+    await clickSwatch();
+    expect(code()).toBe("#b4533a");
+  });
+
+  it("標準に戻すは色を選んでいるときだけ出て、押すと標準に戻る", async () => {
+    expect($("色 標準に戻す")).toBeNull();
+    await type("色 カラーコード", "#b4533a");
+    await leave("色 カラーコード");
+    await click("色 標準に戻す");
+    expect(color).toBeUndefined();
+    expect(code()).toBe("#ffffff");
+    expect($("色 標準に戻す")).toBeNull();
+    expect(document.activeElement).toBe(swatch());
+  });
+
+  it.each(["パネルの中", "パネルの余白を押したあとの body"])("Escape (%s) で閉じて、色の丸に戻る", async (from) => {
+    await escape(from === "パネルの中" ? $("色 カラーコード") : document.body);
+    expect($("色 カラーコード")).toBeNull();
+    expect(document.activeElement).toBe(swatch());
+  });
+
+  it("外を押すと閉じ、中から外へのドラッグでは閉じない", async () => {
+    const press = (target: Element) => act(async () => void target.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true })));
+    const release = () => act(async () => document.body.click());
+    await press($("色 カラーコード"));
+    await release();
+    expect($("色 カラーコード")).not.toBeNull();
+    await press(document.body);
+    await release();
+    expect($("色 カラーコード")).toBeNull();
   });
 
   it.each(["#1f4e79", "1F4E79", "＃１ｆ４ｅ７９"])("カラーコード %s を受け付ける", async (text) => {
@@ -58,9 +95,9 @@ describe("ほかの色のパネル", () => {
   });
 
   it("打ちかけのコードでは色を変えず、Enter で今の色に戻し、画面を保存しない", async () => {
-    await click("色 #B4533A");
+    await type("色 カラーコード", "#b4533a");
     await type("色 カラーコード", "#12");
-    expect(color).toBe("#B4533A");
+    expect(color).toBe("#b4533a");
     const enter = new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true });
     await act(async () => $("色 カラーコード").dispatchEvent(enter));
     expect(enter.defaultPrevented).toBe(true);
@@ -102,10 +139,10 @@ describe("ほかの色のパネル", () => {
 
   it("警告は、パネルが開いていればその中に、閉じていれば外に出る", async () => {
     const warning = () => document.querySelector('[role="status"]')!;
-    const panel = $("色 ほかの色").getAttribute("aria-controls")!;
+    const panel = swatch().getAttribute("aria-controls")!;
     await type("色 カラーコード", "#ffff00");
     expect(document.getElementById(panel)!.contains(warning())).toBe(true);
-    await click("色 ほかの色");
+    await clickSwatch();
     expect(warning().textContent).toBe("読みにくい");
   });
 
@@ -113,7 +150,7 @@ describe("ほかの色のパネル", () => {
     await type("色 カラーコード", "#1f4e79");
     await type("色 カラーコード", "#ffffff");
     expect(color).toBeUndefined();
-    expect($("色 #FFFFFF").getAttribute("aria-pressed")).toBe("true");
+    expect(swatch().getAttribute("aria-label")).toBe("色 #FFFFFF");
   });
 });
 

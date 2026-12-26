@@ -140,7 +140,6 @@ function LinkFields({ block, path, name, errors, theme, linkLook, image, onChang
         name={`${name}のボタンの色`}
         color={block.color}
         defaultColor={theme.linkDefault}
-        presets={theme.colorPresets}
         errors={errors[`${path}.color`]}
         onChange={(color) => onChange({ color })}
       />
@@ -149,7 +148,6 @@ function LinkFields({ block, path, name, errors, theme, linkLook, image, onChang
         name={`${name}の文字の色`}
         color={block.textColor}
         defaultColor={look.text}
-        presets={["#ffffff", "#111111", theme.textPresets[0], theme.textPresets[1]]}
         warning={hardToRead ? `文字の色が${look.behind === theme.background ? "背景" : "ボタンの色"}に近く、読みにくくなります` : undefined}
         errors={errors[`${path}.textColor`]}
         onChange={(textColor) => onChange({ textColor })}
