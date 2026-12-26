@@ -17,9 +17,6 @@
 
 `pnpm shp setup --domain apps.example.com` で、アプリは `<id>.apps.example.com` に出ます（ゾーンに `*.apps` のワイルドカード DNS が要ります。詳細は [packages/cli/README.md](../packages/cli/README.md)）。`--workers-dev` と同時には指定できません。どちらのモードでも、アプリごとの独自ドメインは `pnpm shp domain add stagekit <ホスト名>` で付けられます（ゾーンが同じアカウントにあること）。
 
-## 今の本番からの移行
-
-
 ## Workers Free プランの注意
 
 パスワードのハッシュ化は CPU を使います。実測では、ログイン 1 回で CPU 時間が約 150 ms、初回セットアップで約 100 ms かかりました。Workers Free の CPU 時間の上限は 1 リクエストあたり 10 ms なので、Free プランではログインとセットアップが上限を超えて失敗する恐れがあります（エラー 1102）。管理画面を使うには Workers Paid（月 5 ドル〜）を勧めます。公開ページ `/` の CPU 時間は十数 ms です。
