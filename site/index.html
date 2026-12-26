@@ -12,12 +12,12 @@
 <meta property="og:url" content="https://s11y.github.io/shp/">
 <meta property="og:image" content="https://s11y.github.io/shp/img/og.png">
 <meta name="twitter:card" content="summary_large_image">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%232f5fe0'/%3E%3Cpath d='M9 10h14M9 16h14M9 22h14' stroke='%23fff' stroke-width='4' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23111'/%3E%3Cpath d='M9 10h14M9 16h14M9 22h14' stroke='%23fff' stroke-width='4' stroke-linecap='round'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@500;700;900&display=swap">
 <style>
-:root{color-scheme:light;--blue:#2f5fe0;--yellow:#ffe14d;--ink:#111;--soft:#555;--line:#dcdcdc}
+:root{color-scheme:light;--ink:#111;--soft:#555;--line:#e5e5e5;--ground:#f5f5f5}
 *{box-sizing:border-box;min-width:0}
 html{scroll-behavior:smooth}
 body{margin:0;background:#fff;color:var(--ink);font:500 16px/1.8 "Zen Kaku Gothic New","Hiragino Sans","Noto Sans JP",sans-serif;overflow-x:clip}
@@ -38,20 +38,20 @@ a{color:inherit;text-underline-offset:4px}
 .top nav{display:flex;gap:4px 20px;flex-wrap:wrap;justify-content:flex-end;font-weight:700}
 .top a{display:inline-flex;align-items:center;min-height:44px}
 
-.hero{background:var(--blue);color:#fff;padding-top:16px;padding-bottom:0;overflow:hidden}
-.hero :focus-visible{outline-color:#fff}
+.hero{background:var(--ground);padding-top:16px;padding-bottom:0;overflow:hidden}
 .hero .in{max-width:1240px}
 .cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:clamp(24px,4vw,64px);align-items:center}
 .copy{padding-bottom:clamp(40px,6vw,88px)}
-.copy p{margin-top:20px;font-size:18px;max-width:30em}
+.copy p{margin-top:20px;color:var(--soft);font-size:18px;max-width:30em}
 .go{display:flex;flex-wrap:wrap;gap:12px;margin-top:32px}
-.go a{display:inline-flex;align-items:center;min-height:52px;padding:0 26px;border-radius:12px;font-weight:900;text-decoration:none;border:2px solid #fff}
-.go a:first-child{background:var(--yellow);border-color:var(--yellow);color:var(--ink)}
-.go a:hover{text-decoration:underline}
+.go a{display:inline-flex;align-items:center;min-height:52px;padding:0 26px;border-radius:12px;font-weight:900;text-decoration:none;border:1px solid #d4d4d4;background:#fff}
+.go a:hover{background:#eee}
+.go a:first-child{background:var(--ink);border-color:var(--ink);color:#fff}
+.go a:first-child:hover{background:#333}
 .phones{display:flex;justify-content:center;align-items:flex-end;height:clamp(340px,42vw,540px)}
 .phones img{width:clamp(120px,16.5vw,222px);flex:none;border:7px solid var(--ink);border-radius:32px;align-self:flex-start;background:#fff}
 .phones img:nth-child(1),.phones img:nth-child(3){margin-top:clamp(40px,6vw,88px)}
-.phones img:nth-child(2){position:relative;z-index:1;margin-inline:-28px;box-shadow:0 12px 40px #0005}
+.phones img:nth-child(2){position:relative;z-index:1;margin-inline:-28px;box-shadow:0 12px 40px #0003}
 
 .show{display:grid;gap:clamp(48px,7vw,96px);margin-top:clamp(32px,5vw,56px)}
 .show article{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.6fr);gap:clamp(20px,4vw,56px);align-items:center}
@@ -61,7 +61,7 @@ a{color:inherit;text-underline-offset:4px}
 .show img{border:1px solid var(--line);border-radius:14px}
 .note{margin-top:32px;font-size:14px;color:var(--soft)}
 
-.yellow{background:var(--yellow)}
+.gray{background:var(--ground)}
 .list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:28px clamp(24px,5vw,72px);margin-top:36px}
 .list div{border-top:2px solid var(--ink);padding-top:14px}
 .list dt{font-weight:900;font-size:18px}
@@ -71,13 +71,13 @@ a{color:inherit;text-underline-offset:4px}
 .fit ul,.need{padding-left:1.3em;margin-top:12px}
 .fit li,.need li{margin-top:8px}
 
-.start{background:#111;color:#fff}
+.start{background:var(--ink);color:#fff}
 .start .lead,.start .need,.start li p{color:#cfcfcf}
-.start :focus-visible{outline-color:var(--yellow)}
+.start :focus-visible,footer :focus-visible{outline-color:#fff}
 .start h3{margin-top:40px}
 .steps{list-style:none;counter-reset:s;margin-top:20px}
 .steps>li{counter-increment:s;display:grid;grid-template-columns:44px minmax(0,1fr);gap:4px 16px;padding:24px 0;border-top:1px solid #3a3a3a}
-.steps>li::before{content:counter(s);grid-row:span 9;width:36px;height:36px;border-radius:50%;background:var(--yellow);color:var(--ink);font-weight:900;display:grid;place-items:center}
+.steps>li::before{content:counter(s);grid-row:span 9;width:36px;height:36px;border-radius:50%;background:#fff;color:var(--ink);font-weight:900;display:grid;place-items:center}
 .steps b{font-weight:900;font-size:18px}
 .code{display:flex;margin-top:10px;background:#262626;border-radius:10px;align-items:flex-start}
 pre{margin:0;padding:14px 16px;overflow-x:auto;flex:1;font:14px/1.8 ui-monospace,Menlo,Consolas,monospace}
@@ -92,7 +92,7 @@ summary{cursor:pointer;font-weight:700;font-size:17px;padding:12px 0}
 details p{padding:0 0 14px;color:var(--soft);max-width:46em}
 .faq{margin-top:28px}
 
-footer{background:var(--blue);color:#fff;padding:32px max(5vw,20px)}
+footer{background:var(--ink);color:#fff;padding:32px max(5vw,20px)}
 footer .in{display:flex;flex-wrap:wrap;gap:4px 24px;align-items:center}
 footer a{display:inline-flex;align-items:center;min-height:44px}
 footer span{margin-right:auto}
@@ -149,7 +149,7 @@ footer span{margin-right:auto}
  </div>
 </section>
 
-<section class="band yellow">
+<section class="band gray">
  <div class="in">
   <h2>ほかにできること</h2>
   <dl class="list">
