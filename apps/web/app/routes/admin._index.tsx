@@ -4,11 +4,22 @@ import { z } from "zod";
 import { requirePermission } from "../../src/auth/operator";
 import { purgePublicPage } from "../../src/cache/public-page";
 import { createDb, getHomePage, getThemeSettings, savePageSections } from "../../src/db/repo";
-import { SNS_PLATFORMS, Sections, SnsPlatform, type Block, type Section } from "../../src/domain/section";
+import { SNS_PLATFORMS, Sections, SnsPlatform, blockImages, pageImageKeys, type Section } from "../../src/domain/section";
 import { DEFAULT_THEME } from "../../src/domain/theme";
-import { checkImage, deleteImage, putImage } from "../../src/storage/r2";
-import { ImagePicker, useImagePick } from "../admin/image-picker";
-import { AddBlockMenu, BlockRow, DraftBlock, isDrawable, storedBlock } from "../admin/blocks";
+import { checkImage, deleteImage, putImage, type CheckedImage, type ImageKind } from "../../src/storage/r2";
+import { ImagePicker, ImageUploads, useImagePick, useImagePicks, type ImageSlot } from "../admin/image-picker";
+import {
+  AddBlockMenu,
+  BlockRow,
+  blockUploads,
+  DraftBlock,
+  editorBlock,
+  imageField,
+  isDrawable,
+  keyedBlock,
+  storedBlock,
+  type EditorBlock,
+} from "../admin/blocks";
 import { ColorField } from "../admin/color-field";
 import { rejected, saved, useFlash, type FieldErrors } from "../admin/flash";
 import { Icon, iconButton, ListRow, PLUS } from "../admin/list-row";
@@ -16,7 +27,7 @@ import { OpenInBrowserField, rowSubtitle } from "../admin/open-in-browser";
 import { Card, inputClass, PageHeader } from "../admin/ui";
 import { Field } from "../components/form";
 import { PreviewFrame } from "../components/preview";
-import { resizeAvatar } from "../lib/resize-image";
+import { resizeAvatar, resizeBlockImage } from "../lib/resize-image";
 import { SnsIcon, snsLabel } from "../storefront/icons";
 import { mediaPath } from "../storefront/media";
 import { THEMES } from "../themes";
@@ -24,7 +35,7 @@ import { contrast } from "../themes/color";
 import type { Route } from "./+types/admin._index";
 
 type SnsRow = { platform: SnsPlatform; url: string; openInBrowser?: boolean };
-type EditorState = { displayName: string; bio: string; textColor?: string; blocks: Block[]; sns: SnsRow[]; removeAvatar: boolean };
+type EditorState = { displayName: string; bio: string; textColor?: string; blocks: EditorBlock[]; sns: SnsRow[]; removeAvatar: boolean };
 
 // Loose shape only. The domain schemas (Sections) do the real validation.
 const Payload = z.object({
@@ -44,10 +55,10 @@ function fieldName(path: PropertyKey[]): string {
   return `sns.${rest[1]}.${rest[2]}`;
 }
 
-function toSections(state: EditorState, avatarKey: string | null): unknown[] {
+function toSections(state: EditorState, avatarKey: string | null, imageKeys: ReadonlyMap<string, string>): unknown[] {
   return [
     { type: "profile", avatarKey, displayName: state.displayName.trim(), bio: state.bio, textColor: state.textColor },
-    { type: "blocks", blocks: state.blocks.map(storedBlock) },
+    { type: "blocks", blocks: state.blocks.map((block) => keyedBlock(storedBlock(block), (id) => imageKeys.get(id))) },
     { type: "sns", accounts: state.sns.map((a) => ({ ...a, url: a.url.trim() })) },
   ];
 }
@@ -66,13 +77,16 @@ export async function loader({ request, context }: Route.LoaderArgs) {
   const [page, theme] = await Promise.all([getHomePage(db, studioId), getThemeSettings(db, studioId)]);
   const sections = page?.sections ?? [];
   const profile = pick(sections, "profile");
+  const blocks = pick(sections, "blocks")?.blocks ?? [];
   return {
     avatarKey: profile?.avatarKey ?? null,
+    // The stored image of each id that has one.
+    images: Object.fromEntries(blockImages(blocks)),
     initial: {
       displayName: profile?.displayName ?? "",
       bio: profile?.bio ?? "",
       textColor: profile?.textColor,
-      blocks: pick(sections, "blocks")?.blocks ?? [],
+      blocks: blocks.map(editorBlock),
       sns: pick(sections, "sns")?.accounts ?? [],
       removeAvatar: false,
     } satisfies EditorState,
@@ -94,37 +108,62 @@ export async function action({ request, context }: Route.ActionArgs) {
 
   const page = await getHomePage(db, studioId);
   if (!page) return rejected({ form: ["公開ページが見つかりません"] });
-  // The current key comes from the database, never from the client.
+  // Current keys come from the database, never from the client.
   const currentKey = pick(page.sections, "profile")?.avatarKey ?? null;
+  const currentImages = new Map(blockImages(pick(page.sections, "blocks")?.blocks ?? []).map(([id, image]) => [id, image.key]));
 
   const errors: FieldErrors = {};
-  const upload = form.get("avatar");
-  const file = upload instanceof File && upload.size > 0 ? upload : null;
-  const checked = file ? await checkImage(file) : null;
-  if (checked && !checked.ok) errors.avatar = [checked.error];
+  const checkUpload = async (field: string, errorKey: string): Promise<CheckedImage | null> => {
+    const file = form.get(field);
+    if (!(file instanceof File) || file.size === 0) return null;
+    const checked = await checkImage(file);
+    if (checked.ok) return checked;
+    errors[errorKey] = [checked.error];
+    return null;
+  };
+  const avatar = await checkUpload("avatar", "avatar");
+  const uploads: { id: string; image: CheckedImage }[] = [];
+  for (const [i, block] of payload.blocks.entries()) {
+    for (const { id, path } of blockUploads(block)) {
+      const image = await checkUpload(imageField(id), `blocks.${i}.${path}`);
+      if (image) uploads.push({ id, image });
+    }
+  }
 
-  const clearsAvatar = payload.removeAvatar && !checked;
+  const clearsAvatar = payload.removeAvatar && !avatar;
   const draftKey = clearsAvatar ? null : currentKey;
-  const parsed = Sections.safeParse(toSections(payload, draftKey));
+  const parsed = Sections.safeParse(toSections(payload, draftKey, currentImages));
   if (!parsed.success) {
     for (const issue of parsed.error.issues) (errors[fieldName(issue.path)] ??= []).push(issue.message);
   }
   if (!parsed.success || Object.keys(errors).length > 0) return { ...rejected(errors), values: payload };
 
   const bucket = env.MEDIA;
-  const newKey = checked?.ok ? await putImage(bucket, "avatars", checked) : null;
-  const sections = parsed.data.map((s) => (s.type === "profile" && newKey ? { ...s, avatarKey: newKey } : s));
+  const added: string[] = [];
+  const upload = async (kind: ImageKind, image: CheckedImage) => {
+    const key = await putImage(bucket, kind, image);
+    added.push(key);
+    return key;
+  };
+  let sections: Section[];
   try {
+    const avatarKey = avatar ? await upload("avatars", avatar) : draftKey;
+    const imageKeys = new Map(currentImages);
+    for (const { id, image } of uploads) imageKeys.set(id, await upload("blocks", image));
+    sections = Sections.parse(toSections(payload, avatarKey, imageKeys));
     await savePageSections(db, studioId, "", sections);
   } catch (error) {
-    await deleteImage(bucket, newKey);
+    await Promise.all(added.map((key) => deleteImage(bucket, key)));
     throw error;
   }
-  if (newKey || clearsAvatar) await deleteImage(bucket, currentKey);
 
   // Purges the cache of this request's origin only. If the public page is also served from
   // another origin (custom domain plus workers.dev), that copy stays until its 60 s TTL ends.
   await purgePublicPage(request.url);
+  // Replaced, removed, or gone with their block. Last, so that neither the saved page nor the cached one
+  // points at a deleted object.
+  const used = new Set(pageImageKeys(sections));
+  await Promise.all(pageImageKeys(page.sections).filter((key) => !used.has(key)).map((key) => deleteImage(bucket, key)));
   return saved();
 }
 
@@ -185,6 +224,13 @@ export default function AdminIndex({ loaderData, actionData }: Route.ComponentPr
   const [state, setState] = useState<Editing>(() => startEditing((actionData && "values" in actionData ? actionData.values : null) ?? loaderData.initial));
   const avatar = useImagePick(resizeAvatar);
   const pendingFile = avatar.picked;
+  const images = useImagePicks(resizeBlockImage);
+  const imageSlot = (id: string): ImageSlot => ({
+    picked: images.picked[id],
+    stored: loaderData.images[id],
+    pick: (file) => void images.pick(id, file),
+    unpick: () => images.unpick(id),
+  });
   const errors: FieldErrors = actionData?.errors ?? {};
   const [open, setOpen] = useState<Set<string>>(() => new Set(erroredRows(state, errors)));
   const navigation = useNavigation();
@@ -200,12 +246,15 @@ export default function AdminIndex({ loaderData, actionData }: Route.ComponentPr
       return next;
     });
 
-  // A save result opens the rows it flagged and drops the file that was just stored.
+  // A save result opens the rows it flagged and drops the files that were just stored.
   useEffect(() => {
     if (!actionData) return;
     const flagged = erroredRows(state, errors);
     setOpen((current) => (flagged.every((id) => current.has(id)) ? current : new Set([...current, ...flagged])));
-    if (actionData.ok) avatar.clear();
+    if (actionData.ok) {
+      avatar.clear();
+      Object.keys(images.picked).forEach(images.unpick);
+    }
   }, [actionData]);
 
   // Reordering, opening and closing change the DOM under the focused element. Put focus back where the user was.
@@ -245,7 +294,12 @@ export default function AdminIndex({ loaderData, actionData }: Route.ComponentPr
     focusAfterRender.current = moveSelectors(state.sns[from]!.id, to < from ? "up" : "down");
     patch({ sns: move(state.sns, from, to) });
   };
-  const setBlock = (i: number, block: Block) => patch({ blocks: state.blocks.map((b, j) => (j === i ? block : b)) });
+  const removeBlock = (i: number) => {
+    const block = state.blocks[i]!;
+    blockUploads(block).forEach(({ id }) => images.unpick(id));
+    removeRow(block.id, "blocks", { blocks: state.blocks.filter((_, j) => j !== i) });
+  };
+  const setBlock = (i: number, block: EditorBlock) => patch({ blocks: state.blocks.map((b, j) => (j === i ? block : b)) });
   const setSns = (i: number, change: Partial<SnsRow>) =>
     patch({ sns: state.sns.map((a, j) => (j === i ? { ...a, ...change } : a)) });
 
@@ -255,7 +309,7 @@ export default function AdminIndex({ loaderData, actionData }: Route.ComponentPr
   };
 
   const draft: EditorState = { ...state, sns: state.sns.map(({ id, ...account }) => account) };
-  const dirty = pendingFile !== null || fingerprint(state) !== fingerprint(startEditing(loaderData.initial));
+  const dirty = pendingFile !== null || Object.keys(images.picked).length > 0 || fingerprint(state) !== fingerprint(startEditing(loaderData.initial));
 
   const avatarSrc = pendingFile?.url ?? (state.removeAvatar ? null : undefined);
   const shownAvatar = avatarSrc !== undefined ? avatarSrc : loaderData.avatarKey ? mediaPath(loaderData.avatarKey) : null;
@@ -268,8 +322,12 @@ export default function AdminIndex({ loaderData, actionData }: Route.ComponentPr
   };
   const previewBlocks = {
     type: "blocks" as const,
-    blocks: state.blocks.filter(isDrawable).map(storedBlock),
+    // A picked file has no key yet; the preview shows it by id.
+    blocks: state.blocks
+      .filter(isDrawable)
+      .map((block) => keyedBlock(storedBlock(block), (id) => (images.picked[id] ? "" : loaderData.images[id]?.key))),
   };
+  const imageSrcs = Object.fromEntries(Object.entries(images.picked).map(([id, { url }]) => [id, url]));
   const theme = THEMES[loaderData.theme.themeKey];
   // Only against the plain page color. Over a background image the preview is the judge.
   const hardToRead =
@@ -282,13 +340,15 @@ export default function AdminIndex({ loaderData, actionData }: Route.ComponentPr
   return (
     <Form method="post" encType="multipart/form-data" noValidate className="flex flex-col gap-6">
       <input type="hidden" name="payload" value={JSON.stringify(draft)} />
+      <ImageUploads picked={images.picked} field={imageField} />
 
-      <PageHeader title="ページ" dirty={dirty} saving={saving} disabled={avatar.resizing} />
+      <PageHeader title="ページ" dirty={dirty} saving={saving} disabled={avatar.resizing || images.resizing} />
 
       <div className="flex flex-wrap items-start gap-6">
         <div className="flex min-w-0 flex-[999_1_420px] flex-col gap-4">
           <Card id="h-profile" title="基本情報">
             <ImagePicker
+              id="avatar"
               name="avatar"
               label="アバター画像"
               shape="circle"
@@ -341,10 +401,11 @@ export default function AdminIndex({ loaderData, actionData }: Route.ComponentPr
                   expanded={open.has(block.id)}
                   errors={errors}
                   theme={theme}
+                  image={imageSlot}
                   onChange={(next) => setBlock(i, next)}
                   onMove={(to) => moveBlock(i, to)}
                   onToggle={() => toggleRow(block.id)}
-                  onRemove={() => removeRow(block.id, "blocks", { blocks: state.blocks.filter((_, j) => j !== i) })}
+                  onRemove={() => removeBlock(i)}
                 />
               ))}
             </ol>
@@ -415,6 +476,7 @@ export default function AdminIndex({ loaderData, actionData }: Route.ComponentPr
             theme={loaderData.theme}
             sections={[previewProfile, previewBlocks, previewSns]}
             avatarSrc={avatarSrc}
+            imageSrcs={imageSrcs}
           />
         </div>
       </div>

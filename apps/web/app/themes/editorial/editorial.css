@@ -155,6 +155,30 @@
   overflow-wrap: anywhere;
 }
 
+.sk-ed-link-image {
+  flex: none;
+  object-fit: cover;
+}
+
+[data-layout="thumb"] > .sk-ed-link-image {
+  width: 48px;
+  height: 48px;
+  margin-block: 8px;
+}
+
+/* The image takes a line of its own, above the usual row. */
+.sk-ed-link[data-layout="card"] {
+  flex-wrap: wrap;
+  row-gap: 4px;
+  padding-block: 16px 4px;
+}
+
+[data-layout="card"] > .sk-ed-link-image {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 16 / 9;
+}
+
 .sk-ed-link:focus-visible,
 .sk-ed-sns-link:focus-visible {
   outline: 2px solid var(--sk-accent);

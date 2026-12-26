@@ -40,3 +40,6 @@ export const resizeAvatar = (file: File) => resizeImage(file, { name: "avatar.we
 
 export const resizeBackground = (file: File) =>
   resizeImage(file, { name: "background.webp", maxSize: 1920, square: false });
+
+// One upload serves both the small and the large layout, so it is sized for the large one and cropped by CSS.
+export const resizeBlockImage = (file: File) => resizeImage(file, { name: "image.webp", maxSize: 1280, square: false });
