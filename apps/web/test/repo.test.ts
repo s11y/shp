@@ -136,6 +136,20 @@ describe("フォントの設定", () => {
   });
 });
 
+describe("ボタンの設定", () => {
+  it("知らない形と塗りは書き込みで拒否し、指定のない行と指定のある行は読み出せる", async () => {
+    const studio = await newStudio();
+    for (const settings of [{ buttonShape: "circle" as "pill" }, { buttonFill: "gradient" as "solid" }]) {
+      await expect(saveThemeSettings(db, studio.id, { themeKey: "soft", settings })).rejects.toThrow();
+    }
+    expect(await getThemeSettings(db, studio.id)).toBeNull();
+    await saveThemeSettings(db, studio.id, { themeKey: "soft", settings: {} });
+    expect((await getThemeSettings(db, studio.id))?.settings).toEqual({});
+    await saveThemeSettings(db, studio.id, { themeKey: "soft", settings: { buttonShape: "rounded", buttonFill: "shadow" } });
+    expect((await getThemeSettings(db, studio.id))?.settings).toEqual({ buttonShape: "rounded", buttonFill: "shadow" });
+  });
+});
+
 describe("リンクの色の検証", () => {
   const item = { id: "1", label: "x", url: "https://example.com" };
   const badColors = ["red", "#fff", "#12345g", "#000000;x:y"];

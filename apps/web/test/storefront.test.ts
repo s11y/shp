@@ -198,7 +198,8 @@ describe("リンクの色", () => {
 
   it.each(themeKeys)("%s は色を持つリンクだけにその色と読める文字色を付ける", async (themeKey) => {
     await seed(full, { themeKey, settings: {} });
-    expect(styled(await (await get()).text())).toEqual({ [SHOP]: "--sk-link-bg:#0b2545;--sk-link-fg:#ffffff" });
+    // #0b2545 already reads on every theme's page, so the outline ink is the color itself.
+    expect(styled(await (await get()).text())).toEqual({ [SHOP]: "--sk-link-ink:#0b2545;--sk-link-bg:#0b2545;--sk-link-fg:#ffffff" });
   });
 
   it.each(themeKeys)("%s はどこにも色がなければリンクの色を上書きしない", async (themeKey) => {
@@ -215,6 +216,43 @@ describe("リンクの色", () => {
       worst = Math.min(worst, contrast(bg, readableOn(bg)));
     }
     expect(worst).toBeGreaterThanOrEqual(4.5);
+  });
+});
+
+describe("ボタンのデザイン", () => {
+  const themes = [
+    { themeKey: "soft", root: "sk-soft" },
+    { themeKey: "editorial", root: "sk-ed" },
+    { themeKey: "pop", root: "sk-pop" },
+  ] as const;
+  const rootTag = (html: string, root: string) => html.match(new RegExp(`<div class="${root}"[^>]*>`))![0];
+
+  it.each(themes)("$themeKey は選んだ形と塗りをページの根に指定し、指定がなければ何も付けない", async ({ themeKey, root }) => {
+    await seed(full, { themeKey, settings: { buttonShape: "square", buttonFill: "outline" } });
+    expect(rootTag(await (await get()).text(), root)).toBe(`<div class="${root}" data-button-shape="square" data-button-fill="outline">`);
+
+    await env.DB.exec("DELETE FROM studios");
+    await purgePublicPage(URL_);
+    await seed(full, { themeKey, settings: { buttonFill: "shadow" } });
+    expect(rootTag(await (await get()).text(), root)).toBe(`<div class="${root}" data-button-fill="shadow">`);
+
+    await env.DB.exec("DELETE FROM studios");
+    await purgePublicPage(URL_);
+    await seed(full, { themeKey, settings: {} });
+    const html = await (await get()).text();
+    expect(rootTag(html, root)).toBe(`<div class="${root}">`);
+    expect(html).not.toContain("data-button-");
+  });
+
+  it.each(themes)("$themeKey は淡い色のリンクの枠線の色を、ページの上で読める濃さにする", async ({ themeKey }) => {
+    const pages = { soft: "#fbf6f0", editorial: "#f5f3ee", pop: "#ffe14d" };
+    const colors = ["#ffffff", "#ffe14d", "#a8e6cf", "#ffc6d9", "#b4533a", "#808080"];
+    const blocks = colors.map((color, i) => ({ kind: "link" as const, id: String(i), label: color, url: "https://example.com", color }));
+    await seed([{ type: "blocks", blocks }], { themeKey, settings: { buttonFill: "outline" } });
+    const html = await (await get()).text();
+    const inks = [...html.matchAll(/--sk-link-ink:(#[0-9a-f]{6})/g)].map(([, ink]) => ink!);
+    expect(inks).toHaveLength(colors.length);
+    for (const ink of inks) expect(contrast(ink, pages[themeKey])).toBeGreaterThanOrEqual(4.5);
   });
 });
 

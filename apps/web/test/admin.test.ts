@@ -258,6 +258,31 @@ describe("テーマ", () => {
     expect(await storedTheme()).toEqual(before);
   });
 
+  it("選んだボタンの形と塗りを保存して公開ページに使い、テーマの標準に戻すと消える", async () => {
+    await save({ displayName: "Hana" });
+    expect(await (await post({ themeKey: "pop", buttonShape: "pill", buttonFill: "outline" })).text()).toContain("保存しました");
+    expect(JSON.parse((await storedTheme())!.settings)).toEqual({ buttonShape: "pill", buttonFill: "outline" });
+    expect(await publicPage()).toContain('<div class="sk-pop" data-button-shape="pill" data-button-fill="outline">');
+    // A form without the fields keeps the choices.
+    await post({ themeKey: "soft" });
+    expect(JSON.parse((await storedTheme())!.settings)).toEqual({ buttonShape: "pill", buttonFill: "outline" });
+    await post({ themeKey: "soft", buttonShape: "", buttonFill: "" });
+    expect((await storedTheme())?.settings).toBe("{}");
+    expect(await publicPage()).toContain('<div class="sk-soft">');
+  });
+
+  it.each([
+    ["buttonShape", "circle", "ボタンの形を選んでください"],
+    ["buttonFill", "gradient", "ボタンの塗りを選んでください"],
+  ])("知らない %s は拒否し、保存済みの値を変えない", async (name, value, message) => {
+    await save({ displayName: "Hana" });
+    await post({ themeKey: "soft", buttonShape: "square", buttonFill: "solid" });
+    const before = await storedTheme();
+    const res = await post({ themeKey: "pop", [name]: value });
+    expect(await res.text()).toContain(message);
+    expect(await storedTheme()).toEqual(before);
+  });
+
   it("管理画面のテーマ選択は 3 つのテーマをラジオで出す", async () => {
     const html = await (await exports.default.fetch(`${base}/admin/theme`, { headers: auth })).text();
     for (const key of ["soft", "editorial", "pop"]) expect(html).toContain(`value="${key}"`);

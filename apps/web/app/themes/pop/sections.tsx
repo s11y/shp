@@ -9,7 +9,7 @@ import type { BlockComponents, SectionComponents } from "../types";
 
 const popBlocks: BlockComponents = {
   link: ({ block }) => (
-    <a className="sk-pop-link" data-layout={block.image?.layout} {...linkColorProps(block.color)} href={block.url} rel="noopener noreferrer" data-stat={`link:${block.id}`}>
+    <a className="sk-pop-link" data-layout={block.image?.layout} {...linkColorProps(block.color, "pop")} href={block.url} rel="noopener noreferrer" data-stat={`link:${block.id}`}>
       {block.image ? <BlockImg id={block.id} image={block.image} className="sk-pop-link-image" /> : null}
       <span className="sk-pop-label">{block.label}</span>
       <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round">

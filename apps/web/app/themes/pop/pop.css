@@ -141,7 +141,7 @@
   background: var(--sk-link-bg, #fff);
   color: var(--sk-link-fg, var(--sk-pop-ink));
   border: 3px solid var(--sk-pop-ink);
-  border-radius: 14px;
+  border-radius: var(--sk-button-radius, 14px);
   box-shadow: 4px 4px 0 var(--sk-pop-ink);
   font-size: 17px;
   font-weight: 900;
@@ -173,7 +173,7 @@
   width: 52px;
   height: 52px;
   border: 3px solid var(--sk-pop-ink);
-  border-radius: 8px;
+  border-radius: var(--sk-thumb-radius, 8px);
 }
 
 [data-layout] > .sk-pop-label {
@@ -185,6 +185,7 @@
   flex-wrap: wrap;
   row-gap: 0;
   padding: 0;
+  border-radius: var(--sk-card-radius, 14px);
   overflow: hidden;
 }
 
@@ -201,6 +202,21 @@
 
 [data-layout="card"] > svg {
   margin-right: 20px;
+}
+
+/* A chosen fill. The theme's own buttons already have the hard shadow, which "shadow" keeps. */
+.sk-pop:is([data-button-fill="solid"], [data-button-fill="outline"]) .sk-pop-link {
+  box-shadow: none;
+}
+
+.sk-pop[data-button-fill="outline"] .sk-pop-link {
+  border-color: currentColor;
+  background: transparent;
+  color: var(--sk-link-ink, var(--sk-pop-ink));
+}
+
+.sk-pop[data-button-fill="outline"] .sk-pop-link-image {
+  border-color: currentColor;
 }
 
 .sk-pop-link:hover,
@@ -265,6 +281,11 @@
 .sk-photo .sk-pop-slides .sk-slides-dots {
   color: #fff;
   filter: drop-shadow(0 0 3px rgb(0 0 0 / 0.6));
+}
+
+/* An outline alone is not readable on a photo, so the button keeps the page color behind it. */
+.sk-photo .sk-pop[data-button-fill="outline"] .sk-pop-link {
+  background: rgb(255 225 77 / 0.94);
 }
 
 .sk-photo .sk-pop-link:focus-visible,
