@@ -1,5 +1,5 @@
 import type { ComponentType, ReactNode } from "react";
-import type { Section } from "../../src/domain/section";
+import type { BlockKind, BlockOf, Section } from "../../src/domain/section";
 
 // `avatarSrc` lets the admin preview show a picked file that has no key yet.
 // undefined means "use the key", null means "no avatar".
@@ -10,6 +10,11 @@ export type SectionProps<T extends Section["type"]> = { section: Extract<Section
 // A new member of the Section union fails typecheck in every theme until it has a component.
 export type SectionComponents = {
   [T in Section["type"]]: ComponentType<SectionProps<T>>;
+};
+
+// A new kind of block fails typecheck in every theme until it has a component.
+export type BlockComponents = {
+  [K in BlockKind]: ComponentType<{ block: BlockOf<K> }>;
 };
 
 export type PageProps = {

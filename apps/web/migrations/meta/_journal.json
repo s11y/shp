@@ -57,6 +57,13 @@
       "when": 1798257540652,
       "tag": "0007_page_stats",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "6",
+      "when": 1798258245567,
+      "tag": "0008_blocks_section",
+      "breakpoints": true
     }
   ]
 }

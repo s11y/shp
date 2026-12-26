@@ -1,7 +1,21 @@
 import { mediaPath } from "../../storefront/media";
 import { SnsIcon, snsLabel } from "../../storefront/icons";
+import { BlockList } from "../block-list";
 import { linkColorProps, textColorStyle } from "../page-vars";
-import type { SectionComponents } from "../types";
+import type { BlockComponents, SectionComponents } from "../types";
+
+const popBlocks: BlockComponents = {
+  link: ({ block }) => (
+    <a className="sk-pop-link" {...linkColorProps(block.color)} href={block.url} rel="noopener noreferrer" data-stat={`link:${block.id}`}>
+      <span className="sk-pop-label">{block.label}</span>
+      <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round">
+        <path d="M5 12h14M13 6l6 6-6 6" />
+      </svg>
+    </a>
+  ),
+  heading: ({ block }) => <h2 className="sk-pop-heading">{block.text}</h2>,
+  text: ({ block }) => <p className="sk-pop-text">{block.text}</p>,
+};
 
 export const popSections: SectionComponents = {
   profile({ section, avatarSrc }) {
@@ -22,19 +36,12 @@ export const popSections: SectionComponents = {
       </header>
     );
   },
-  links({ section }) {
-    if (section.items.length === 0) return null;
+  blocks({ section }) {
+    if (section.blocks.length === 0) return null;
     return (
-      <nav className="sk-pop-links" aria-label="リンク">
-        {section.items.map((item) => (
-          <a key={item.id} className="sk-pop-link" {...linkColorProps(item.color)} href={item.url} rel="noopener noreferrer" data-stat={`link:${item.id}`}>
-            <span className="sk-pop-label">{item.label}</span>
-            <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round">
-              <path d="M5 12h14M13 6l6 6-6 6" />
-            </svg>
-          </a>
-        ))}
-      </nav>
+      <div className="sk-pop-blocks">
+        <BlockList blocks={section.blocks} components={popBlocks} />
+      </div>
     );
   },
   sns({ section }) {

@@ -76,11 +76,42 @@
   overflow-wrap: anywhere;
 }
 
-.sk-pop-links {
+.sk-pop-blocks {
   width: 100%;
   display: flex;
   flex-direction: column;
   gap: 14px;
+}
+
+.sk-pop-heading {
+  align-self: center;
+  max-width: 100%;
+  box-sizing: border-box;
+  margin: 12px 0 0;
+  padding: 6px 16px;
+  background: var(--sk-pop-ink);
+  color: #fff;
+  border-radius: 10px;
+  font-size: 16px;
+  font-weight: 900;
+  line-height: 1.5;
+  letter-spacing: 0.06em;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.sk-pop-heading:first-child {
+  margin-top: 0;
+}
+
+.sk-pop-text {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.8;
+  text-align: center;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 
 .sk-pop-link {
@@ -165,7 +196,7 @@
   background: transparent;
 }
 
-.sk-photo .sk-pop-profile {
+.sk-photo :is(.sk-pop-profile, .sk-pop-text) {
   color: #fff;
   text-shadow: var(--sk-photo-text-shadow);
 }

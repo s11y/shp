@@ -4,13 +4,15 @@ import { z } from "zod";
 import { requirePermission } from "../../src/auth/operator";
 import { purgePublicPage } from "../../src/cache/public-page";
 import { createDb, getHomePage, getThemeSettings, savePageSections } from "../../src/db/repo";
-import { SNS_PLATFORMS, Sections, SnsPlatform, type Section } from "../../src/domain/section";
+import { SNS_PLATFORMS, Sections, SnsPlatform, type Block, type Section } from "../../src/domain/section";
 import { DEFAULT_THEME } from "../../src/domain/theme";
 import { checkImage, deleteImage, putImage } from "../../src/storage/r2";
 import { ImagePicker, useImagePick } from "../admin/image-picker";
-import { ColorField, LinkColorMark } from "../admin/color-field";
+import { AddBlockMenu, BlockRow, DraftBlock, isDrawable, storedBlock } from "../admin/blocks";
+import { ColorField } from "../admin/color-field";
 import { rejected, saved, useFlash, type FieldErrors } from "../admin/flash";
 import { Icon, iconButton, ListRow, PLUS } from "../admin/list-row";
+import { OpenInBrowserField, rowSubtitle } from "../admin/open-in-browser";
 import { Card, inputClass, PageHeader } from "../admin/ui";
 import { Field } from "../components/form";
 import { PreviewFrame } from "../components/preview";
@@ -21,32 +23,31 @@ import { THEMES } from "../themes";
 import { contrast } from "../themes/color";
 import type { Route } from "./+types/admin._index";
 
-type LinkRow = { id: string; label: string; url: string; color?: string; openInBrowser?: boolean };
 type SnsRow = { platform: SnsPlatform; url: string; openInBrowser?: boolean };
-type EditorState = { displayName: string; bio: string; textColor?: string; links: LinkRow[]; sns: SnsRow[]; removeAvatar: boolean };
+type EditorState = { displayName: string; bio: string; textColor?: string; blocks: Block[]; sns: SnsRow[]; removeAvatar: boolean };
 
 // Loose shape only. The domain schemas (Sections) do the real validation.
 const Payload = z.object({
   displayName: z.string(),
   bio: z.string(),
   textColor: z.string().optional(),
-  links: z.array(z.object({ id: z.string(), label: z.string(), url: z.string(), color: z.string().optional(), openInBrowser: z.boolean().optional() })),
+  blocks: z.array(DraftBlock),
   sns: z.array(z.object({ platform: SnsPlatform, url: z.string(), openInBrowser: z.boolean().optional() })),
   removeAvatar: z.boolean(),
 });
 
-// Section paths ([1, "items", 2, "url"]) become the field names the form uses ("links.2.url").
+// Section paths ([1, "blocks", 2, "url"]) become the field names the form uses ("blocks.2.url").
 function fieldName(path: PropertyKey[]): string {
   const [section, ...rest] = path as [number, ...(string | number)[]];
   if (section === 0) return String(rest[0]);
-  if (section === 1) return `links.${rest[1]}.${rest[2]}`;
+  if (section === 1) return `blocks.${rest[1]}.${rest[2]}`;
   return `sns.${rest[1]}.${rest[2]}`;
 }
 
 function toSections(state: EditorState, avatarKey: string | null): unknown[] {
   return [
     { type: "profile", avatarKey, displayName: state.displayName.trim(), bio: state.bio, textColor: state.textColor },
-    { type: "links", items: state.links.map((l) => ({ ...l, label: l.label.trim(), url: l.url.trim() })) },
+    { type: "blocks", blocks: state.blocks.map(storedBlock) },
     { type: "sns", accounts: state.sns.map((a) => ({ ...a, url: a.url.trim() })) },
   ];
 }
@@ -71,7 +72,7 @@ export async function loader({ request, context }: Route.LoaderArgs) {
       displayName: profile?.displayName ?? "",
       bio: profile?.bio ?? "",
       textColor: profile?.textColor,
-      links: pick(sections, "links")?.items ?? [],
+      blocks: pick(sections, "blocks")?.blocks ?? [],
       sns: pick(sections, "sns")?.accounts ?? [],
       removeAvatar: false,
     } satisfies EditorState,
@@ -132,49 +133,29 @@ type Editing = Omit<EditorState, "sns"> & { sns: SnsEntry[] };
 
 const startEditing = (draft: EditorState): Editing => ({ ...draft, sns: draft.sns.map((a, i) => ({ ...a, id: `sns-${i}` })) });
 
+// A block's keys end up in the order they were set, which must not count as a change.
+const sortKeys = (_key: string, value: unknown) =>
+  value && typeof value === "object" && !Array.isArray(value) ? Object.fromEntries(Object.entries(value).sort()) : value;
+
 // What the server stores, so that formatting-only differences (trailing spaces) do not count as changes.
 const fingerprint = (s: Editing) =>
-  JSON.stringify([
-    s.displayName.trim(),
-    s.bio,
-    s.textColor,
-    s.removeAvatar,
-    s.links.map((l) => [l.id, l.label.trim(), l.url.trim(), l.color, l.openInBrowser]),
-    s.sns.map((a) => [a.platform, a.url.trim(), a.openInBrowser]),
-  ]);
-
-// Unchecked is stored as absent.
-function OpenInBrowserField({ name, checked, onChange }: { name: string; checked?: boolean; onChange: (checked: true | undefined) => void }) {
-  return (
-    <label className="flex cursor-pointer items-center gap-2.5 text-[13px] font-semibold">
-      <input
-        type="checkbox"
-        name={name}
-        checked={checked ?? false}
-        onChange={(e) => onChange(e.target.checked || undefined)}
-        className="size-4 shrink-0 accent-[#111111]"
-      />
-      外部ブラウザで開く
-    </label>
+  JSON.stringify(
+    [
+      s.displayName.trim(),
+      s.bio,
+      s.textColor,
+      s.removeAvatar,
+      s.blocks.map(storedBlock),
+      s.sns.map((a) => [a.platform, a.url.trim(), a.openInBrowser]),
+    ],
+    sortKeys,
   );
-}
-
-// The collapsed row names the setting, so it can be checked without opening every row.
-function rowSubtitle(url: string, openInBrowser?: boolean) {
-  if (!openInBrowser) return url;
-  return (
-    <span className="flex items-center gap-1.5">
-      <span className="shrink-0 rounded border border-[#d4d4d4] px-1 text-[11px] text-[#555555]">外部で開く</span>
-      <span className="truncate">{url}</span>
-    </span>
-  );
-}
 
 const hasErrorsFor = (errors: FieldErrors, prefix: string) => Object.keys(errors).some((key) => key.startsWith(prefix));
 
 function erroredRows(state: Editing, errors: FieldErrors): string[] {
   return [
-    ...state.links.filter((_, i) => hasErrorsFor(errors, `links.${i}.`)).map((l) => l.id),
+    ...state.blocks.filter((_, i) => hasErrorsFor(errors, `blocks.${i}.`)).map((b) => b.id),
     ...state.sns.filter((_, i) => hasErrorsFor(errors, `sns.${i}.`)).map((a) => a.id),
   ];
 }
@@ -197,6 +178,8 @@ function focusFirst(selectors: string[]) {
 }
 
 const rowSelector = (id: string, inner: string) => `[data-row="${CSS.escape(id)}"] ${inner}`;
+// The first input of an open row.
+const FIRST_FIELD = ":is(input, textarea)";
 
 export default function AdminIndex({ loaderData, actionData }: Route.ComponentProps) {
   const [state, setState] = useState<Editing>(() => startEditing((actionData && "values" in actionData ? actionData.values : null) ?? loaderData.initial));
@@ -240,30 +223,29 @@ export default function AdminIndex({ loaderData, actionData }: Route.ComponentPr
   ];
   const toggleRow = (id: string) => {
     const expanded = !open.has(id);
-    focusAfterRender.current = [rowSelector(id, expanded ? "input" : "[data-edit]")];
+    focusAfterRender.current = [rowSelector(id, expanded ? FIRST_FIELD : "[data-edit]")];
     setRowOpen(id, expanded);
   };
   const addRow = (id: string, next: Partial<Editing>) => {
-    focusAfterRender.current = [rowSelector(id, "input")];
+    focusAfterRender.current = [rowSelector(id, FIRST_FIELD)];
     setRowOpen(id, true);
     patch(next);
   };
-  const removeRow = (id: string, section: "links" | "sns", next: Partial<Editing>) => {
+  const removeRow = (id: string, section: "blocks" | "sns", next: Partial<Editing>) => {
     focusAfterRender.current = [`[data-add="${section}"]`];
     setRowOpen(id, false);
     patch(next);
   };
 
-  const moveLink = (from: number, to: number) => {
-    focusAfterRender.current = moveSelectors(state.links[from]!.id, to < from ? "up" : "down");
-    patch({ links: move(state.links, from, to) });
+  const moveBlock = (from: number, to: number) => {
+    focusAfterRender.current = moveSelectors(state.blocks[from]!.id, to < from ? "up" : "down");
+    patch({ blocks: move(state.blocks, from, to) });
   };
   const moveSns = (from: number, to: number) => {
     focusAfterRender.current = moveSelectors(state.sns[from]!.id, to < from ? "up" : "down");
     patch({ sns: move(state.sns, from, to) });
   };
-  const setLink = (i: number, change: Partial<LinkRow>) =>
-    patch({ links: state.links.map((l, j) => (j === i ? { ...l, ...change } : l)) });
+  const setBlock = (i: number, block: Block) => patch({ blocks: state.blocks.map((b, j) => (j === i ? block : b)) });
   const setSns = (i: number, change: Partial<SnsRow>) =>
     patch({ sns: state.sns.map((a, j) => (j === i ? { ...a, ...change } : a)) });
 
@@ -284,9 +266,9 @@ export default function AdminIndex({ loaderData, actionData }: Route.ComponentPr
     bio: state.bio,
     textColor: state.textColor,
   };
-  const previewLinks = {
-    type: "links" as const,
-    items: state.links.filter((l) => l.label && l.url),
+  const previewBlocks = {
+    type: "blocks" as const,
+    blocks: state.blocks.filter(isDrawable).map(storedBlock),
   };
   const theme = THEMES[loaderData.theme.themeKey];
   // Only against the plain page color. Over a background image the preview is the judge.
@@ -344,54 +326,26 @@ export default function AdminIndex({ loaderData, actionData }: Route.ComponentPr
           </Card>
 
           <Card
-            id="h-links"
-            title="リンク"
-            action={
-              <button
-                type="button"
-                data-add="links"
-                aria-label="リンクを追加"
-                title="追加"
-                className={`${iconButton} text-[#333333]`}
-                onClick={() => {
-                  const id = crypto.randomUUID();
-                  addRow(id, { links: [...state.links, { id, label: "", url: "" }] });
-                }}
-              >
-                <Icon d={PLUS} />
-              </button>
-            }
+            id="h-blocks"
+            title="コンテンツ"
+            action={<AddBlockMenu onAdd={(block) => addRow(block.id, { blocks: [...state.blocks, block] })} />}
           >
-            {state.links.length === 0 ? <p className="m-0 text-[13px] text-[#666666]">リンクはまだありません。</p> : null}
+            {state.blocks.length === 0 ? <p className="m-0 text-[13px] text-[#666666]">コンテンツはまだありません。</p> : null}
             <ol className="m-0 flex list-none flex-col gap-3 p-0">
-              {state.links.map((link, i) => (
-                <ListRow
-                  key={link.id}
-                  id={link.id}
-                  name={link.label || `リンク ${i + 1}`}
-                  leading={<LinkColorMark color={link.color ?? theme.linkDefault} />}
-                  title={link.label || "（ラベル未入力）"}
-                  subtitle={rowSubtitle(link.url, link.openInBrowser)}
-                  expanded={open.has(link.id)}
+              {state.blocks.map((block, i) => (
+                <BlockRow
+                  key={block.id}
+                  block={block}
                   index={i}
-                  count={state.links.length}
-                  onMove={(to) => moveLink(i, to)}
-                  onToggle={() => toggleRow(link.id)}
-                  onRemove={() => removeRow(link.id, "links", { links: state.links.filter((_, j) => j !== i) })}
-                >
-                  <Field name={`links.${i}.label`} label="ラベル" value={link.label} onChange={(e) => setLink(i, { label: e.target.value })} errors={errors[`links.${i}.label`]} />
-                  <Field name={`links.${i}.url`} label="URL" type="url" placeholder="https://" value={link.url} onChange={(e) => setLink(i, { url: e.target.value })} errors={errors[`links.${i}.url`]} />
-                  <ColorField
-                    label="色"
-                    name={`${link.label || `リンク ${i + 1}`}の色`}
-                    color={link.color}
-                    defaultColor={theme.linkDefault}
-                    presets={theme.colorPresets}
-                    errors={errors[`links.${i}.color`]}
-                    onChange={(color) => setLink(i, { color })}
-                  />
-                  <OpenInBrowserField name={`links.${i}.openInBrowser`} checked={link.openInBrowser} onChange={(openInBrowser) => setLink(i, { openInBrowser })} />
-                </ListRow>
+                  count={state.blocks.length}
+                  expanded={open.has(block.id)}
+                  errors={errors}
+                  theme={theme}
+                  onChange={(next) => setBlock(i, next)}
+                  onMove={(to) => moveBlock(i, to)}
+                  onToggle={() => toggleRow(block.id)}
+                  onRemove={() => removeRow(block.id, "blocks", { blocks: state.blocks.filter((_, j) => j !== i) })}
+                />
               ))}
             </ol>
           </Card>
@@ -459,7 +413,7 @@ export default function AdminIndex({ loaderData, actionData }: Route.ComponentPr
         <div className="min-w-0 flex-[1_1_300px] max-w-85">
           <PreviewFrame
             theme={loaderData.theme}
-            sections={[previewProfile, previewLinks, previewSns]}
+            sections={[previewProfile, previewBlocks, previewSns]}
             avatarSrc={avatarSrc}
           />
         </div>

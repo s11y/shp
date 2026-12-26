@@ -73,7 +73,15 @@ describe("summarize", () => {
 
 describe("clickRows", () => {
   const sections: Section[] = [
-    { type: "links", items: [{ id: "a", label: "ブログ", url: "https://example.com/a" }, { id: "b", label: "ショップ", url: "https://example.com/b" }] },
+    {
+      type: "blocks",
+      blocks: [
+        { kind: "heading", id: "h", text: "読みもの" },
+        { kind: "link", id: "a", label: "ブログ", url: "https://example.com/a" },
+        { kind: "text", id: "t", text: "お店はこちら" },
+        { kind: "link", id: "b", label: "ショップ", url: "https://example.com/b" },
+      ],
+    },
     {
       type: "sns",
       accounts: [

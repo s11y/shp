@@ -7,13 +7,14 @@ import themeMigrationSql from "../migrations/0001_theme_key_and_accent.sql?raw";
 import highlightMigrationSql from "../migrations/0003_highlight_first_link.sql?raw";
 import perLinkColorSql from "../migrations/0004_per_link_color.sql?raw";
 import dropThemeLookSql from "../migrations/0005_drop_theme_look.sql?raw";
+import blocksSectionSql from "../migrations/0008_blocks_section.sql?raw";
 import seedSql from "../seed/seed.sql?raw";
 
 const db = createDb(env.DB);
 
 const sections: Section[] = [
   { type: "profile", avatarKey: "avatars/a.png", displayName: "A", bio: "こんにちは" },
-  { type: "links", items: [{ id: "1", label: "Site", url: "https://example.com/a?x=1", color: "#0b2545" }] },
+  { type: "blocks", blocks: [{ kind: "link", id: "1", label: "Site", url: "https://example.com/a?x=1", color: "#0b2545" }] },
   { type: "sns", accounts: [{ platform: "x", url: "https://x.com/a" }, { platform: "line", url: "https://line.me/R/ti/p/@a" }] },
 ];
 
@@ -23,9 +24,14 @@ const newStudio = () => createStudio(db, { handle: `studio-${++n}-${crypto.rando
 describe("sections validation on write", () => {
   const invalid: [string, unknown][] = [
     ["未知の type", [{ type: "video", url: "https://example.com" }]],
-    ["links の url が URL でない", [{ type: "links", items: [{ id: "1", label: "x", url: "not a url" }] }]],
+    ["リンクの url が URL でない", [{ type: "blocks", blocks: [{ kind: "link", id: "1", label: "x", url: "not a url" }] }]],
     ["sns の url が URL でない", [{ type: "sns", accounts: [{ platform: "x", url: "nope" }] }]],
-    ["javascript: スキームの url", [{ type: "links", items: [{ id: "1", label: "x", url: "javascript:alert(1)" }] }]],
+    ["javascript: スキームの url", [{ type: "blocks", blocks: [{ kind: "link", id: "1", label: "x", url: "javascript:alert(1)" }] }]],
+    ["未知の kind", [{ type: "blocks", blocks: [{ kind: "video", id: "1" }] }]],
+    ["空の見出し", [{ type: "blocks", blocks: [{ kind: "heading", id: "1", text: "" }] }]],
+    ["101 文字の見出し", [{ type: "blocks", blocks: [{ kind: "heading", id: "1", text: "a".repeat(101) }] }]],
+    ["空のテキスト", [{ type: "blocks", blocks: [{ kind: "text", id: "1", text: "" }] }]],
+    ["1001 文字のテキスト", [{ type: "blocks", blocks: [{ kind: "text", id: "1", text: "a".repeat(1001) }] }]],
     ["未知の SNS プラットフォーム", [{ type: "sns", accounts: [{ platform: "myspace", url: "https://example.com" }] }]],
   ];
 
@@ -123,7 +129,7 @@ describe("リンクの色の検証", () => {
   it("リンクの color が #rrggbb でなければ書き込みで拒否する", async () => {
     const studio = await newStudio();
     for (const color of badColors) {
-      const bad: Section[] = [{ type: "links", items: [{ ...item, color }] }];
+      const bad: Section[] = [{ type: "blocks", blocks: [{ kind: "link", ...item, color }] }];
       await expect(createPage(db, studio.id, { title: "t", sections: bad })).rejects.toThrow();
     }
     expect(await getHomePage(db, studio.id)).toBeNull();
@@ -314,6 +320,48 @@ describe("テーマの見た目の設定をなくす移行 (0005)", () => {
   });
 });
 
+describe("ブロックへの移行 (0008)", () => {
+  const link = (id: string, extra: object = {}) => ({ id, label: id, url: `https://example.com/${id}`, ...extra });
+  const linkBlock = (id: string, extra: object = {}) => ({ kind: "link", ...link(id, extra) });
+  const profile = { type: "profile", avatarKey: null, displayName: "は\"な", bio: "1\n2" };
+  const sns = { type: "sns", accounts: [{ platform: "x", url: "https://x.com/a" }] };
+  const links = (...items: object[]) => ({ type: "links", items });
+  const blocks = (...items: object[]) => ({ type: "blocks", blocks: items });
+
+  const insert = async (sections: unknown) => {
+    const studio = await newStudio();
+    const id = crypto.randomUUID();
+    await env.DB.prepare("INSERT INTO pages (id, studio_id, slug, title, sections) VALUES (?, ?, '', 't', ?)")
+      .bind(id, studio.id, JSON.stringify(sections))
+      .run();
+    return {
+      studioId: studio.id,
+      stored: async () =>
+        (await env.DB.prepare("SELECT sections FROM pages WHERE id = ?").bind(id).first<{ sections: string }>())!.sections,
+    };
+  };
+  const migrate = () => env.DB.prepare(blocksSectionSql).run();
+
+  it("links セクションを同じ順序の blocks セクションにし、他の値は変えず、読み出せる", async () => {
+    const full = { color: "#0b2545", openInBrowser: true };
+    const row = await insert([profile, links(link("b", full), link("a")), sns, links()]);
+    await migrate();
+    const expected = [profile, blocks(linkBlock("b", full), linkBlock("a")), sns, blocks()];
+    expect(JSON.parse(await row.stored())).toStrictEqual(expected);
+    expect((await getHomePage(db, row.studioId))?.sections).toEqual(expected);
+  });
+
+  it.each([
+    ["links セクションがない", [profile, sns]],
+    ["sections が空", []],
+    ["移行済み", [profile, blocks(linkBlock("a"), { kind: "heading", id: "h", text: "見出し" }), sns]],
+  ])("%s ページは 1 バイトも変えない", async (_name, sections) => {
+    const row = await insert(sections);
+    await migrate();
+    expect(await row.stored()).toBe(JSON.stringify(sections));
+  });
+});
+
 describe("round trip", () => {
   it("保存した sections を読み出すと同じ値が返る", async () => {
     const studio = await newStudio();
@@ -332,7 +380,7 @@ describe("seed", () => {
     const statements = seedSql.split("\n").filter((l) => l.trim() && !l.startsWith("--"));
     for (let i = 0; i < 2; i++) await env.DB.batch(statements.map((s) => env.DB.prepare(s)));
     const page = await getHomePage(db, "seed-studio");
-    expect(page?.sections.map((s) => s.type)).toEqual(["profile", "links", "sns"]);
+    expect(page?.sections.map((s) => s.type)).toEqual(["profile", "blocks", "sns"]);
     expect((await getThemeSettings(db, "seed-studio"))?.themeKey).toBe("soft");
   });
 });

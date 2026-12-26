@@ -11,10 +11,11 @@ const db = createDb(env.DB);
 const sections: Section[] = [
   { type: "profile", avatarKey: null, displayName: "Hana", bio: "" },
   {
-    type: "links",
-    items: [
-      { id: "blog", label: "ブログ", url: "https://example.com/blog" },
-      { id: "shop", label: "ショップ", url: "https://example.com/shop", openInBrowser: true },
+    type: "blocks",
+    blocks: [
+      { kind: "heading", id: "news", text: "お知らせ" },
+      { kind: "link", id: "blog", label: "ブログ", url: "https://example.com/blog" },
+      { kind: "link", id: "shop", label: "ショップ", url: "https://example.com/shop", openInBrowser: true },
     ],
   },
   { type: "sns", accounts: [{ platform: "x", url: "https://x.com/hana" }] },

@@ -46,10 +46,10 @@ const page = (on: boolean): Section[] => {
   return [
     { type: "profile", avatarKey: null, displayName: "Hana", bio: "" },
     {
-      type: "links",
-      items: [
-        { id: "1", label: "ブログ", url: "https://blog.example/post", ...flag },
-        { id: "2", label: "店", url: "https://shop.example/" },
+      type: "blocks",
+      blocks: [
+        { kind: "link", id: "1", label: "ブログ", url: "https://blog.example/post", ...flag },
+        { kind: "link", id: "2", label: "店", url: "https://shop.example/" },
       ],
     },
     {
@@ -120,12 +120,12 @@ describe("公開ページ", () => {
     await seed(false);
     expect(hrefs(await html(UA.instagramIos))).toEqual(stored);
     const save = (on: boolean) => {
-      const [profile, links, sns] = page(on) as [
+      const [profile, content, sns] = page(on) as [
         Extract<Section, { type: "profile" }>,
-        Extract<Section, { type: "links" }>,
+        Extract<Section, { type: "blocks" }>,
         Extract<Section, { type: "sns" }>,
       ];
-      const payload = { displayName: profile.displayName, bio: "", links: links.items, sns: sns.accounts, removeAvatar: false };
+      const payload = { displayName: profile.displayName, bio: "", blocks: content.blocks, sns: sns.accounts, removeAvatar: false };
       return exports.default.fetch("http://example.com/admin?index", {
         method: "POST",
         redirect: "manual",

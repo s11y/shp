@@ -1,7 +1,18 @@
 import { SnsIcon, snsLabel } from "../../storefront/icons";
 import { mediaPath } from "../../storefront/media";
+import { BlockList } from "../block-list";
 import { linkColorProps, textColorStyle } from "../page-vars";
-import type { SectionComponents } from "../types";
+import type { BlockComponents, SectionComponents } from "../types";
+
+const softBlocks: BlockComponents = {
+  link: ({ block }) => (
+    <a className="sk-soft-link" {...linkColorProps(block.color)} href={block.url} rel="noopener noreferrer" data-stat={`link:${block.id}`}>
+      {block.label}
+    </a>
+  ),
+  heading: ({ block }) => <h2 className="sk-soft-heading">{block.text}</h2>,
+  text: ({ block }) => <p className="sk-soft-text">{block.text}</p>,
+};
 
 export const softSections: SectionComponents = {
   profile({ section, avatarSrc }) {
@@ -22,16 +33,12 @@ export const softSections: SectionComponents = {
       </header>
     );
   },
-  links({ section }) {
-    if (section.items.length === 0) return null;
+  blocks({ section }) {
+    if (section.blocks.length === 0) return null;
     return (
-      <nav className="sk-soft-links" aria-label="リンク">
-        {section.items.map((item) => (
-          <a key={item.id} className="sk-soft-link" {...linkColorProps(item.color)} href={item.url} rel="noopener noreferrer" data-stat={`link:${item.id}`}>
-            {item.label}
-          </a>
-        ))}
-      </nav>
+      <div className="sk-soft-blocks">
+        <BlockList blocks={section.blocks} components={softBlocks} />
+      </div>
     );
   },
   sns({ section }) {

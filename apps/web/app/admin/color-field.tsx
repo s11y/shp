@@ -1,11 +1,6 @@
 import { useId } from "react";
 import { ColorSwatch, errorText } from "./ui";
 
-// The color of one link in the link list, so that it shows without opening the row.
-export function LinkColorMark({ color }: { color: string }) {
-  return <span role="img" aria-label={`色 ${color}`} title={color} style={{ background: color }} className="size-4 shrink-0 rounded-full border border-black/15" />;
-}
-
 const RAINBOW = "conic-gradient(#f44336, #ffeb3b, #4caf50, #00bcd4, #3f51b5, #e91e63, #f44336)";
 
 type Props = {
