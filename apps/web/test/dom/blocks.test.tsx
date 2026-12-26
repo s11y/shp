@@ -106,7 +106,7 @@ describe("コンテンツの編集", () => {
 
   it("Escape と外側の操作で選択肢を閉じる", async () => {
     await click('[data-add="blocks"]');
-    expect(document.querySelectorAll("[data-kind]")).toHaveLength(4);
+    expect(document.querySelectorAll("[data-kind]")).toHaveLength(5);
     await act(async () => void document.activeElement!.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })));
     expect(document.querySelector("[data-kind]")).toBeNull();
     expect(document.activeElement).toBe($('[data-add="blocks"]'));

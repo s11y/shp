@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import type { BlockImage } from "../../src/domain/section";
+import type { StoredImage } from "../../src/domain/section";
 import { mediaPath } from "../storefront/media";
 import { deleteButton, Icon, iconButton, PENCIL, PLUS, TRASH } from "./list-row";
 import { errorText, focusRing, secondaryButton } from "./ui";
@@ -96,7 +96,7 @@ export function ImageUploads({ picked, field }: { picked: Record<string, PickedI
 // What the editor knows about the image of one id, and how to change the pick.
 export type ImageSlot = {
   picked?: PickedImage;
-  stored?: BlockImage;
+  stored?: StoredImage;
   pick: (file: File) => void;
   unpick: () => void;
 };
@@ -176,14 +176,14 @@ type Action = { kind: "remove" | "undo"; onClick: () => void };
 
 const ACTION_LABEL = { remove: "削除", undo: "元に戻す" } as const;
 
-const imageItem = (items: DataTransferItemList) => Array.from(items).find((item) => item.kind === "file" && ACCEPT.includes(item.type));
+const imageItems = (items: DataTransferItemList) => Array.from(items).filter((item) => item.kind === "file" && ACCEPT.includes(item.type));
 
-// Accepts a dropped image on the element these handlers are spread onto.
-function useDrop(onDrop: (file: File) => void) {
+// Accepts dropped images on the element these handlers are spread onto.
+function useDrop(onDrop: (files: File[]) => void) {
   const [over, setOver] = useState(false);
   const handlers = {
     onDragOver: (e: React.DragEvent) => {
-      if (!imageItem(e.dataTransfer.items)) return;
+      if (imageItems(e.dataTransfer.items).length === 0) return;
       e.preventDefault();
       e.dataTransfer.dropEffect = "copy";
       setOver(true);
@@ -194,8 +194,8 @@ function useDrop(onDrop: (file: File) => void) {
     onDrop: (e: React.DragEvent) => {
       e.preventDefault();
       setOver(false);
-      const file = imageItem(e.dataTransfer.items)?.getAsFile();
-      if (file) onDrop(file);
+      const files = imageItems(e.dataTransfer.items).flatMap((item) => item.getAsFile() ?? []);
+      if (files.length > 0) onDrop(files);
     },
   };
   return { over, handlers };
@@ -232,7 +232,8 @@ export function ImagePicker({
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const close = () => dialog.current?.close();
-  const take = (file: File) => {
+  // One place for one image: of several dropped files the first is taken.
+  const take = ([file]: File[]) => {
     close();
     onPick(file);
   };
@@ -324,5 +325,42 @@ export function ImagePicker({
         </div>
       </dialog>
     </div>
+  );
+}
+
+// Adds images, one or several at once, from the file chooser or a drop.
+export function AddImagesTile({ label, hint, onAdd }: { label: string; hint: string; onAdd: (files: File[]) => void }) {
+  const inputRef = useRef<HTMLInputElement>(null);
+  const drop = useDrop(onAdd);
+  return (
+    <>
+      <button
+        type="button"
+        data-first
+        aria-label={label}
+        title={label}
+        onClick={() => inputRef.current?.click()}
+        {...drop.handlers}
+        className={`flex min-h-20 w-full cursor-pointer flex-col items-center justify-center gap-1.5 rounded-lg border-2 border-dashed text-[#555555] ${drop.over ? "border-[#111111] bg-[#f0f0f0]" : "border-[#d4d4d4] bg-white hover:bg-[#f5f5f5]"} ${focusRing}`}
+      >
+        <Icon d={PLUS} />
+        <span className="text-[11px]">{hint}</span>
+      </button>
+      <input
+        ref={inputRef}
+        type="file"
+        multiple
+        accept={ACCEPT.join(",")}
+        tabIndex={-1}
+        aria-hidden="true"
+        onChange={(e) => {
+          const files = Array.from(e.target.files ?? []);
+          // So that picking the same files again is still a change.
+          e.target.value = "";
+          if (files.length > 0) onAdd(files);
+        }}
+        className="sr-only"
+      />
+    </>
   );
 }

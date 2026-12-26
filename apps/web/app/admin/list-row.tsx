@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { useLayoutEffect, useRef, type ReactNode } from "react";
 import { focusRing, secondaryButton } from "./ui";
 
 export const iconButton = `${secondaryButton} size-9 min-h-9 px-0`;
@@ -17,6 +17,27 @@ export const PLUS = "M12 5v14M5 12h14";
 export const TRASH = "M5 7h14M10 7V4.5h4V7M7 7l.8 12.5h8.4L17 7M10.5 11v5M13.5 11v5";
 
 const arrow = `h-6 w-8 cursor-pointer rounded text-[#555555] disabled:cursor-not-allowed disabled:text-[#b3b3b3] ${focusRing}`;
+
+// Reordering, opening and closing change the DOM under the focused element. The returned function names
+// where focus goes once that has rendered: the first selector that matches something focusable.
+export function useFocusAfterRender() {
+  const wanted = useRef<string[] | null>(null);
+  useLayoutEffect(() => {
+    const selectors = wanted.current;
+    if (!selectors) return;
+    wanted.current = null;
+    for (const selector of selectors) {
+      const el = document.querySelector<HTMLElement>(selector);
+      if (el && !(el instanceof HTMLButtonElement && el.disabled)) {
+        el.focus();
+        return;
+      }
+    }
+  });
+  return (selectors: string[]) => {
+    wanted.current = selectors;
+  };
+}
 
 type Props = {
   id: string;

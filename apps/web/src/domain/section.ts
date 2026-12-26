@@ -32,11 +32,16 @@ export type ImageLayout = z.infer<typeof ImageLayout>;
 // The R2 keys an image on a block can have (see src/storage/r2.ts).
 export const BLOCK_IMAGE_KEY_PATTERN = /^blocks\/[0-9a-f-]{36}\.(png|jpg|webp|gif)$/;
 
+const BlockImageKey = z.string().regex(BLOCK_IMAGE_KEY_PATTERN);
+
 export const BlockImage = z.object({
-  key: z.string().regex(BLOCK_IMAGE_KEY_PATTERN),
+  key: BlockImageKey,
   layout: ImageLayout,
 });
 export type BlockImage = z.infer<typeof BlockImage>;
+
+// Any uploaded image on a block. Only a link's image has a layout.
+export type StoredImage = { key: string; layout?: ImageLayout };
 
 export const LinkBlock = z.object({
   kind: z.literal("link"),
@@ -69,7 +74,24 @@ export const EmbedBlock = z.object({
   url: HttpUrl.refine((value) => parseEmbed(value) !== null, { message: `${EMBED_SERVICE_NAMES.join("、")} の URL を入力してください` }),
 });
 
-export const Block = z.discriminatedUnion("kind", [LinkBlock, HeadingBlock, TextBlock, EmbedBlock]);
+export const MAX_SLIDES = 10;
+
+export const Slide = z.object({
+  // Clicks on a linked slide count against it, and its image is uploaded under it.
+  id: BlockId,
+  image: z.object({ key: BlockImageKey }),
+  url: HttpUrl.optional(),
+  openInBrowser: OpenInBrowser,
+});
+export type Slide = z.infer<typeof Slide>;
+
+export const SlidesBlock = z.object({
+  kind: z.literal("slides"),
+  id: BlockId,
+  slides: z.array(Slide).min(1, "画像を追加してください").max(MAX_SLIDES, `画像は ${MAX_SLIDES} 枚までです`),
+});
+
+export const Block = z.discriminatedUnion("kind", [LinkBlock, HeadingBlock, TextBlock, EmbedBlock, SlidesBlock]);
 export type Block = z.infer<typeof Block>;
 export type BlockKind = Block["kind"];
 export type BlockOf<K extends BlockKind> = Extract<Block, { kind: K }>;
@@ -90,9 +112,10 @@ export type Section = z.infer<typeof Section>;
 
 export const Sections = z.array(Section);
 
-// Every image the blocks hold, by the id of what holds it (a link's image goes by the block's id).
-export function blockImages(blocks: Block[]): [id: string, image: BlockImage][] {
-  return blocks.flatMap((block): [string, BlockImage][] => {
+// Every image the blocks hold, by the id of what holds it: a link's image goes by the block's id,
+// a slide's by the slide's.
+export function blockImages(blocks: Block[]): [id: string, image: StoredImage][] {
+  return blocks.flatMap((block): [string, StoredImage][] => {
     switch (block.kind) {
       case "link":
         return block.image ? [[block.id, block.image]] : [];
@@ -100,6 +123,8 @@ export function blockImages(blocks: Block[]): [id: string, image: BlockImage][] 
       case "text":
       case "embed":
         return [];
+      case "slides":
+        return block.slides.map((slide) => [slide.id, slide.image]);
     }
   });
 }
@@ -121,8 +146,8 @@ export function pageImageKeys(sections: Section[]): string[] {
 // The sections as one visitor's browser gets them: flagged links go through `open`, and the flag
 // itself stays on the server. The URLs stored and edited stay as they are.
 export function withExternalLinks(sections: Section[], open: ((url: string) => string) | null): Section[] {
-  const resolve = <T extends { url: string; openInBrowser?: boolean }>({ openInBrowser, ...link }: T) =>
-    openInBrowser && open ? { ...link, url: open(link.url) } : link;
+  const resolve = <T extends { url?: string; openInBrowser?: boolean }>({ openInBrowser, ...link }: T) =>
+    openInBrowser && open && link.url ? { ...link, url: open(link.url) } : link;
   const resolveBlock = (block: Block): Block => {
     switch (block.kind) {
       case "link":
@@ -131,6 +156,8 @@ export function withExternalLinks(sections: Section[], open: ((url: string) => s
       case "text":
       case "embed":
         return block;
+      case "slides":
+        return { ...block, slides: block.slides.map(resolve) };
     }
   };
   return sections.map((section) => {

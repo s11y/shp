@@ -113,6 +113,23 @@
   border-bottom: 1px solid #c9c3b8;
 }
 
+/* A row like the embed's, with square images and no shadow. */
+.sk-ed-slides {
+  padding: 16px var(--sk-link-pad, 0) 8px;
+  border-bottom: 1px solid #c9c3b8;
+}
+
+.sk-ed-slides .sk-slide {
+  background: #d9d4ca;
+}
+
+/* No shadow to make room for, so the track keeps close to the rules; the focus ring still fits. */
+.sk-ed-slides .sk-slides-track {
+  margin-inline: -4px;
+  padding-inline: 4px;
+  scroll-padding-inline: 4px;
+}
+
 .sk-ed-link {
   display: flex;
   align-items: center;
@@ -186,6 +203,7 @@
 }
 
 .sk-ed-link:focus-visible,
+.sk-ed-slides a:focus-visible,
 .sk-ed-sns-link:focus-visible {
   outline: 2px solid var(--sk-accent);
   outline-offset: 2px;
