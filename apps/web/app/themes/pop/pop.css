@@ -143,6 +143,50 @@
   overflow-wrap: anywhere;
 }
 
+.sk-pop-link-image {
+  box-sizing: border-box;
+  flex: none;
+  object-fit: cover;
+}
+
+.sk-pop-link[data-layout="thumb"] {
+  padding-left: 8px;
+}
+
+[data-layout="thumb"] > .sk-pop-link-image {
+  width: 52px;
+  height: 52px;
+  border: 3px solid var(--sk-pop-ink);
+  border-radius: 8px;
+}
+
+[data-layout] > .sk-pop-label {
+  flex: 1;
+}
+
+/* The image takes a line of its own, above the usual row. */
+.sk-pop-link[data-layout="card"] {
+  flex-wrap: wrap;
+  row-gap: 0;
+  padding: 0;
+  overflow: hidden;
+}
+
+[data-layout="card"] > .sk-pop-link-image {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 16 / 9;
+  border-bottom: 3px solid var(--sk-pop-ink);
+}
+
+[data-layout="card"] > .sk-pop-label {
+  padding: 14px 0 14px 20px;
+}
+
+[data-layout="card"] > svg {
+  margin-right: 20px;
+}
+
 .sk-pop-link:hover,
 .sk-pop-sns-link:hover {
   transform: translate(2px, 2px);

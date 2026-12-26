@@ -190,6 +190,7 @@ export default function AdminTheme({ loaderData, actionData }: Route.ComponentPr
             </h2>
             <div className="mt-4">
               <ImagePicker
+                id="background"
                 name="background"
                 label="背景画像"
                 shape="square"

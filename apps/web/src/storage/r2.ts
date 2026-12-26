@@ -1,3 +1,4 @@
+import { BLOCK_IMAGE_KEY_PATTERN } from "../domain/section";
 import { BACKGROUND_KEY_PATTERN } from "../domain/theme";
 
 export const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
@@ -14,6 +15,7 @@ export type ImageType = keyof typeof IMAGE_TYPES;
 const KEY_PATTERNS = {
   avatars: /^avatars\/[0-9a-f-]{36}\.(png|jpg|webp|gif)$/,
   backgrounds: BACKGROUND_KEY_PATTERN,
+  blocks: BLOCK_IMAGE_KEY_PATTERN,
 };
 export type ImageKind = keyof typeof KEY_PATTERNS;
 
@@ -41,6 +43,8 @@ export type ImageCheck =
   | { ok: true; bytes: ArrayBuffer; contentType: ImageType }
   | { ok: false; error: string };
 
+export type CheckedImage = Extract<ImageCheck, { ok: true }>;
+
 export async function checkImage(file: File): Promise<ImageCheck> {
   if (file.size > MAX_IMAGE_BYTES) return { ok: false, error: "画像は 5MB 以下にしてください" };
   const bytes = await file.arrayBuffer();
@@ -52,7 +56,7 @@ export async function checkImage(file: File): Promise<ImageCheck> {
 export async function putImage(
   bucket: R2Bucket,
   kind: ImageKind,
-  check: Extract<ImageCheck, { ok: true }>,
+  check: CheckedImage,
 ): Promise<string> {
   const key = `${kind}/${crypto.randomUUID()}.${IMAGE_TYPES[check.contentType]}`;
   await bucket.put(key, check.bytes, { httpMetadata: { contentType: check.contentType } });

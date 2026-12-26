@@ -1,12 +1,14 @@
 import { mediaPath } from "../../storefront/media";
 import { snsLabel } from "../../storefront/icons";
+import { BlockImg } from "../block-img";
 import { BlockList } from "../block-list";
 import { linkColorProps, textColorStyle } from "../page-vars";
 import type { BlockComponents, SectionComponents } from "../types";
 
 const editorialBlocks: BlockComponents = {
   link: ({ block }) => (
-    <a className="sk-ed-link" {...linkColorProps(block.color)} href={block.url} rel="noopener noreferrer" data-stat={`link:${block.id}`}>
+    <a className="sk-ed-link" data-layout={block.image?.layout} {...linkColorProps(block.color)} href={block.url} rel="noopener noreferrer" data-stat={`link:${block.id}`}>
+      {block.image ? <BlockImg id={block.id} image={block.image} className="sk-ed-link-image" /> : null}
       {/* The number is a CSS counter, so it counts links only. */}
       <span className="sk-ed-index" aria-hidden="true" />
       <span className="sk-ed-label">{block.label}</span>

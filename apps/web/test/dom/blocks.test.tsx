@@ -22,7 +22,7 @@ const Stub = createRoutesStub([
     path: "/admin",
     Component: (props) => <AdminPage {...(props as any)} />,
     HydrateFallback: () => null,
-    loader: () => ({ avatarKey: null, initial, theme: DEFAULT_THEME }),
+    loader: () => ({ avatarKey: null, images: {}, initial, theme: DEFAULT_THEME }),
   },
 ]);
 

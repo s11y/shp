@@ -139,6 +139,45 @@
   box-shadow: 0 4px 14px color-mix(in srgb, var(--sk-link-bg) 28%, transparent);
 }
 
+.sk-soft-label {
+  min-width: 0;
+}
+
+.sk-soft-link-image {
+  object-fit: cover;
+}
+
+/* The third column mirrors the image, so that the label stays centered. */
+.sk-soft-link[data-layout="thumb"] {
+  display: grid;
+  grid-template-columns: 48px minmax(0, 1fr) 48px;
+  column-gap: 8px;
+  padding: 6px;
+}
+
+[data-layout="thumb"] > .sk-soft-link-image {
+  width: 48px;
+  height: 48px;
+  border-radius: 16px;
+}
+
+.sk-soft-link[data-layout="card"] {
+  flex-direction: column;
+  padding: 0;
+  border-radius: 24px;
+  overflow: hidden;
+}
+
+[data-layout="card"] > .sk-soft-link-image {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 16 / 9;
+}
+
+[data-layout="card"] > .sk-soft-label {
+  padding: 14px 24px;
+}
+
 .sk-soft-link:hover {
   transform: translateY(-1px);
 }
