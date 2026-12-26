@@ -4,6 +4,7 @@ import { BlockImg } from "../block-img";
 import { BlockList } from "../block-list";
 import { EmbedFrame } from "../embed-frame";
 import { linkColorProps, textColorStyle } from "../page-vars";
+import { SlideCarousel } from "../slide-carousel";
 import type { BlockComponents, SectionComponents } from "../types";
 
 const editorialBlocks: BlockComponents = {
@@ -21,6 +22,7 @@ const editorialBlocks: BlockComponents = {
   heading: ({ block }) => <h2 className="sk-ed-heading">{block.text}</h2>,
   text: ({ block }) => <p className="sk-ed-text">{block.text}</p>,
   embed: ({ block }) => <EmbedFrame url={block.url} className="sk-ed-embed" />,
+  slides: ({ block }) => <SlideCarousel block={block} className="sk-ed-slides" />,
 };
 
 export const editorialSections: SectionComponents = {
