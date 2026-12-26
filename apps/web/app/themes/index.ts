@@ -3,6 +3,7 @@ import { EditorialPage, editorialSections } from "./editorial";
 import { MonoPage, monoSections } from "./mono";
 import { NightPage, nightSections } from "./night";
 import { PAGE_COLORS } from "./page-vars";
+import { PastelPage, pastelSections } from "./pastel";
 import { PopPage, popSections } from "./pop";
 import { SoftPage, softSections } from "./soft";
 import type { ThemeDefinition } from "./types";
@@ -65,5 +66,16 @@ export const THEMES: Record<ThemeKey, ThemeDefinition> = {
     fontsHref: "https://fonts.googleapis.com/css2?family=M+PLUS+1:wght@400;500;700&display=swap",
     Page: NightPage,
     Sections: nightSections,
+  },
+  pastel: {
+    label: "パステル",
+    colorPresets: ["#FFC9DC", "#D9CCFF", "#BFE9DD"],
+    textPresets: ["#A3305F", "#5A45A8", "#1C6660"],
+    linkDefault: "#ffffff",
+    background: PAGE_COLORS.pastel,
+    textDefault: "#463754",
+    fontsHref: "https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;800&display=swap",
+    Page: PastelPage,
+    Sections: pastelSections,
   },
 };

@@ -1,0 +1,326 @@
+/* A soft three-color wash with milky cards on it. */
+.sk-pastel {
+  --sk-accent: #5b4391;
+  --sk-font-display: "M PLUS Rounded 1c", "Hiragino Maru Gothic ProN", "Hiragino Sans", "Noto Sans JP", sans-serif;
+  --sk-font-display-weight: 800;
+  --sk-font-body: "M PLUS Rounded 1c", "Hiragino Maru Gothic ProN", "Hiragino Sans", "Noto Sans JP", sans-serif;
+  min-height: 100dvh;
+  background: linear-gradient(165deg, #ffe4ef, #ebe5ff 55%, #ddf2f4);
+  color: #463754;
+  font-family: var(--sk-font-body);
+  font-weight: 500;
+  -webkit-text-size-adjust: 100%;
+}
+
+.sk-pastel.sk-embedded {
+  min-height: 0;
+}
+
+.sk-pastel-main {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 30rem;
+  margin: 0 auto;
+  padding: 32px 20px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 24px;
+}
+
+.sk-pastel-profile {
+  box-sizing: border-box;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 28px 20px 24px;
+  border: 1px solid #ffffff;
+  border-radius: 32px;
+  background: rgb(255 255 255 / 0.66);
+  box-shadow: 0 10px 30px rgb(122 90 170 / 0.12);
+}
+
+.sk-pastel-avatar {
+  box-sizing: border-box;
+  width: 104px;
+  height: 104px;
+  border: 5px solid #ffffff;
+  border-radius: 50%;
+  object-fit: cover;
+  box-shadow: 0 6px 18px rgb(122 90 170 / 0.2);
+}
+
+.sk-pastel-avatar-placeholder {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #ffd3e3;
+  color: #5b4391;
+  text-shadow: none;
+  font-size: 40px;
+  font-weight: 800;
+  text-transform: uppercase;
+}
+
+.sk-pastel-name {
+  margin: 4px 0 0;
+  font-family: var(--sk-font-display);
+  font-size: 23px;
+  font-weight: var(--sk-font-display-weight);
+  line-height: 1.5;
+  letter-spacing: 0.04em;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.sk-pastel-bio {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.8;
+  color: #5d4d6e;
+  text-align: center;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.sk-pastel-blocks {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.sk-pastel-heading {
+  align-self: center;
+  max-width: 100%;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 14px 0 0;
+  padding: 6px 18px;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 0.66);
+  font-size: 15px;
+  font-weight: 800;
+  line-height: 1.6;
+  letter-spacing: 0.04em;
+  color: #5b4391;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.sk-pastel-heading::before,
+.sk-pastel-heading::after {
+  content: "";
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #f48fb1;
+}
+
+.sk-pastel-heading::after {
+  background: #6fcbbd;
+}
+
+.sk-pastel-heading:first-child {
+  margin-top: 0;
+}
+
+.sk-pastel-text {
+  margin: 0;
+  padding: 14px 18px;
+  border-radius: 22px;
+  background: rgb(255 255 255 / 0.66);
+  font-size: 14px;
+  line-height: 1.9;
+  text-align: center;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.sk-pastel-embed > .sk-embed-box {
+  border: 4px solid #ffffff;
+  border-radius: 22px;
+  box-shadow: 0 6px 18px rgb(122 90 170 / 0.16);
+}
+
+.sk-pastel-slides {
+  color: #5b4391;
+}
+
+.sk-pastel-slides .sk-slide {
+  border: 4px solid #ffffff;
+  border-radius: 22px;
+  background: #ffffff;
+  box-shadow: 0 6px 16px rgb(122 90 170 / 0.14);
+}
+
+.sk-pastel-link {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 58px;
+  padding: 12px 24px;
+  border: 1px solid #ffffff;
+  border-radius: var(--sk-button-radius, 999px);
+  background: var(--sk-link-bg, rgb(255 255 255 / 0.72));
+  color: var(--sk-link-fg, #463754);
+  font-size: 15px;
+  font-weight: 800;
+  line-height: 1.5;
+  text-align: center;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+  box-shadow: 0 6px 18px rgb(122 90 170 / 0.14);
+  transition: transform 0.14s ease;
+}
+
+.sk-pastel-label {
+  min-width: 0;
+}
+
+.sk-pastel-link-image {
+  object-fit: cover;
+}
+
+/* The third column mirrors the image, so that the label stays centered. */
+.sk-pastel-link[data-layout="thumb"] {
+  display: grid;
+  grid-template-columns: 48px minmax(0, 1fr) 48px;
+  column-gap: 8px;
+  padding: 5px;
+}
+
+[data-layout="thumb"] > .sk-pastel-link-image {
+  width: 48px;
+  height: 48px;
+  border-radius: var(--sk-thumb-radius, 50%);
+}
+
+.sk-pastel-link[data-layout="card"] {
+  flex-direction: column;
+  padding: 6px 6px 0;
+  border-radius: var(--sk-card-radius, 28px);
+  overflow: hidden;
+}
+
+/* The picture sits inside a milky rim, with its corners following the card's. */
+[data-layout="card"] > .sk-pastel-link-image {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 16 / 9;
+  border-radius: max(0px, var(--sk-card-radius, 28px) - 6px);
+}
+
+[data-layout="card"] > .sk-pastel-label {
+  padding: 12px 18px 14px;
+}
+
+/* A chosen fill. A link without a color of its own is filled with lavender. */
+.sk-pastel:is([data-button-fill="solid"], [data-button-fill="shadow"]) .sk-pastel-link {
+  border-color: var(--sk-link-bg, #d9ccff);
+  background: var(--sk-link-bg, #d9ccff);
+  color: var(--sk-link-fg, #3a2a55);
+  box-shadow: none;
+}
+
+.sk-pastel[data-button-fill="shadow"] .sk-pastel-link {
+  box-shadow: 0 8px 20px rgb(122 90 170 / 0.34);
+}
+
+.sk-pastel[data-button-fill="outline"] .sk-pastel-link {
+  border: 2px solid var(--sk-link-ink, #5b4391);
+  background: transparent;
+  color: var(--sk-link-text, var(--sk-link-ink, #5b4391));
+  box-shadow: none;
+}
+
+.sk-pastel-link:hover {
+  transform: translateY(-2px);
+}
+
+.sk-pastel-link:focus-visible,
+.sk-pastel-slides a:focus-visible,
+.sk-pastel-sns-link:focus-visible {
+  outline: 3px solid #5b4391;
+  outline-offset: 3px;
+}
+
+.sk-pastel-sns {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.sk-pastel-sns-link {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background: rgb(255 255 255 / 0.78);
+  color: #5b4391;
+  box-shadow: 0 4px 12px rgb(122 90 170 / 0.14);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sk-pastel-link {
+    transition: none;
+  }
+  .sk-pastel-link:hover {
+    transform: none;
+  }
+}
+
+/* Over a background image the profile text sits on the photo itself, without its card, and turns light. */
+.sk-photo .sk-pastel {
+  background: transparent;
+}
+
+.sk-photo :is(.sk-pastel-profile, .sk-pastel-heading, .sk-pastel-text) {
+  border-color: transparent;
+  background: transparent;
+  color: #fff;
+  text-shadow: var(--sk-photo-text-shadow);
+  box-shadow: none;
+}
+
+.sk-photo .sk-pastel-bio {
+  color: inherit;
+}
+
+.sk-photo .sk-pastel-slides .sk-slides-dots {
+  color: #fff;
+  filter: drop-shadow(0 0 3px rgb(0 0 0 / 0.6));
+}
+
+/* The milky buttons and icons turn nearly white, so that the photo does not muddy them. */
+.sk-photo .sk-pastel:not([data-button-fill]) .sk-pastel-link {
+  background: var(--sk-link-bg, rgb(255 255 255 / 0.9));
+}
+
+.sk-photo .sk-pastel-sns-link {
+  background: rgb(255 255 255 / 0.92);
+}
+
+/* An outline alone is not readable on a photo, so the button keeps the page color behind it. */
+.sk-photo .sk-pastel[data-button-fill="outline"] .sk-pastel-link {
+  background: rgb(235 229 255 / 0.94);
+}
+
+.sk-photo .sk-pastel-link:focus-visible,
+.sk-photo .sk-pastel-slides a:focus-visible,
+.sk-photo .sk-pastel-sns-link:focus-visible {
+  outline-color: #fff;
+  box-shadow: 0 0 0 8px #463754;
+}

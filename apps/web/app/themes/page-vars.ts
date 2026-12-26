@@ -4,7 +4,7 @@ import type { ButtonFill, ThemeKey } from "../../src/domain/theme";
 import { contrast, inkOn, readableOn } from "./color";
 
 // The page color that each theme's CSS sets. Where it paints a gradient, the spot where its text is hardest to read.
-export const PAGE_COLORS: Record<ThemeKey, string> = { soft: "#fbf6f0", editorial: "#f5f3ee", pop: "#ffe14d", mono: "#ffffff", night: "#222c4a" };
+export const PAGE_COLORS: Record<ThemeKey, string> = { soft: "#fbf6f0", editorial: "#f5f3ee", pop: "#ffe14d", mono: "#ffffff", night: "#222c4a", pastel: "#ebe5ff" };
 
 // Attributes for a link's <a>. Only a chosen color sets variables, so each theme's CSS fallback is its default look.
 export function linkColorProps({ color, textColor }: Pick<BlockOf<"link">, "color" | "textColor">, theme: ThemeKey) {
@@ -25,6 +25,7 @@ const LINK_DEFAULTS: Record<ThemeKey, { ink: string; plain: LinkLook; filled: Li
   pop: { ink: "#111111", plain: { behind: "#ffffff", text: "#111111" }, filled: { behind: "#ffffff", text: "#111111" } },
   mono: { ink: "#111111", plain: { behind: "#ffffff", text: "#111111" }, filled: { behind: "#111111", text: "#ffffff" } },
   night: { ink: "#c3d2ff", plain: { behind: "#1c2440", text: "#eef1fa" }, filled: { behind: "#a9c0ff", text: "#111627" } },
+  pastel: { ink: "#5b4391", plain: { behind: "#f9f8ff", text: "#463754" }, filled: { behind: "#d9ccff", text: "#3a2a55" } },
 };
 
 // The text color a link gets while none is chosen, and the color its text sits on.
