@@ -9,7 +9,7 @@ import type { BlockComponents, SectionComponents } from "../types";
 
 const editorialBlocks: BlockComponents = {
   link: ({ block }) => (
-    <a className="sk-ed-link" data-layout={block.image?.layout} {...linkColorProps(block.color)} href={block.url} rel="noopener noreferrer" data-stat={`link:${block.id}`}>
+    <a className="sk-ed-link" data-layout={block.image?.layout} {...linkColorProps(block.color, "editorial")} href={block.url} rel="noopener noreferrer" data-stat={`link:${block.id}`}>
       {block.image ? <BlockImg id={block.id} image={block.image} className="sk-ed-link-image" /> : null}
       {/* The number is a CSS counter, so it counts links only. */}
       <span className="sk-ed-index" aria-hidden="true" />

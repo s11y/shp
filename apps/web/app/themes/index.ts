@@ -1,5 +1,6 @@
 import type { ThemeKey } from "../../src/domain/theme";
 import { EditorialPage, editorialSections } from "./editorial";
+import { PAGE_COLORS } from "./page-vars";
 import { PopPage, popSections } from "./pop";
 import { SoftPage, softSections } from "./soft";
 import type { ThemeDefinition } from "./types";
@@ -10,7 +11,7 @@ export const THEMES: Record<ThemeKey, ThemeDefinition> = {
     colorPresets: ["#B4533A", "#5B7F6B", "#6A5FA8"],
     textPresets: ["#B4533A", "#5B7F6B", "#6A5FA8"],
     linkDefault: "#ffffff",
-    background: "#fbf6f0",
+    background: PAGE_COLORS.soft,
     textDefault: "#3b2f2a",
     fontsHref: "https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@500;700&display=swap",
     Page: SoftPage,
@@ -22,7 +23,7 @@ export const THEMES: Record<ThemeKey, ThemeDefinition> = {
     textPresets: ["#9A3B2E", "#1F4E79", "#1A1A1A"],
     // Rows are unfilled, so this is the paper color.
     linkDefault: "#f5f3ee",
-    background: "#f5f3ee",
+    background: PAGE_COLORS.editorial,
     textDefault: "#1a1a1a",
     fontsHref:
       "https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@600;800&family=Noto+Sans+JP:wght@400;500&display=swap",
@@ -34,7 +35,7 @@ export const THEMES: Record<ThemeKey, ThemeDefinition> = {
     colorPresets: ["#FFE14D", "#A8E6CF", "#FFC6D9"],
     textPresets: ["#2F5FE0", "#C2185B", "#1B5E20"],
     linkDefault: "#ffffff",
-    background: "#ffe14d",
+    background: PAGE_COLORS.pop,
     textDefault: "#111111",
     fontsHref:
       "https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=Zen+Kaku+Gothic+New:wght@500;700;900&display=swap",

@@ -1,5 +1,6 @@
 import type { ComponentType, CSSProperties, ReactNode } from "react";
 import type { BlockKind, BlockOf, Section } from "../../src/domain/section";
+import type { ButtonFill, ButtonShape } from "../../src/domain/theme";
 
 // `avatarSrc` lets the admin preview show a picked file that has no key yet.
 // undefined means "use the key", null means "no avatar".
@@ -20,8 +21,13 @@ export type BlockComponents = {
 export type PageProps = {
   // Inside the admin preview the page fits its content instead of filling the viewport.
   embedded: boolean;
-  // The chosen font's variables, for the page's root.
-  style?: CSSProperties;
+  // The owner's choices, for the page's root. Each is absent while unchosen.
+  rootProps: {
+    // The chosen font's variables.
+    style?: CSSProperties;
+    "data-button-shape"?: ButtonShape;
+    "data-button-fill"?: ButtonFill;
+  };
   children: ReactNode;
 };
 

@@ -137,7 +137,7 @@
   justify-content: center;
   min-height: 56px;
   padding: 12px 24px;
-  border-radius: 999px;
+  border-radius: var(--sk-button-radius, 999px);
   background: var(--sk-link-bg, #fff);
   color: var(--sk-link-fg, #3b2f2a);
   font-size: 16px;
@@ -174,13 +174,13 @@
 [data-layout="thumb"] > .sk-soft-link-image {
   width: 48px;
   height: 48px;
-  border-radius: 16px;
+  border-radius: var(--sk-thumb-radius, 16px);
 }
 
 .sk-soft-link[data-layout="card"] {
   flex-direction: column;
   padding: 0;
-  border-radius: 24px;
+  border-radius: var(--sk-card-radius, 24px);
   overflow: hidden;
 }
 
@@ -192,6 +192,27 @@
 
 [data-layout="card"] > .sk-soft-label {
   padding: 14px 24px;
+}
+
+/* A chosen fill. A link without a color of its own is filled with a tint of the accent. */
+.sk-soft:is([data-button-fill="solid"], [data-button-fill="shadow"]) .sk-soft-link {
+  background: var(--sk-link-bg, #f2ddd0);
+  box-shadow: none;
+}
+
+.sk-soft[data-button-fill="shadow"] .sk-soft-link {
+  box-shadow: 0 6px 16px rgba(139, 84, 60, 0.3);
+}
+
+.sk-soft[data-button-fill="shadow"] .sk-soft-link[data-color] {
+  box-shadow: 0 6px 16px color-mix(in srgb, var(--sk-link-bg) 50%, rgba(139, 84, 60, 0.3));
+}
+
+.sk-soft[data-button-fill="outline"] .sk-soft-link {
+  border: 2px solid;
+  background: transparent;
+  color: var(--sk-link-ink, #3b2f2a);
+  box-shadow: none;
 }
 
 .sk-soft-link:hover {
@@ -262,6 +283,11 @@
 .sk-photo .sk-soft-slides .sk-slides-dots {
   color: #fff;
   filter: drop-shadow(0 0 3px rgb(0 0 0 / 0.5));
+}
+
+/* An outline alone is not readable on a photo, so the button keeps the page color behind it. */
+.sk-photo .sk-soft[data-button-fill="outline"] .sk-soft-link {
+  background: rgb(251 246 240 / 0.94);
 }
 
 .sk-photo .sk-soft-link:focus-visible,

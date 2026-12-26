@@ -4,8 +4,13 @@ import { z } from "zod";
 import { requirePermission } from "../../src/auth/operator";
 import { purgePublicPage } from "../../src/cache/public-page";
 import { createDb, getHomePage, getThemeSettings, saveThemeSettings } from "../../src/db/repo";
+import type { Section } from "../../src/domain/section";
 import {
   Background,
+  BUTTON_FILLS,
+  BUTTON_SHAPES,
+  type ButtonFill,
+  type ButtonShape,
   DEFAULT_BACKGROUND_DIM,
   DEFAULT_THEME,
   FONT_KEYS,
@@ -24,17 +29,25 @@ import { mediaPath } from "../storefront/media";
 import { THEMES } from "../themes";
 import { PreviewFrame } from "../components/preview";
 import { FONTS, sampleFontsHref, sampleFontStyle } from "../themes/fonts";
-import { ThemedPage } from "../themes/themed-page";
+import { rootProps, ThemedPage } from "../themes/themed-page";
 import type { Route } from "./+types/admin.theme";
 
 const PAGE_WIDTH = 390;
 const THUMB_HEIGHT = 460;
 const FONT_SAMPLE = "あア亜 Aa";
+const SHAPE_LABELS: Record<ButtonShape, string> = { pill: "丸", rounded: "角丸", square: "四角" };
+const FILL_LABELS: Record<ButtonFill, string> = { solid: "塗りつぶし", outline: "枠線だけ", shadow: "影つき" };
+const SAMPLE_LINK: Extract<Section, { type: "blocks" }> = {
+  type: "blocks",
+  blocks: [{ kind: "link", id: "sample", label: "ボタン", url: "https://example.com" }],
+};
 
 const ThemeForm = z.object({
   themeKey: ThemeKey,
   dim: Background.shape.dim,
   font: ThemeSettings.shape.font,
+  buttonShape: ThemeSettings.shape.buttonShape,
+  buttonFill: ThemeSettings.shape.buttonFill,
 });
 
 // Draws the page at phone width and scales it down to whatever width the card has.
@@ -70,6 +83,55 @@ function Thumbnail({ children }: { children: ReactNode }) {
   );
 }
 
+// One link drawn by the theme itself, so that the sample is what the public page shows.
+function ButtonSample({ themeKey, settings }: { themeKey: ThemeKey; settings: ThemeSettings }) {
+  const { Page, Sections } = THEMES[themeKey];
+  return (
+    <div aria-hidden="true" inert className="sk-sample w-full overflow-hidden rounded-lg border border-[#e5e5e5]">
+      <Page embedded rootProps={rootProps(settings)}>
+        <Sections.blocks section={SAMPLE_LINK} />
+      </Page>
+    </div>
+  );
+}
+
+// A row of one button setting. The first choice, undefined, is the theme's own.
+function ButtonChoice<T extends ButtonShape | ButtonFill>({
+  title,
+  name,
+  options,
+  labels,
+  value,
+  onChange,
+  sample,
+  errors,
+}: {
+  title: string;
+  name: string;
+  options: readonly T[];
+  labels: Record<T, string>;
+  value: T | undefined;
+  onChange: (value: T | undefined) => void;
+  sample: (option: T | undefined) => ReactNode;
+  errors?: string[];
+}) {
+  return (
+    <fieldset className="mt-4 min-w-0">
+      <legend className="text-[13px] font-semibold">{title}</legend>
+      <div className="mt-1.5 grid grid-cols-[repeat(auto-fill,minmax(130px,1fr))] gap-3">
+        {[undefined, ...options].map((option) => (
+          <label key={option ?? ""} className={`${choice} gap-2 text-center`}>
+            <input type="radio" name={name} value={option ?? ""} checked={value === option} onChange={() => onChange(option)} className="sr-only" />
+            {sample(option)}
+            <span className="text-sm">{option ? labels[option] : "テーマの標準"}</span>
+          </label>
+        ))}
+      </div>
+      {errors ? <p className="mt-2 text-sm text-red-700">{errors.join(" ")}</p> : null}
+    </fieldset>
+  );
+}
+
 export async function loader({ request, context }: Route.LoaderArgs) {
   const env = context.cloudflare.env;
   const { studioId } = await requirePermission(request, env, "editSite");
@@ -90,12 +152,17 @@ export async function action({ request, context }: Route.ActionArgs) {
   const settings = (await getThemeSettings(db, studioId))?.settings;
   const current = settings?.background;
 
+  // A form without the field keeps the saved choice. The empty value is the choice of the theme's own.
+  const chosen = (name: "font" | "buttonShape" | "buttonFill") =>
+    form.has(name) ? String(form.get(name)) || undefined : settings?.[name];
+
   const errors: FieldErrors = {};
   const parsed = ThemeForm.safeParse({
     themeKey: String(form.get("themeKey") ?? ""),
     dim: form.has("dim") ? Number(form.get("dim")) : (current?.dim ?? DEFAULT_BACKGROUND_DIM),
-    // The empty value is the choice of the theme's own fonts.
-    font: form.has("font") ? String(form.get("font")) || undefined : settings?.font,
+    font: chosen("font"),
+    buttonShape: chosen("buttonShape"),
+    buttonFill: chosen("buttonFill"),
   });
   if (!parsed.success) {
     for (const issue of parsed.error.issues) (errors[String(issue.path.at(-1))] ??= []).push(issue.message);
@@ -105,13 +172,13 @@ export async function action({ request, context }: Route.ActionArgs) {
   if (checked && !checked.ok) errors.background = [checked.error];
   if (!parsed.success || Object.keys(errors).length > 0) return rejected(errors);
 
-  const { themeKey, dim, font } = parsed.data;
+  const { themeKey, dim, ...choices } = parsed.data;
   const newKey = checked?.ok ? await putImage(env.MEDIA, "backgrounds", checked) : null;
   const key = newKey ?? (form.has("removeBackground") ? undefined : current?.key);
   try {
     await saveThemeSettings(db, studioId, {
       themeKey,
-      settings: { background: key ? { key, dim } : undefined, font },
+      settings: { background: key ? { key, dim } : undefined, ...choices },
     });
   } catch (error) {
     await deleteImage(env.MEDIA, newKey);
@@ -133,6 +200,10 @@ export default function AdminTheme({ loaderData, actionData }: Route.ComponentPr
   const { sections } = loaderData;
   const [themeKey, setThemeKey] = useState<ThemeKey>(loaderData.theme.themeKey);
   const [font, setFont] = useState<FontKey | undefined>(loaderData.theme.settings.font);
+  const [buttonShape, setButtonShape] = useState(loaderData.theme.settings.buttonShape);
+  const [buttonFill, setButtonFill] = useState(loaderData.theme.settings.buttonFill);
+  // The choices not yet saved, which the previews draw with.
+  const settings: ThemeSettings = { font, buttonShape, buttonFill };
   const savedBackground = loaderData.theme.settings.background;
   const image = useImagePick(resizeBackground);
   const [removing, setRemoving] = useState(false);
@@ -142,6 +213,8 @@ export default function AdminTheme({ loaderData, actionData }: Route.ComponentPr
   const dirty =
     themeKey !== loaderData.theme.themeKey ||
     font !== loaderData.theme.settings.font ||
+    buttonShape !== loaderData.theme.settings.buttonShape ||
+    buttonFill !== loaderData.theme.settings.buttonFill ||
     image.picked !== null ||
     removing ||
     (savedBackground !== undefined && dim !== savedBackground.dim);
@@ -184,7 +257,7 @@ export default function AdminTheme({ loaderData, actionData }: Route.ComponentPr
                     className="sr-only"
                   />
                   <Thumbnail>
-                    <ThemedPage theme={{ themeKey: key, settings: { font } }} sections={sections} background={background} embedded />
+                    <ThemedPage theme={{ themeKey: key, settings }} sections={sections} background={background} embedded />
                   </Thumbnail>
                   <span className="text-sm font-medium">{THEMES[key].label}</span>
                 </label>
@@ -215,6 +288,33 @@ export default function AdminTheme({ loaderData, actionData }: Route.ComponentPr
               ))}
             </div>
             {errors.font ? <p className="mt-2 text-sm text-red-700">{errors.font.join(" ")}</p> : null}
+          </fieldset>
+
+          <fieldset className={card}>
+            <legend className="sr-only">ボタン</legend>
+            <h2 className={heading} aria-hidden="true">
+              ボタン
+            </h2>
+            <ButtonChoice
+              title="形"
+              name="buttonShape"
+              options={BUTTON_SHAPES}
+              labels={SHAPE_LABELS}
+              value={buttonShape}
+              onChange={setButtonShape}
+              sample={(option) => <ButtonSample themeKey={themeKey} settings={{ ...settings, buttonShape: option }} />}
+              errors={errors.buttonShape}
+            />
+            <ButtonChoice
+              title="塗り"
+              name="buttonFill"
+              options={BUTTON_FILLS}
+              labels={FILL_LABELS}
+              value={buttonFill}
+              onChange={setButtonFill}
+              sample={(option) => <ButtonSample themeKey={themeKey} settings={{ ...settings, buttonFill: option }} />}
+              errors={errors.buttonFill}
+            />
           </fieldset>
 
           <fieldset className={card}>
@@ -271,7 +371,7 @@ export default function AdminTheme({ loaderData, actionData }: Route.ComponentPr
         </div>
 
         <div className="min-w-0 max-w-85 flex-[1_1_300px]">
-          <PreviewFrame theme={{ themeKey, settings: { font } }} sections={sections} background={background} />
+          <PreviewFrame theme={{ themeKey, settings }} sections={sections} background={background} />
         </div>
       </div>
     </Form>
