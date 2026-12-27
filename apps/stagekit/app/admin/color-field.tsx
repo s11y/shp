@@ -63,7 +63,15 @@ export function ColorField({ label, name, color, defaultColor, warning, errors, 
     </p>
   ) : null;
   return (
-    <div ref={field} role="group" aria-label={name} aria-describedby={errors ? errorId : undefined} className="flex flex-col gap-1.5">
+    // The label and the swatch share a line, and everything after them takes a full one.
+    // The label's width keeps the swatches of stacked fields in one column.
+    <div
+      ref={field}
+      role="group"
+      aria-label={name}
+      aria-describedby={errors ? errorId : undefined}
+      className="grid grid-cols-[minmax(4.5rem,auto)_1fr] items-center gap-x-3 gap-y-1.5 [&>:nth-child(n+3)]:col-span-full"
+    >
       <span aria-hidden="true" className="text-[13px] font-semibold">
         {label}
       </span>
