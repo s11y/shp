@@ -28,6 +28,15 @@ const registryOf = (t: { cloud: FakeCloud }) => {
 const registry = registryOf;
 const gatewayServices = (t: Awaited<ReturnType<typeof ready>>) => t.cloud.workers.get("shp-gateway")!.config.services;
 
+test("setup names the wildcard DNS record relative to the zone", async () => {
+  for (const [domain, name] of [["example.com", "*"], ["apps.example.com", "*.apps"], ["a.b.example.com", "*.a.b"]]) {
+    const t = makeCtx();
+    await setup(t.ctx, { domain, zone: "example.com" });
+    const line = t.logs.find((l) => l.includes("DNS:"));
+    assert.equal(/AAAA\s+(\S+)\s+100::/.exec(line ?? "")?.[1], name);
+  }
+});
+
 test("install twice creates each resource once and converges to the same state", async () => {
   const t = await ready();
   const dir = appDir();
