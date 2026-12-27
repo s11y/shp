@@ -38,6 +38,10 @@ pnpm --filter @stagekit/web local
 
 紹介ページは [site/index.html](site/index.html) です。コミットしたあと `pnpm site:deploy` を実行すると、`gh-pages` ブランチ経由で GitHub Pages に出ます。
 
+## ほかのアプリ
+
+同じゲートウェイの下で、日程調整アプリ [Slotkit](apps/slotkit/README.md) も動きます。
+
 ## ライセンス
 
 [MIT](LICENSE)

@@ -1,0 +1,35 @@
+{
+  "name": "@slotkit/web",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "react-router build",
+    "local:setup": "node dev/setup.ts",
+    "local": "react-router build && wrangler dev -c dev/gateway.jsonc -c dev/web.local.jsonc --persist-to .wrangler/dev",
+    "typegen": "wrangler types && react-router typegen",
+    "typecheck": "pnpm typegen && tsc -b",
+    "test": "react-router build && vitest run"
+  },
+  "dependencies": {
+    "@shp/app-sdk": "workspace:*",
+    "ical.js": "^2.2.1",
+    "isbot": "^5.2.5",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "react-router": "^7.18.7",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@cloudflare/vite-plugin": "^1.72.1",
+    "@cloudflare/vitest-plugin": "^1.10.3",
+    "@react-router/dev": "^7.18.7",
+    "@types/node": "^22.20.7",
+    "@types/react": "^19.2.0",
+    "@types/react-dom": "^19.2.0",
+    "typescript": "^5.9.3",
+    "vite": "^7.0.0",
+    "vitest": "^4.1.0",
+    "wrangler": "^4.171.0"
+  }
+}
