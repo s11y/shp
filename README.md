@@ -8,13 +8,16 @@ Cloudflare Workers の上で動く、OSS のリンクまとめサイト（link-i
 
 Stagekit は shp ゲートウェイの下で動くアプリです。ドメインが無くても `workers.dev` で公開できます。
 
-1. このリポジトリを fork して clone する
-2. `pnpm install`、`npx wrangler login`
-3. `pnpm shp setup --workers-dev`（ゲートウェイを作る。最後に表示される `/_gateway/setup?token=…` を開いて管理者を作る）
-4. `pnpm --filter @stagekit/web build` のあと `pnpm shp deploy apps/web`
-5. `https://stagekit.<サブドメイン>.workers.dev` が公開ページ、`/admin` が管理画面
+用意するものは、Cloudflare アカウント、Git、Node.js 26 以上、pnpm です。先に Cloudflare のダッシュボードで R2 を有効にし、workers.dev のサブドメインを登録してください。無料プランではログインに失敗することがあるため、Workers Paid（月 5 ドルから）を勧めます。
 
-詳しい手順は [docs/deploy.md](docs/deploy.md) を見てください。
+1. `git clone https://github.com/s11y/shp.git`、`cd shp`、`pnpm install`
+2. `npx wrangler login`
+3. `pnpm shp setup --workers-dev`（ゲートウェイを作る）
+4. 最後に表示される `/_gateway/setup?token=…` の URL を開き、管理者を作る。初期パスワードは無く、メールアドレスとパスワードを自分で決める
+5. `pnpm --filter @stagekit/web build` のあと `pnpm shp deploy apps/web`
+6. `https://stagekit.<サブドメイン>.workers.dev/admin` を開き、手順 4 のメールアドレスとパスワードでログインする。公開ページは `/admin` を除いた URL
+
+自分のドメインでの始め方、更新、パスワードを忘れたときの対処は [docs/deploy.md](docs/deploy.md) にあります。
 
 ## 開発
 
