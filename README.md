@@ -14,7 +14,7 @@ Stagekit は shp ゲートウェイの下で動くアプリです。ドメイン
 2. `npx wrangler login`
 3. `pnpm shp setup --workers-dev`（ゲートウェイを作る）
 4. 最後に表示される `/_gateway/setup?token=…` の URL を開き、管理者を作る。初期パスワードは無く、メールアドレスとパスワードを自分で決める
-5. `pnpm --filter @stagekit/web build` のあと `pnpm shp deploy apps/web`
+5. `pnpm --filter @stagekit/web build` のあと `pnpm shp deploy apps/stagekit`
 6. `https://stagekit.<サブドメイン>.workers.dev/admin` を開き、手順 4 のメールアドレスとパスワードでログインする。公開ページは `/admin` を除いた URL
 
 自分のドメインでの始め方、更新、パスワードを忘れたときの対処は [docs/deploy.md](docs/deploy.md) にあります。
@@ -29,7 +29,7 @@ pnpm --filter @stagekit/web local:setup
 pnpm --filter @stagekit/web local
 ```
 
-1. `local:setup` は開発用の鍵と secret を `apps/web/dev/.dev.vars` に作り、手元の D1 にマイグレーションと初期データを入れます。何度実行しても同じ状態になります。
+1. `local:setup` は開発用の鍵と secret を `apps/stagekit/dev/.dev.vars` に作り、手元の D1 にマイグレーションと初期データを入れます。何度実行しても同じ状態になります。
 2. `local` は Stagekit をビルドし、ゲートウェイと一緒に起動します。
 3. `local:setup` が最後に表示する `http://stagekit.apps.localhost:8787/_gateway/setup?token=…` を開き、管理者を作ります。
 4. 公開ページは `http://stagekit.apps.localhost:8787/`、管理画面は `/admin` です。

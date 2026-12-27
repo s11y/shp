@@ -7,7 +7,7 @@
 | `shp setup --domain apps.example.com [--zone example.com] [--rotate-key] [--new-token]` | D1 `shp-gateway`, migrations, `IDENTITY_PRIVATE_KEY` (kept unless `--rotate-key`), `BETTER_AUTH_SECRET`, `SETUP_TOKEN`, deploy |
 | `shp setup --workers-dev [--subdomain <name>]` | the same without a domain (see "workers.dev mode"); cannot be combined with `--domain` |
 | `shp install <release URL \| app dir \| shp-app.tar.gz> [--use-d1 B=name] [--use-r2 B=name] [--use-kv B=title]` | resources, migrations, app Worker `shp-<id>`, registry rows, gateway redeploy (workers.dev mode: then the entry Worker `<id>`) |
-| `shp deploy [dir]` | `install` from a built app directory. `apps/web` works as is after `pnpm --filter @stagekit/web build` (`build/server` becomes `worker/`, `build/client` becomes `worker/client/`) |
+| `shp deploy [dir]` | `install` from a built app directory. `apps/stagekit` works as is after `pnpm --filter @stagekit/web build` (`build/server` becomes `worker/`, `build/client` becomes `worker/client/`) |
 | `shp delete <id> [--purge]` | (workers.dev: delete the entry Worker,) unregister, redeploy gateway, delete the Worker; `--purge` also deletes D1/R2/KV named `shp-<id>--<binding>`, never adopted ones |
 | `shp reset-password <email>` | new one-time password for an operator (printed once); ends their sessions |
 | `shp domain add <app-id> <hostname>` | Custom Domain for an app: validates the hostname, refuses one owned by another app, deploys the gateway with route `{ pattern, custom_domain: true }`, then inserts the `app_hosts` row (kind `custom`). Repeating converges |
@@ -55,7 +55,7 @@ Custom domains (`shp domain add`) are routes `{ pattern: "<hostname>", custom_do
 
 ## Deploying on push (GitHub Actions)
 
-`.github/workflows/ci.yml` has a `deploy` job that runs `pnpm shp deploy apps/web` after the tests pass on a push to `main`. It is off until you turn it on, so a fork never tries to deploy with secrets it does not have.
+`.github/workflows/ci.yml` has a `deploy` job that runs `pnpm shp deploy apps/stagekit` after the tests pass on a push to `main`. It is off until you turn it on, so a fork never tries to deploy with secrets it does not have.
 
 1. Run `pnpm shp setup ...` and `pnpm shp install ...` (or `deploy`) once from your machine.
 2. In your repository, add the secrets `CLOUDFLARE_API_TOKEN` (template "Edit Cloudflare Workers", plus D1 Edit and R2 Edit) and `CLOUDFLARE_ACCOUNT_ID`.

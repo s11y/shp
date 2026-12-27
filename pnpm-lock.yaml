@@ -100,7 +100,7 @@ importers:
         specifier: ^4.171.0
         version: 4.171.0(@types/node@22.20.7)(vitest@4.1.12(@types/node@22.20.7)(happy-dom@21.0.4)(vite@7.3.8(@types/node@22.20.7)(jiti@2.7.0)(lightningcss@1.33.0)(tsx@4.23.15)))
 
-  apps/web:
+  apps/stagekit:
     dependencies:
       '@shp/app-sdk':
         specifier: workspace:*

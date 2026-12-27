@@ -40,4 +40,4 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter @stagekit/web build
-      - run: pnpm shp deploy apps/web
+      - run: pnpm shp deploy apps/stagekit
