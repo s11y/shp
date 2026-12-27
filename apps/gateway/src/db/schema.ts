@@ -98,6 +98,21 @@ export const members = sqliteTable("members", {
   createdAt: timestamps.createdAt,
 });
 
+/** The apps a person whose role is "member" may open, and their role inside each. */
+export const memberApps = sqliteTable(
+  "member_apps",
+  {
+    userId: text("user_id")
+      .notNull()
+      .references(() => members.userId, { onDelete: "cascade" }),
+    appId: text("app_id")
+      .notNull()
+      .references(() => apps.id, { onDelete: "cascade" }),
+    role: text("role", { enum: ["member", "admin"] }).notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.appId] })],
+);
+
 // One-time tokens that move an operator from the gateway host to an app host (see auth/handoff.ts).
 // Only the SHA-256 of the token is stored.
 export const handoffTokens = sqliteTable(

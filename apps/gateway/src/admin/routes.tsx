@@ -2,42 +2,46 @@ import { drizzle } from "drizzle-orm/d1";
 import { Hono } from "hono";
 import type { Context } from "hono";
 import { createAuth } from "../auth/auth.ts";
-import { deleteMember, issueMember, listMembers, resetPassword, updateMember, updateOwnProfile, type MemberResult } from "../auth/members.ts";
+import { actorOf, deleteMember, issueMember, listMembers, resetPassword, updateMember, updateOwnProfile, type MemberInput, type MemberResult } from "../auth/members.ts";
 import { getSession, type Operator } from "../auth/session.ts";
 import { appHosts, apps } from "../db/schema.ts";
-import { parseManifest, type AppManifest } from "@shp/app-sdk";
-import { can, canAccess, isMemberRole, type MemberRole, type Permission } from "../domain/member.ts";
+import { parseManifest } from "@shp/app-sdk";
+import { appRole, isAppRole, MANAGES, managesMembers, type AppRole, type MemberRole } from "../domain/member.ts";
 import type { GatewayEnv } from "../env.ts";
 import { EMAIL, field, sameOrigin } from "../form.ts";
-import { AccountPage, DashboardPage, MembersPage, type AccountState, type InstalledApp, type MembersResult } from "./views.tsx";
+import { AccountPage, DashboardPage, MembersPage, type AccountState, type GrantableApp, type InstalledApp, type MemberDraft, type MembersResult } from "./views.tsx";
 
 type Ctx = Context<{ Bindings: GatewayEnv }>;
 
 const originOf = (c: Ctx) => new URL(c.req.url).origin;
 
 // An operator, or the response that stops the request: sign-in redirect / 401, then 403.
-async function authorize(c: Ctx, permission?: Permission): Promise<Operator | Response> {
+async function authorize(c: Ctx, allowed: (role: MemberRole) => boolean = () => true): Promise<Operator | Response> {
   const get = c.req.method === "GET";
   if (!get && !sameOrigin(c.req.header("origin"), originOf(c))) return c.text("Forbidden", 403);
   const session = await getSession(createAuth(c.env, originOf(c)), c.env.DB, c.req.raw.headers);
   if (!session) return get ? c.redirect("/_gateway/login") : c.text("Unauthorized", 401);
-  if (!session.role || (permission && !can(session.role, permission))) return c.text("Forbidden", 403);
-  return { ...session, role: session.role };
+  const { membership } = session;
+  if (!membership || !allowed(membership.role)) return c.text("Forbidden", 403);
+  return { ...session, membership };
 }
-
-const canOpenAdmin = (m: AppManifest, role: MemberRole) => m.admin !== undefined && canAccess(m.access, role);
 
 const NAME_MAX = 60;
 
-function parseMember(form: FormData): { ok: true; value: { name: string; email: string; role: MemberRole } } | { ok: false; error: string; draft: { name: string; email: string; role: MemberRole } } {
+const APP_FIELD = "app-";
+
+function parseMember(form: FormData, actor: MemberRole): { ok: true; value: MemberInput } | { ok: false; error: string; draft: MemberInput } {
   const name = field(form, "name").trim();
   const email = field(form, "email").trim();
   const roleRaw = field(form, "role");
-  const role: MemberRole = isMemberRole(roleRaw) ? roleRaw : "member";
-  const draft = { name, email, role };
+  const role = MANAGES[actor].find((r) => r === roleRaw);
+  // An app left out, or set to anything but a role, is one the member may not open.
+  const apps: Record<string, AppRole> = {};
+  for (const [key, value] of form) if (key.startsWith(APP_FIELD) && isAppRole(value)) apps[key.slice(APP_FIELD.length)] = value;
+  const draft = { name, email, role: role ?? "member", apps };
   if (name.length < 1 || name.length > NAME_MAX) return { ok: false, error: `名前は 1 文字以上 ${NAME_MAX} 文字以内で入力してください`, draft };
   if (!EMAIL.test(email)) return { ok: false, error: "メールアドレスの形式で入力してください", draft };
-  if (!isMemberRole(roleRaw)) return { ok: false, error: "役割を選んでください", draft };
+  if (!role) return { ok: false, error: "役割を選んでください", draft };
   return { ok: true, value: draft };
 }
 
@@ -46,6 +50,7 @@ const FAILURES: Record<Extract<MemberResult, { ok: false }>["reason"], string> =
   lastOwner: "最後のオーナーは変更・削除できません",
   notFound: "メンバーが見つかりません。画面を読み込み直してください",
   self: "自分自身には使えない操作です",
+  forbidden: "このメンバーを変更する権限がありません",
 };
 
 export const adminRoutes = new Hono<{ Bindings: GatewayEnv }>();
@@ -59,9 +64,12 @@ adminRoutes.get("/", async (c) => {
     db.select().from(appHosts).orderBy(appHosts.kind, appHosts.hostname).all(),
   ]);
   const base = new URL(c.req.url);
-  const installed: InstalledApp[] = appRows.map(({ manifest, ...app }) => ({
+  const visible = appRows
+    .map(({ manifest, ...app }) => ({ ...app, manifest: parseManifest(JSON.parse(manifest)) }))
+    .filter(({ manifest }) => operator.membership.role !== "member" || appRole(manifest, operator.membership));
+  const installed: InstalledApp[] = visible.map(({ manifest, ...app }) => ({
     ...app,
-    openAdmin: canOpenAdmin(parseManifest(JSON.parse(manifest)), operator.role),
+    openAdmin: manifest.admin !== undefined && appRole(manifest, operator.membership) !== null,
     hosts: hostRows
       .filter((h) => h.appId === app.id)
       .map((h) => {
@@ -73,20 +81,25 @@ adminRoutes.get("/", async (c) => {
   return c.html(<DashboardPage operator={operator} apps={installed} />);
 });
 
-async function membersPage(c: Ctx, operator: Operator, extra: { result?: MembersResult; draft?: { name: string; email: string; role: MemberRole; target?: string } } = {}, status: 200 | 422 = 200) {
-  return c.html(<MembersPage operator={operator} members={await listMembers(c.env.DB)} canManage={can(operator.role, "manageMembers")} {...extra} />, status);
+async function membersPage(c: Ctx, operator: Operator, extra: { result?: MembersResult; draft?: MemberDraft } = {}, status: 200 | 422 = 200) {
+  const [members, appRows] = await Promise.all([
+    listMembers(c.env.DB),
+    drizzle(c.env.DB).select({ manifest: apps.manifest }).from(apps).orderBy(apps.name).all(),
+  ]);
+  const grantable: GrantableApp[] = appRows.map(({ manifest }) => parseManifest(JSON.parse(manifest)));
+  return c.html(<MembersPage operator={operator} members={members} apps={grantable} {...extra} />, status);
 }
 
 adminRoutes.get("/members", async (c) => {
-  const operator = await authorize(c, "viewMembers");
+  const operator = await authorize(c, managesMembers);
   if (operator instanceof Response) return operator;
   return membersPage(c, operator);
 });
 
 adminRoutes.post("/members", async (c) => {
-  const operator = await authorize(c, "manageMembers");
+  const operator = await authorize(c, managesMembers);
   if (operator instanceof Response) return operator;
-  const parsed = parseMember(await c.req.formData());
+  const parsed = parseMember(await c.req.formData(), operator.membership.role);
   if (!parsed.ok) return membersPage(c, operator, { result: { kind: "error", text: parsed.error }, draft: parsed.draft }, 422);
   const result = await issueMember(c.env, originOf(c), parsed.value);
   if (!result.ok) return membersPage(c, operator, { result: { kind: "error", text: FAILURES[result.reason] }, draft: parsed.value }, 422);
@@ -96,21 +109,21 @@ adminRoutes.post("/members", async (c) => {
 });
 
 adminRoutes.post("/members/:id/update", async (c) => {
-  const operator = await authorize(c, "manageMembers");
+  const operator = await authorize(c, managesMembers);
   if (operator instanceof Response) return operator;
   const id = c.req.param("id");
-  const parsed = parseMember(await c.req.formData());
+  const parsed = parseMember(await c.req.formData(), operator.membership.role);
   if (!parsed.ok) return membersPage(c, operator, { result: { kind: "error", text: parsed.error }, draft: { ...parsed.draft, target: id } }, 422);
-  const result = await updateMember(c.env.DB, id, parsed.value);
+  const result = await updateMember(c.env.DB, actorOf(operator), id, parsed.value);
   if (!result.ok) return membersPage(c, operator, { result: { kind: "error", text: FAILURES[result.reason] }, draft: { ...parsed.value, target: id } }, 422);
   return membersPage(c, operator, { result: { kind: "notice", text: "メンバーを更新しました" } });
 });
 
 adminRoutes.post("/members/:id/reset", async (c) => {
-  const operator = await authorize(c, "manageMembers");
+  const operator = await authorize(c, managesMembers);
   if (operator instanceof Response) return operator;
   const id = c.req.param("id");
-  const result = await resetPassword(c.env, originOf(c), operator.id, id);
+  const result = await resetPassword(c.env, originOf(c), actorOf(operator), id);
   if (!result.ok) return membersPage(c, operator, { result: { kind: "error", text: FAILURES[result.reason] } }, 422);
   const member = (await listMembers(c.env.DB)).find((m) => m.id === id)!;
   return membersPage(c, operator, {
@@ -119,9 +132,9 @@ adminRoutes.post("/members/:id/reset", async (c) => {
 });
 
 adminRoutes.post("/members/:id/delete", async (c) => {
-  const operator = await authorize(c, "manageMembers");
+  const operator = await authorize(c, managesMembers);
   if (operator instanceof Response) return operator;
-  const result = await deleteMember(c.env.DB, operator.id, c.req.param("id"));
+  const result = await deleteMember(c.env.DB, actorOf(operator), c.req.param("id"));
   if (!result.ok) return membersPage(c, operator, { result: { kind: "error", text: FAILURES[result.reason] } }, 422);
   return membersPage(c, operator, { result: { kind: "notice", text: "メンバーを削除しました" } });
 });

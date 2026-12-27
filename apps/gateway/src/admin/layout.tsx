@@ -1,7 +1,7 @@
 import { raw } from "hono/html";
 import type { Child } from "hono/jsx";
 import type { Operator } from "../auth/session.ts";
-import { can, type Permission } from "../domain/member.ts";
+import { managesMembers } from "../domain/member.ts";
 import { passwordCss, passwordScript } from "../password-input.tsx";
 
 const css = `
@@ -55,6 +55,15 @@ a.btn{text-decoration:none}
 .acts{display:flex;flex-wrap:wrap;gap:4px}
 .acts details{flex:none}
 .acts details[open]{flex-basis:100%}
+fieldset{margin:0;padding:0;border:0;min-width:0}
+legend{margin-bottom:6px;padding:0;font-size:13px;font-weight:600}
+.grants{display:flex;flex-direction:column;gap:8px}
+.grant{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.grant label{margin:0;font-weight:400}
+.grant select{width:auto;min-width:132px}
+/* Owners and admins have every app, so the choice only shows for a member. */
+form:not(:has([name=role] option[value=member]:checked)) .only-member{display:none}
+form:has([name=role] option[value=member]:checked) .only-managers{display:none}
 summary{display:inline-flex;align-items:center;min-height:32px;padding:0 10px;border-radius:8px;color:#555555;font-size:13px;white-space:nowrap;cursor:pointer;list-style:none}
 summary::-webkit-details-marker{display:none}
 summary:hover{background:#eeeeee}
@@ -115,9 +124,9 @@ function NavIcon(props: { icon: Icon }) {
 
 export type Section = "dashboard" | "members" | "account";
 
-const NAV: { section: Section; href: string; label: string; permission?: Permission }[] = [
+const NAV: { section: Section; href: string; label: string; managers?: true }[] = [
   { section: "dashboard", href: "/_gateway/", label: "ダッシュボード" },
-  { section: "members", href: "/_gateway/members", label: "メンバー", permission: "viewMembers" },
+  { section: "members", href: "/_gateway/members", label: "メンバー", managers: true },
   { section: "account", href: "/_gateway/account", label: "アカウント" },
 ];
 
@@ -139,7 +148,7 @@ export function AdminLayout(props: { title: string; section: Section; operator: 
               <span>shp</span>
             </div>
             <nav aria-label="管理メニュー">
-              {NAV.filter((item) => !item.permission || can(props.operator.role, item.permission)).map((item) => (
+              {NAV.filter((item) => !item.managers || managesMembers(props.operator.membership.role)).map((item) => (
                 <a class="nav-item" href={item.href} aria-current={item.section === props.section ? "page" : undefined}>
                   <NavIcon icon={item.section} />
                   {item.label}

@@ -9,8 +9,8 @@ const everyDay = JSON.stringify(Array(7).fill([{ from: 600, to: 720 }]));
 /** 10:00 the day after tomorrow, which the page below always offers. */
 const TEN = startOfDay(Date.now()) + 2 * DAY + 10 * HOUR;
 
-async function as(user: string, aud = "slotkit") {
-  const claims = { sub: user, email: `${user}@example.com`, name: user, role: "member", aud } as Parameters<typeof signIdentity>[1];
+async function as(user: string, aud = "slotkit", role = "member") {
+  const claims = { sub: user, email: `${user}@example.com`, name: user, role, aud } as Parameters<typeof signIdentity>[1];
   return { [IDENTITY_HEADER]: await signIdentity(JSON.parse(env.TEST_IDENTITY_PRIVATE_KEY), claims) };
 }
 const get = (path: string, headers: HeadersInit = {}) => exports.default.fetch(base + path, { redirect: "manual", headers });
@@ -107,6 +107,29 @@ it("keeps one host out of another's things", async () => {
   const poll = await createPoll();
   expect((await get(`/admin/polls/${poll}`, bob)).status).toBe(404);
   expect((await post(`/admin/polls/${poll}`, { decide: String(TEN) }, bob)).status).toBe(404);
+});
+
+it("lets only an admin see everyone's bookings, close a page and cancel a booking", async () => {
+  const pageId = (await createPage()).split("/").at(-1)!;
+  const form = guest(TEN);
+  await post("/b/soudan", form);
+  const bob = await as("bob");
+  expect((await get("/admin/team", bob)).status).toBe(403);
+  expect((await post("/admin/team", { close: pageId }, bob)).status).toBe(403);
+  expect((await post("/admin/team", { cancel: form.bookingId }, bob)).status).toBe(403);
+  expect(await (await get("/admin", bob)).text()).not.toContain("/admin/team");
+  expect(await liveBookings()).toBe(1);
+
+  const boss = await as("boss", "slotkit", "admin");
+  expect(await (await get("/admin", boss)).text()).toContain("/admin/team");
+  const seen = await (await get("/admin/team", boss)).text();
+  expect(seen).toContain("tanaka@example.com");
+  expect(seen).not.toContain("meet.example");
+  expect((await post("/admin/team", { close: pageId }, boss)).status).toBe(200);
+  expect((await post("/b/soudan", guest(TEN + HOUR))).status).toBe(409);
+  expect(await liveBookings()).toBe(1);
+  await post("/admin/team", { cancel: form.bookingId }, boss);
+  expect(await liveBookings()).toBe(0);
 });
 
 it("collects answers, lets a person edit theirs, and decides once", async () => {

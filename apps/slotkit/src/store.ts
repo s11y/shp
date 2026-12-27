@@ -115,6 +115,10 @@ export async function listPages(db: D1Database, hostId: string): Promise<Booking
   return (await db.prepare(`${PAGE} WHERE p.host_id = ? ORDER BY p.title`).bind(hostId).all<PageRow>()).results.map(toPage);
 }
 
+export async function listAllPages(db: D1Database): Promise<BookingPage[]> {
+  return (await db.prepare(`${PAGE} ORDER BY h.name, h.id, p.title`).all<PageRow>()).results.map(toPage);
+}
+
 export async function pageBySlug(db: D1Database, slug: string): Promise<BookingPage | null> {
   const row = await db.prepare(`${PAGE} WHERE p.slug = ?`).bind(slug).first<PageRow>();
   return row && toPage(row);
@@ -147,6 +151,8 @@ export async function savePage(db: D1Database, hostId: string, id: string, p: Bo
 export const deletePage = (db: D1Database, hostId: string, id: string) =>
   db.prepare("DELETE FROM booking_pages WHERE id = ? AND host_id = ?").bind(id, hostId).run();
 
+export const closePage = (db: D1Database, id: string) => db.prepare("UPDATE booking_pages SET is_open = 0 WHERE id = ?").bind(id).run();
+
 // --- Bookings -----------------------------------------------------------------------------------
 
 export type Booking = Interval & {
@@ -175,6 +181,11 @@ export const bookingOfPoll = (db: D1Database, pollId: string) =>
 export async function upcomingBookings(db: D1Database, hostId: string, now: number): Promise<Booking[]> {
   const sql = `${BOOKING} WHERE b.host_id = ? AND b.cancelled_at IS NULL AND b.end_at > ? ORDER BY b.start_at`;
   return (await db.prepare(sql).bind(hostId, now).all<Booking>()).results;
+}
+
+export async function allUpcomingBookings(db: D1Database, now: number): Promise<Booking[]> {
+  const sql = `${BOOKING} WHERE b.cancelled_at IS NULL AND b.end_at > ? ORDER BY b.start_at`;
+  return (await db.prepare(sql).bind(now).all<Booking>()).results;
 }
 
 /**

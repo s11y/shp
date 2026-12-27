@@ -2,13 +2,13 @@ import { SELF } from "cloudflare:test";
 import { env } from "cloudflare:workers";
 import { beforeEach, describe, expect, it } from "vitest";
 import { issueMember } from "../src/auth/members.ts";
-import type { MemberRole } from "../src/domain/member.ts";
+import type { AppRole, MemberRole } from "../src/domain/member.ts";
 import { base, get, login, OWNER, ownerCount, post, resetDb, setupOwner, userId } from "./helpers";
 
 const GATEWAY = "gateway.apps.test";
 
-async function signedIn(email: string, role: MemberRole) {
-  const r = await issueMember(env, base, { name: email, email, role });
+async function signedIn(email: string, role: MemberRole, apps: Record<string, AppRole> = {}) {
+  const r = await issueMember(env, base, { name: email, email, role, apps });
   return (await login(email, r.password!))!;
 }
 
@@ -70,21 +70,54 @@ describe("メンバー管理の権限", () => {
     expect(html).not.toContain(">メンバー<");
   });
 
-  it("admin は一覧を見られるが、追加・変更・削除はできない", async () => {
+  it("admin はメンバーを追加・変更・再発行・削除できる", async () => {
     const c = await signedIn("ad@example.com", "admin");
-    const page = await get("/_gateway/members", c);
-    expect(page.status).toBe(200);
-    const html = await page.text();
-    expect(html).toContain(OWNER.email);
-    expect(html).not.toContain("/delete");
-    expect(html).not.toContain("メンバーを追加");
+    const res = await post("/_gateway/members", { name: "新人", email: "shinjin@example.com", role: "member", "app-gamma": "member", "app-alpha": "" }, c);
+    expect(res.status).toBe(200);
+    const password = (await res.text()).match(/<code>([A-Za-z0-9]{16})<\/code>/)![1]!;
+    const cookie = (await login("shinjin@example.com", password))!;
+    expect((await get("/members/x", cookie, "c.apps.test")).status).toBe(200);
+    const id = await userId("shinjin@example.com");
+    expect((await post(`/_gateway/members/${id}/update`, { name: "変更後", email: "shinjin@example.com", role: "member" }, c)).status).toBe(200);
+    expect((await post(`/_gateway/members/${id}/reset`, {}, c)).status).toBe(200);
+    expect((await post(`/_gateway/members/${id}/delete`, {}, c)).status).toBe(200);
+    expect(await (await get("/_gateway/members", c)).text()).not.toContain("shinjin@example.com");
+  });
+
+  it("admin はオーナーや管理者を追加できず、オーナーを変更・再発行・削除できない", async () => {
+    const c = await signedIn("ad@example.com", "admin");
+    expect((await add(c, "n@example.com", "owner")).status).toBe(422);
+    expect((await add(c, "n@example.com", "admin")).status).toBe(422);
     const ownerId = await userId(OWNER.email);
-    expect((await add(c, "n@example.com")).status).toBe(403);
-    expect((await post(`/_gateway/members/${ownerId}/update`, { name: "x", email: OWNER.email, role: "member" }, c)).status).toBe(403);
-    expect((await post(`/_gateway/members/${ownerId}/reset`, {}, c)).status).toBe(403);
-    expect((await post(`/_gateway/members/${ownerId}/delete`, {}, c)).status).toBe(403);
-    expect(await userId("ad@example.com")).toBeTruthy();
+    const html = await (await get("/_gateway/members", c)).text();
+    expect(html).toContain(OWNER.email);
+    expect(html).not.toContain(`/_gateway/members/${ownerId}/`);
+    expect(html).not.toContain('<option value="owner"');
+    for (const res of [
+      await post(`/_gateway/members/${ownerId}/update`, { name: "x", email: OWNER.email, role: "member" }, c),
+      await post(`/_gateway/members/${ownerId}/reset`, {}, c),
+      await post(`/_gateway/members/${ownerId}/delete`, {}, c),
+    ]) {
+      expect(res.status).toBe(422);
+      expect(await res.text()).toContain("このメンバーを変更する権限がありません");
+    }
     expect(await ownerCount()).toBe(1);
+    expect(await login(OWNER.email, OWNER.password)).not.toBeNull();
+  });
+
+  it("admin はメンバーをオーナーや管理者に変えられない", async () => {
+    const c = await signedIn("ad@example.com", "admin");
+    await signedIn("m@example.com", "member");
+    const res = await post(`/_gateway/members/${await userId("m@example.com")}/update`, { name: "m", email: "m@example.com", role: "admin" }, c);
+    expect(res.status).toBe(422);
+    const row = await env.DB.prepare("SELECT role FROM members WHERE user_id = ?").bind(await userId("m@example.com")).first();
+    expect(row).toEqual({ role: "member" });
+  });
+
+  it("member のダッシュボードには、使えるアプリだけが出る", async () => {
+    const html = await (await get("/_gateway/", await signedIn("m@example.com", "member", { gamma: "member" }))).text();
+    expect(html).toContain("https://c.apps.test/");
+    expect(html).not.toContain("https://a.apps.test/");
   });
 
   it("ログインしていない POST は 401、別オリジンの POST は 403", async () => {
@@ -133,7 +166,7 @@ describe("オーナーの操作", () => {
   });
 
   it("パスワード再発行は新しいパスワードを 1 度だけ表示し、古いログインを無効にする", async () => {
-    const r = await issueMember(env, base, { name: "M", email: "m@example.com", role: "member" });
+    const r = await issueMember(env, base, { name: "M", email: "m@example.com", role: "member", apps: {} });
     const html = await (await post(`/_gateway/members/${await userId("m@example.com")}/reset`, {}, owner)).text();
     const fresh = html.match(/<code>([A-Za-z0-9]{16})<\/code>/)?.[1];
     expect(fresh).toBeDefined();
