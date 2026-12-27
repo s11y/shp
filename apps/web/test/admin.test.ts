@@ -15,6 +15,7 @@ type Payload = {
   displayName?: string;
   bio?: string;
   textColor?: string;
+  pageTitle?: string;
   blocks?: ({ kind: "link"; id: string; label: string; url: string; color?: string; textColor?: string } | { kind: "heading" | "text"; id: string; text: string })[];
   sns?: { platform: string; url: string }[];
   removeAvatar?: boolean;
@@ -57,6 +58,32 @@ describe("表示名", () => {
   it("101 文字は保存できず、入力欄にエラーが出る", async () => {
     const html = await (await save({ displayName: "あ".repeat(101) })).text();
     expect(html).toContain('id="displayName-error"');
+    expect(await storedSections()).toEqual([]);
+  });
+});
+
+describe("ページタイトル", () => {
+  const publicPage = async () => (await get("/")).text();
+
+  it("保存するとタブと共有時のタイトルになり、表示名は変わらない", async () => {
+    await save({ displayName: "Hana", pageTitle: " Hana のリンク集 " });
+    const html = await publicPage();
+    expect(html).toContain("<title>Hana のリンク集</title>");
+    expect(html).toContain('<meta property="og:title" content="Hana のリンク集"/>');
+    expect(html).toMatch(/<h1[^>]*>Hana<\/h1>/);
+    expect(await (await get("/admin", auth)).text()).toMatch(/<input[^>]*name="pageTitle"[^>]*value="Hana のリンク集"/);
+  });
+
+  it.each(["", "  "])("空（%j）に戻すと表示名を使う", async (pageTitle) => {
+    await save({ displayName: "Hana", pageTitle: "リンク集" });
+    await save({ displayName: "Hana", pageTitle });
+    expect(await publicPage()).toContain("<title>Hana</title>");
+    expect((await storedSections())[0]).not.toHaveProperty("pageTitle");
+  });
+
+  it("101 文字は保存できず、入力欄にエラーが出る", async () => {
+    const html = await (await save({ pageTitle: "あ".repeat(101) })).text();
+    expect(html).toContain('id="pageTitle-error"');
     expect(await storedSections()).toEqual([]);
   });
 });
