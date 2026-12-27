@@ -1,9 +1,9 @@
-import { useEffect, useState } from "react";
-import { Form, useNavigation } from "react-router";
+import { useEffect, useState, type KeyboardEvent } from "react";
+import { Form, useLocation, useNavigation } from "react-router";
 import { z } from "zod";
 import { requirePermission } from "../../src/auth/operator";
 import { purgePublicPage } from "../../src/cache/public-page";
-import { createDb, getHomePage, getThemeSettings, savePageSections } from "../../src/db/repo";
+import { createDb, getHomePage, getThemeSettings, saveHome } from "../../src/db/repo";
 import { SNS_PLATFORMS, Sections, SnsPlatform, blockImages, pageImageKeys, type Section } from "../../src/domain/section";
 import { DEFAULT_THEME } from "../../src/domain/theme";
 import { checkImage, deleteImage, putImage, type CheckedImage, type ImageKind } from "../../src/storage/r2";
@@ -22,15 +22,19 @@ import {
   type EditorBlock,
 } from "../admin/blocks";
 import { ColorField } from "../admin/color-field";
+import { DesignTab, useDesign } from "../admin/design-tab";
 import { rejected, saved, useFlash, type FieldErrors } from "../admin/flash";
+import { useLeaveGuard } from "../admin/leave-guard";
 import { Icon, iconButton, ListRow, PLUS, useFocusAfterRender } from "../admin/list-row";
 import { OpenInBrowserField, rowSubtitle } from "../admin/open-in-browser";
-import { Card, inputClass, PageHeader } from "../admin/ui";
+import { isDesignField, readThemeForm } from "../admin/theme-form";
+import { Card, focusRing, inputClass, PageHeader } from "../admin/ui";
 import { Field } from "../components/form";
 import { PreviewFrame, WithPreview } from "../components/preview";
 import { resizeAvatar, resizeBlockImage } from "../lib/resize-image";
 import { SnsIcon, snsLabel } from "../storefront/icons";
 import { mediaPath } from "../storefront/media";
+import { PickedImageSrcs } from "../themes/block-img";
 import { THEMES } from "../themes";
 import { contrast } from "../themes/color";
 import { linkLook } from "../themes/page-vars";
@@ -111,13 +115,16 @@ export async function action({ request, context }: Route.ActionArgs) {
     return rejected({ form: ["フォームの内容を読み取れませんでした。ページを再読み込みしてください"] });
   }
 
-  const page = await getHomePage(db, studioId);
+  const [page, savedTheme] = await Promise.all([getHomePage(db, studioId), getThemeSettings(db, studioId)]);
   if (!page) return rejected({ form: ["公開ページが見つかりません"] });
   // Current keys come from the database, never from the client.
   const currentKey = pick(page.sections, "profile")?.avatarKey ?? null;
   const currentImages = new Map(blockImages(pick(page.sections, "blocks")?.blocks ?? []).map(([id, image]) => [id, image.key]));
 
-  const errors: FieldErrors = {};
+  const currentTheme = savedTheme ?? DEFAULT_THEME;
+  const currentBackground = currentTheme.settings.background;
+
+  const { theme, errors } = readThemeForm(form, currentTheme);
   const checkUpload = async (field: string, errorKey: string): Promise<CheckedImage | null> => {
     const file = form.get(field);
     if (!(file instanceof File) || file.size === 0) return null;
@@ -126,6 +133,7 @@ export async function action({ request, context }: Route.ActionArgs) {
     errors[errorKey] = [checked.error];
     return null;
   };
+  const background = await checkUpload("background", "background");
   const avatar = await checkUpload("avatar", "avatar");
   const uploads: { id: string; image: CheckedImage }[] = [];
   for (const [i, block] of payload.blocks.entries()) {
@@ -143,7 +151,7 @@ export async function action({ request, context }: Route.ActionArgs) {
   if (!parsed.success) {
     for (const issue of parsed.error.issues) (errors[fieldName(issue.path)] ??= []).push(issue.message);
   }
-  if (!parsed.success || Object.keys(errors).length > 0) return { ...rejected(errors), values: payload };
+  if (!parsed.success || !theme || Object.keys(errors).length > 0) return { ...rejected(errors), values: payload };
 
   const bucket = env.MEDIA;
   const added: string[] = [];
@@ -153,12 +161,18 @@ export async function action({ request, context }: Route.ActionArgs) {
     return key;
   };
   let sections: Section[];
+  let backgroundKey: string | undefined;
   try {
     const avatarKey = avatar ? await upload("avatars", avatar) : draftKey;
     const imageKeys = new Map(currentImages);
     for (const { id, image } of uploads) imageKeys.set(id, await upload("blocks", image));
     sections = Sections.parse(toSections(payload, avatarKey, (id) => imageKeys.get(id)));
-    await savePageSections(db, studioId, "", sections);
+    backgroundKey = background ? await upload("backgrounds", background) : form.has("removeBackground") ? undefined : currentBackground?.key;
+    const { themeKey, dim, ...choices } = theme;
+    await saveHome(db, studioId, {
+      sections,
+      theme: { themeKey, settings: { background: backgroundKey ? { key: backgroundKey, dim } : undefined, ...choices } },
+    });
   } catch (error) {
     await Promise.all(added.map((key) => deleteImage(bucket, key)));
     throw error;
@@ -169,8 +183,9 @@ export async function action({ request, context }: Route.ActionArgs) {
   await purgePublicPage(request.url);
   // Replaced, removed, or gone with their block. Last, so that neither the saved page nor the cached one
   // points at a deleted object.
-  const used = new Set(pageImageKeys(sections));
-  await Promise.all(pageImageKeys(page.sections).filter((key) => !used.has(key)).map((key) => deleteImage(bucket, key)));
+  const used = new Set([...pageImageKeys(sections), backgroundKey]);
+  const before = [...pageImageKeys(page.sections), ...(currentBackground ? [currentBackground.key] : [])];
+  await Promise.all(before.filter((key) => !used.has(key)).map((key) => deleteImage(bucket, key)));
   return saved();
 }
 
@@ -217,6 +232,54 @@ const rowSelector = (id: string, inner: string) => `[data-row="${CSS.escape(id)}
 // The first input of an open row, or what a row without one starts with.
 const FIRST_FIELD = ":is(input:not([type=file]), textarea, [data-first])";
 
+type Tab = "content" | "design";
+const TABS: { tab: Tab; label: string }[] = [
+  { tab: "content", label: "内容" },
+  { tab: "design", label: "デザイン" },
+];
+const tabOf = (field: string): Tab => (isDesignField(field) ? "design" : "content");
+const hasErrorsOn = (errors: FieldErrors, tab: Tab) => Object.keys(errors).some((field) => tabOf(field) === tab);
+// Where a failed save leaves the operator: on this tab if it has an error, else on the one that does.
+function tabToFix(errors: FieldErrors, current: Tab): Tab {
+  if (hasErrorsOn(errors, current)) return current;
+  return TABS.find(({ tab }) => hasErrorsOn(errors, tab))?.tab ?? current;
+}
+
+function Tabs({ current, errors, onChange }: { current: Tab; errors: FieldErrors; onChange: (tab: Tab) => void }) {
+  const onKeyDown = (event: KeyboardEvent<HTMLElement>) => {
+    if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+    event.preventDefault();
+    // Two tabs, so either arrow leads to the other one.
+    const next = TABS.find(({ tab }) => tab !== current)!.tab;
+    onChange(next);
+    document.getElementById(`tab-${next}`)!.focus();
+  };
+  return (
+    <div role="tablist" aria-label="編集する対象" onKeyDown={onKeyDown} className="flex gap-4 sm:gap-6">
+      {TABS.map(({ tab, label }) => (
+        <button
+          key={tab}
+          id={`tab-${tab}`}
+          type="button"
+          role="tab"
+          aria-selected={tab === current}
+          aria-controls={`panel-${tab}`}
+          tabIndex={tab === current ? 0 : -1}
+          onClick={() => onChange(tab)}
+          className={`relative min-h-10 cursor-pointer border-b-[3px] text-lg font-bold ${tab === current ? "border-[#111111]" : "border-transparent text-[#666666] hover:text-[#111111]"} ${focusRing}`}
+        >
+          {label}
+          {hasErrorsOn(errors, tab) ? (
+            <span className="absolute top-1.5 -right-2.5 size-2 rounded-full bg-[#C2341F]">
+              <span className="sr-only">（エラーあり）</span>
+            </span>
+          ) : null}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 export default function AdminIndex({ loaderData, actionData }: Route.ComponentProps) {
   const [state, setState] = useState<Editing>(() => startEditing((actionData && "values" in actionData ? actionData.values : null) ?? loaderData.initial));
   const avatar = useImagePick(resizeAvatar);
@@ -230,6 +293,9 @@ export default function AdminIndex({ loaderData, actionData }: Route.ComponentPr
   });
   const errors: FieldErrors = actionData?.errors ?? {};
   const [open, setOpen] = useState<Set<string>>(() => new Set(erroredRows(state, errors)));
+  const design = useDesign(loaderData.theme);
+  const startsOnDesign = new URLSearchParams(useLocation().search).get("tab") === "design";
+  const [tab, setTab] = useState<Tab>(() => tabToFix(errors, startsOnDesign ? "design" : "content"));
   const navigation = useNavigation();
   const saving = navigation.state !== "idle";
   useFlash(actionData?.flash);
@@ -243,13 +309,15 @@ export default function AdminIndex({ loaderData, actionData }: Route.ComponentPr
       return next;
     });
 
-  // A save result opens the rows it flagged and drops the files that were just stored.
+  // A save result opens the tab and the rows it flagged, and drops the files that were just stored.
   useEffect(() => {
     if (!actionData) return;
     const flagged = erroredRows(state, errors);
     setOpen((current) => (flagged.every((id) => current.has(id)) ? current : new Set([...current, ...flagged])));
+    setTab((current) => tabToFix(errors, current));
     if (actionData.ok) {
       avatar.clear();
+      design.settle();
       Object.keys(images.picked).forEach(images.unpick);
     }
   }, [actionData]);
@@ -299,7 +367,8 @@ export default function AdminIndex({ loaderData, actionData }: Route.ComponentPr
   };
 
   const draft: EditorState = { ...state, sns: state.sns.map(({ id, ...account }) => account) };
-  const dirty = pendingFile !== null || Object.keys(images.picked).length > 0 || fingerprint(state) !== fingerprint(startEditing(loaderData.initial));
+  const dirty = design.dirty || pendingFile !== null || Object.keys(images.picked).length > 0 || fingerprint(state) !== fingerprint(startEditing(loaderData.initial));
+  useLeaveGuard(dirty);
 
   const avatarSrc = pendingFile?.url ?? (state.removeAvatar ? null : undefined);
   const shownAvatar = avatarSrc !== undefined ? avatarSrc : loaderData.avatarKey ? mediaPath(loaderData.avatarKey) : null;
@@ -318,33 +387,43 @@ export default function AdminIndex({ loaderData, actionData }: Route.ComponentPr
       .map((block) => keyedBlock(storedBlock(block), (id) => (images.picked[id] ? "" : loaderData.images[id]?.key))),
   };
   const imageSrcs = Object.fromEntries(Object.entries(images.picked).map(([id, { url }]) => [id, url]));
-  const theme = THEMES[loaderData.theme.themeKey];
+  const theme = THEMES[design.theme.themeKey];
   // Only against the plain page color. Over a background image the preview is the judge.
   const hardToRead =
-    !loaderData.theme.settings.background && state.textColor !== undefined && contrast(state.textColor, theme.background) < 3;
+    !design.background && state.textColor !== undefined && contrast(state.textColor, theme.background) < 3;
   const previewSns = {
     type: "sns" as const,
     accounts: state.sns.filter((a) => a.url),
   };
+  const previewSections = [previewProfile, previewBlocks, previewSns];
 
   return (
     <Form method="post" encType="multipart/form-data" noValidate className="flex flex-col gap-6">
       <input type="hidden" name="payload" value={JSON.stringify(draft)} />
       <ImageUploads picked={images.picked} field={imageField} />
 
-      <PageHeader title="ページ" dirty={dirty} saving={saving} disabled={avatar.resizing || images.resizing} />
+      <PageHeader dirty={dirty} saving={saving} disabled={avatar.resizing || images.resizing || design.resizing}>
+        <h1 className="sr-only">編集</h1>
+        <Tabs current={tab} errors={errors} onChange={setTab} />
+      </PageHeader>
 
       <WithPreview
         preview={
           <PreviewFrame
-            theme={loaderData.theme}
-            sections={[previewProfile, previewBlocks, previewSns]}
+            theme={design.theme}
+            background={design.background}
+            sections={previewSections}
             avatarSrc={avatarSrc}
             imageSrcs={imageSrcs}
           />
         }
       >
-        <div className="flex flex-col gap-4">
+        <div role="tabpanel" id="panel-design" aria-labelledby="tab-design" hidden={tab !== "design"}>
+          <PickedImageSrcs value={imageSrcs}>
+            <DesignTab design={design} sections={previewSections} avatarSrc={avatarSrc} visible={tab === "design"} errors={errors} />
+          </PickedImageSrcs>
+        </div>
+        <div role="tabpanel" id="panel-content" aria-labelledby="tab-content" hidden={tab !== "content"} className="flex flex-col gap-4">
           <Card id="h-profile" title="基本情報">
             <ImagePicker
               id="avatar"
@@ -376,7 +455,7 @@ export default function AdminIndex({ loaderData, actionData }: Route.ComponentPr
               label="文字の色"
               name="文字の色"
               color={state.textColor}
-              defaultColor={loaderData.theme.settings.background ? "#ffffff" : theme.textDefault}
+              defaultColor={design.background ? "#ffffff" : theme.textDefault}
               warning={hardToRead ? "文字の色が背景に近く、読みにくくなります" : undefined}
               errors={errors.textColor}
               onChange={(textColor) => patch({ textColor })}
@@ -401,7 +480,7 @@ export default function AdminIndex({ loaderData, actionData }: Route.ComponentPr
                     expanded={open.has(block.id)}
                     errors={errors}
                     theme={theme}
-                    linkLook={(color) => linkLook(color, loaderData.theme.themeKey, loaderData.theme.settings.buttonFill)}
+                    linkLook={(color) => linkLook(color, design.theme.themeKey, design.theme.settings.buttonFill)}
                     image={imageSlot}
                     onChange={(next) => setBlock(i, next)}
                     shareColors={shared && (() => patch({ blocks: shared }))}

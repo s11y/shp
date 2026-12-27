@@ -92,14 +92,16 @@ export async function savePageSections(
   slug: string,
   sections: Section[],
 ): Promise<Page | null> {
-  const validated = Sections.parse(sections);
-  const [row] = await db
-    .update(schema.pages)
-    .set({ sections: validated })
-    .where(and(eq(schema.pages.studioId, studioId), eq(schema.pages.slug, slug)))
-    .returning();
+  const [row] = await updateSections(db, studioId, slug, sections);
   return row ? toPage(row) : null;
 }
+
+const updateSections = (db: Db, studioId: string, slug: string, sections: Section[]) =>
+  db
+    .update(schema.pages)
+    .set({ sections: Sections.parse(sections) })
+    .where(and(eq(schema.pages.studioId, studioId), eq(schema.pages.slug, slug)))
+    .returning();
 
 export async function getThemeSettings(db: Db, studioId: string): Promise<ThemeRecord | null> {
   const [row] = await db
@@ -115,15 +117,24 @@ export async function saveThemeSettings(
   studioId: string,
   input: ThemeChoice,
 ): Promise<ThemeRecord> {
+  await upsertTheme(db, studioId, input);
+  return { studioId, ...ThemeChoice.parse(input) };
+}
+
+function upsertTheme(db: Db, studioId: string, input: ThemeChoice) {
   const { themeKey, settings } = ThemeChoice.parse(input);
-  await db
+  return db
     .insert(schema.themesSettings)
     .values({ studioId, themeKey, settings })
     .onConflictDoUpdate({
       target: schema.themesSettings.studioId,
       set: { themeKey, settings },
     });
-  return { studioId, themeKey, settings };
+}
+
+// What one save of the editor stores. D1 runs a batch as one transaction, so it is both or neither.
+export async function saveHome(db: Db, studioId: string, { sections, theme }: { sections: Section[]; theme: ThemeChoice }): Promise<void> {
+  await db.batch([updateSections(db, studioId, "", sections), upsertTheme(db, studioId, theme)]);
 }
 
 export function deriveHandle(name: string): string {
