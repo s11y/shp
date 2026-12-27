@@ -18,6 +18,7 @@ import {
   isDrawable,
   keyedBlock,
   storedBlock,
+  withSharedColors,
   type EditorBlock,
 } from "../admin/blocks";
 import { ColorField } from "../admin/color-field";
@@ -389,23 +390,27 @@ export default function AdminIndex({ loaderData, actionData }: Route.ComponentPr
           >
             {state.blocks.length === 0 ? <p className="m-0 text-[13px] text-[#666666]">コンテンツはまだありません。</p> : null}
             <ol className="m-0 flex list-none flex-col gap-3 p-0">
-              {state.blocks.map((block, i) => (
-                <BlockRow
-                  key={block.id}
-                  block={block}
-                  index={i}
-                  count={state.blocks.length}
-                  expanded={open.has(block.id)}
-                  errors={errors}
-                  theme={theme}
-                  linkLook={(color) => linkLook(color, loaderData.theme.themeKey, loaderData.theme.settings.buttonFill)}
-                  image={imageSlot}
-                  onChange={(next) => setBlock(i, next)}
-                  onMove={(to) => moveBlock(i, to)}
-                  onToggle={() => toggleRow(block.id)}
-                  onRemove={() => removeBlock(i)}
-                />
-              ))}
+              {state.blocks.map((block, i) => {
+                const shared = block.kind === "link" ? withSharedColors(state.blocks, block) : undefined;
+                return (
+                  <BlockRow
+                    key={block.id}
+                    block={block}
+                    index={i}
+                    count={state.blocks.length}
+                    expanded={open.has(block.id)}
+                    errors={errors}
+                    theme={theme}
+                    linkLook={(color) => linkLook(color, loaderData.theme.themeKey, loaderData.theme.settings.buttonFill)}
+                    image={imageSlot}
+                    onChange={(next) => setBlock(i, next)}
+                    shareColors={shared && (() => patch({ blocks: shared }))}
+                    onMove={(to) => moveBlock(i, to)}
+                    onToggle={() => toggleRow(block.id)}
+                    onRemove={() => removeBlock(i)}
+                  />
+                );
+              })}
             </ol>
           </Card>
 

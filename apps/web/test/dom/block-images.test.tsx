@@ -69,6 +69,7 @@ afterEach(() => {
 describe("画像付きボタンの編集", () => {
   it("画像を選ぶと行とプレビューに出て、閉じてもそのブロックの欄で送る", async () => {
     await click(`${row("blog")} [data-edit]`);
+    await click(`${row("blog")} [data-add-option="image"]`);
     expect(document.querySelector('[role="radiogroup"]')).toBeNull();
     await choose("blog", "photo.png");
 
@@ -89,6 +90,7 @@ describe("画像付きボタンの編集", () => {
 
   it("選び直すと前の URL を解放し、削除すると画像なしに戻る", async () => {
     await click(`${row("blog")} [data-edit]`);
+    await click(`${row("blog")} [data-add-option="image"]`);
     await choose("blog", "first.png");
     const first = previewImage("blog")!.getAttribute("src");
     await choose("blog", "second.png");
@@ -110,6 +112,9 @@ describe("画像付きボタンの編集", () => {
     expect(payloadImage("shop")).toBeUndefined();
     expect(previewImage("shop")).toBeNull();
     expect(dirty()).toBe(true);
+    // Closing the row keeps the way back.
+    await click(`${row("shop")} [data-edit]`);
+    await click(`${row("shop")} [data-edit]`);
     await click('[aria-label="ショップの画像を元に戻す"]');
     expect(payloadImage("shop")).toEqual({ layout: "card" });
     expect(dirty()).toBe(false);
@@ -124,6 +129,7 @@ describe("画像付きボタンの編集", () => {
 
   it("ブロックを削除すると、選んだ画像も送らない", async () => {
     await click(`${row("blog")} [data-edit]`);
+    await click(`${row("blog")} [data-add-option="image"]`);
     await choose("blog", "photo.png");
     await click('[aria-label="ブログを削除"]');
     expect(uploads()).toEqual([]);
@@ -132,6 +138,7 @@ describe("画像付きボタンの編集", () => {
 
   it("画面を離れると URL を解放する", async () => {
     await click(`${row("blog")} [data-edit]`);
+    await click(`${row("blog")} [data-add-option="image"]`);
     await choose("blog", "photo.png");
     const url = previewImage("blog")!.getAttribute("src");
     act(() => root.unmount());
