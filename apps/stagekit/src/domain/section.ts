@@ -21,6 +21,8 @@ export const ProfileSection = z.object({
   bio: z.string().max(1000, "紹介文は 1000 文字以内で入力してください"),
   // Name, bio and the theme's profile labels. Unset is the theme's own colors.
   textColor: HexColor.optional(),
+  // The browser tab, search results and shared links. Unset is the display name.
+  pageTitle: z.string().min(1).max(100, "ページタイトルは 100 文字以内で入力してください").optional(),
 });
 
 const BlockId = z.string().min(1);

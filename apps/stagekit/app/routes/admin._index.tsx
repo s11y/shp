@@ -41,13 +41,14 @@ import { linkLook } from "../themes/page-vars";
 import type { Route } from "./+types/admin._index";
 
 type SnsRow = { platform: SnsPlatform; url: string; openInBrowser?: boolean };
-type EditorState = { displayName: string; bio: string; textColor?: string; blocks: EditorBlock[]; sns: SnsRow[]; removeAvatar: boolean };
+type EditorState = { displayName: string; bio: string; textColor?: string; pageTitle?: string; blocks: EditorBlock[]; sns: SnsRow[]; removeAvatar: boolean };
 
 // Loose shape only. The domain schemas (Sections) do the real validation.
 const Payload = z.object({
   displayName: z.string(),
   bio: z.string(),
   textColor: z.string().optional(),
+  pageTitle: z.string().optional(),
   blocks: z.array(DraftBlock),
   sns: z.array(z.object({ platform: SnsPlatform, url: z.string(), openInBrowser: z.boolean().optional() })),
   removeAvatar: z.boolean(),
@@ -66,7 +67,14 @@ const PENDING_KEY = "blocks/00000000-0000-0000-0000-000000000000.png";
 
 function toSections(state: EditorState, avatarKey: string | null, keyOf: (id: string) => string | undefined): unknown[] {
   return [
-    { type: "profile", avatarKey, displayName: state.displayName.trim(), bio: state.bio, textColor: state.textColor },
+    {
+      type: "profile",
+      avatarKey,
+      displayName: state.displayName.trim(),
+      bio: state.bio,
+      textColor: state.textColor,
+      pageTitle: state.pageTitle?.trim() || undefined,
+    },
     { type: "blocks", blocks: state.blocks.map((block) => keyedBlock(storedBlock(block), keyOf)) },
     { type: "sns", accounts: state.sns.map((a) => ({ ...a, url: a.url.trim() })) },
   ];
@@ -95,10 +103,12 @@ export async function loader({ request, context }: Route.LoaderArgs) {
       displayName: profile?.displayName ?? "",
       bio: profile?.bio ?? "",
       textColor: profile?.textColor,
+      pageTitle: profile?.pageTitle,
       blocks: blocks.map(editorBlock),
       sns: pick(sections, "sns")?.accounts ?? [],
       removeAvatar: false,
     } satisfies EditorState,
+    host: new URL(request.url).host,
     theme: theme ? { themeKey: theme.themeKey, settings: theme.settings } : DEFAULT_THEME,
   };
 }
@@ -205,6 +215,7 @@ const fingerprint = (s: Editing) =>
       s.displayName.trim(),
       s.bio,
       s.textColor,
+      s.pageTitle?.trim() || undefined,
       s.removeAvatar,
       s.blocks.map(storedBlock),
       s.sns.map((a) => [a.platform, a.url.trim(), a.openInBrowser]),
@@ -459,6 +470,14 @@ export default function AdminIndex({ loaderData, actionData }: Route.ComponentPr
               warning={hardToRead ? "文字の色が背景に近く、読みにくくなります" : undefined}
               errors={errors.textColor}
               onChange={(textColor) => patch({ textColor })}
+            />
+            <Field
+              name="pageTitle"
+              label="ページタイトル"
+              placeholder={state.displayName.trim() || loaderData.host}
+              value={state.pageTitle ?? ""}
+              onChange={(e) => patch({ pageTitle: e.target.value })}
+              errors={errors.pageTitle}
             />
           </Card>
 
