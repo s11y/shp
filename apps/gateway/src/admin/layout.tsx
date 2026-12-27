@@ -19,7 +19,7 @@ nav{order:3;display:flex;flex-wrap:wrap;gap:2px;width:100%}
 .nav-item svg{flex:none}
 .side-end{margin-left:auto;display:flex;flex-direction:column}
 .me{display:none;padding:0 10px;font-size:12px;color:#666666;overflow-wrap:anywhere}
-.side-end form{margin:0}
+form{margin:0}
 main{flex:1;min-width:0;padding:24px 16px 48px}
 .page{display:flex;flex-direction:column;gap:20px;max-width:768px;margin:0 auto}
 .page.narrow{max-width:576px}
@@ -87,6 +87,9 @@ nav{order:0;width:auto;flex-direction:column;flex-wrap:nowrap}
 .me{display:block}
 main{padding:28px 32px 48px}
 .item{flex-direction:row;align-items:center;gap:16px}
+/* An open form goes below the member, across the whole row. */
+.item:has(details[open]){flex-wrap:wrap}
+.item:has(details[open]) .acts{flex-basis:100%}
 }
 `;
 
