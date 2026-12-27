@@ -297,7 +297,7 @@ export default function AdminTheme({ loaderData, actionData }: Route.ComponentPr
           </fieldset>
 
           <div className="mt-3 flex min-h-8 flex-wrap items-center justify-between gap-x-3">
-            <h2 className="text-[13px] font-semibold text-[#555555]">細かく変える（変えなくても使えます）</h2>
+            <h2 className="text-[13px] font-semibold text-[#555555]">カスタマイズ</h2>
             {font || buttonShape || buttonFill ? (
               <button type="button" className={textButton} onClick={resetTuning}>
                 フォントとボタンを標準に戻す
