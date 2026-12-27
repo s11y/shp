@@ -246,7 +246,13 @@ export default function AdminTheme({ loaderData, actionData }: Route.ComponentPr
     setRemoving(false);
   }, [actionData]);
 
+  const removeBackground = () => {
+    image.clear();
+    setRemoving(Boolean(savedBackground));
+  };
+
   const resetTuning = () => {
+    removeBackground();
     setFont(undefined);
     setButtonShape(undefined);
     setButtonFill(undefined);
@@ -298,9 +304,9 @@ export default function AdminTheme({ loaderData, actionData }: Route.ComponentPr
 
           <div className="mt-3 flex min-h-8 flex-wrap items-center justify-between gap-x-3">
             <h2 className="text-[13px] font-semibold text-[#555555]">カスタマイズ</h2>
-            {font || buttonShape || buttonFill ? (
+            {font || buttonShape || buttonFill || imageSrc ? (
               <button type="button" className={textButton} onClick={resetTuning}>
-                フォントとボタンを標準に戻す
+                初期設定に戻す
               </button>
             ) : null}
           </div>
@@ -365,10 +371,7 @@ export default function AdminTheme({ loaderData, actionData }: Route.ComponentPr
                   imageSrc
                     ? {
                         kind: "remove",
-                        onClick: () => {
-                          image.clear();
-                          setRemoving(Boolean(savedBackground));
-                        },
+                        onClick: removeBackground,
                       }
                     : removing
                       ? { kind: "undo", onClick: () => setRemoving(false) }

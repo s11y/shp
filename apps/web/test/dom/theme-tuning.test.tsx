@@ -1,14 +1,15 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { createRoutesStub } from "react-router";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import AdminTheme from "../../app/routes/admin.theme";
 import { FlashProvider } from "../../app/admin/flash";
-import { DEFAULT_THEME } from "../../src/domain/theme";
+import { DEFAULT_THEME, type ThemeChoice } from "../../src/domain/theme";
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 
 let root: Root;
+let theme: ThemeChoice;
 const Stub = createRoutesStub([
   {
     path: "/admin/theme",
@@ -18,7 +19,7 @@ const Stub = createRoutesStub([
       </FlashProvider>
     ),
     HydrateFallback: () => null,
-    loader: () => ({ sections: [], theme: DEFAULT_THEME }),
+    loader: () => ({ sections: [], theme }),
     action: () => ({ ok: false, errors: { background: ["画像が大きすぎます"] } }),
   },
 ]);
@@ -27,12 +28,13 @@ const row = (title: string) => [...document.querySelectorAll("details")].find((d
 const summary = (title: string) => row(title).querySelector("summary")!.textContent;
 const click = (el: Element) => act(async () => (el as HTMLElement).click());
 const radio = (name: string, value: string) => document.querySelector(`input[name="${name}"][value="${value}"]`)!;
-const resetButton = () => [...document.querySelectorAll("button")].find((b) => b.textContent === "フォントとボタンを標準に戻す");
+const resetButton = () => [...document.querySelectorAll("button")].find((b) => b.textContent === "初期設定に戻す");
 
-beforeEach(async () => {
+const open = async (saved: ThemeChoice) => {
+  theme = saved;
   root = createRoot(document.body.appendChild(document.createElement("div")));
   await act(async () => root.render(<Stub initialEntries={["/admin/theme"]} />));
-});
+};
 
 afterEach(() => {
   act(() => root.unmount());
@@ -40,7 +42,8 @@ afterEach(() => {
 });
 
 describe("テーマの細かい設定", () => {
-  it("はじめは畳まれ、いまの値だけを示す", () => {
+  it("はじめは畳まれ、いまの値だけを示す", async () => {
+    await open(DEFAULT_THEME);
     expect(["フォント", "ボタン", "背景画像"].map((title) => row(title).open)).toEqual([false, false, false]);
     expect(summary("フォント")).toBe("フォントテーマの標準");
     expect(summary("ボタン")).toBe("ボタンテーマの標準");
@@ -48,7 +51,8 @@ describe("テーマの細かい設定", () => {
     expect(resetButton()).toBeUndefined();
   });
 
-  it("選んだ値を行に示し、まとめて標準に戻せる", async () => {
+  it("選んだ値を行に示し、まとめて初期設定に戻せる", async () => {
+    await open(DEFAULT_THEME);
     await click(radio("font", "klee-one"));
     await click(radio("buttonShape", "square"));
     await click(radio("buttonFill", "outline"));
@@ -62,7 +66,20 @@ describe("テーマの細かい設定", () => {
     expect(["font", "buttonShape", "buttonFill"].map((name) => sent.get(name))).toEqual(["", "", ""]);
   });
 
+  it("保存済みの背景画像も初期設定に戻す。テーマは変えない", async () => {
+    const key = "backgrounds/00000000-0000-0000-0000-000000000000.png";
+    await open({ themeKey: "pop", settings: { background: { key, dim: 30 } } });
+    expect(summary("背景画像")).toBe("背景画像あり");
+
+    await click(resetButton()!);
+    expect(summary("背景画像")).toBe("背景画像なし");
+    expect(resetButton()).toBeUndefined();
+    const sent = new FormData(document.querySelector("form")!);
+    expect([sent.get("themeKey"), sent.get("removeBackground")]).toEqual(["pop", "1"]);
+  });
+
   it("エラーのある設定は開いて示す", async () => {
+    await open(DEFAULT_THEME);
     await click(document.querySelector('button[type="submit"]')!);
     expect(row("背景画像").open).toBe(true);
     expect(row("背景画像").textContent).toContain("画像が大きすぎます");
