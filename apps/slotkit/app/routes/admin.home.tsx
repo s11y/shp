@@ -2,7 +2,7 @@ import { Form, Link } from "react-router";
 import { requireHost } from "../../src/host";
 import { cancelBookingAsHost, listCalendars, listPages, listPolls, upcomingBookings } from "../../src/store";
 import { formatRange, formatDate, formatTime } from "../../src/time";
-import { CopyButton, Place } from "../ui";
+import { Card, CopyButton, Place } from "../ui";
 import type { Route } from "./+types/admin.home";
 
 export async function loader({ request, context: { env } }: Route.LoaderArgs) {
@@ -22,17 +22,14 @@ export async function action({ request, context: { env } }: Route.ActionArgs) {
 export default function AdminHome({ loaderData: d }: Route.ComponentProps) {
   return (
     <>
+      <h1>予定</h1>
       {d.brokenCalendars.length > 0 && (
-        <p className="notice warn">「{d.brokenCalendars.join("」「")}」を読み込めていません。前回読み込めた予定で空きを計算しています。<Link to="/admin/calendars">確認する</Link></p>
+        <p className="notice error">「{d.brokenCalendars.join("」「")}」を読み込めていません。前回読み込めた予定で空きを計算しています。<Link to="/admin/calendars">確認する</Link></p>
       )}
       {!d.hasCalendar && (
         <p className="notice">普段のカレンダーをつなぐと、予定が入っている時間を自動で外せます。<Link to="/admin/calendars">カレンダーをつなぐ</Link></p>
       )}
-      <section>
-        <div className="section-head">
-          <div><h2>予約ページ</h2><p className="hint">空いている時間から、相手が選んでその場で決まります</p></div>
-          <Link className="button primary" to="/admin/pages/new">予約ページを作る</Link>
-        </div>
+      <Card title="予約ページ" hint="空いている時間から、相手が選んでその場で決まります" action={<Link className="button" to="/admin/pages/new">予約ページを作る</Link>}>
         {d.pages.length === 0 ? <p className="empty">1つ作ると、同じリンクを何度でも送れます。</p> : (
           <ul className="rows">
             {d.pages.map((p) => (
@@ -43,12 +40,8 @@ export default function AdminHome({ loaderData: d }: Route.ComponentProps) {
             ))}
           </ul>
         )}
-      </section>
-      <section>
-        <div className="section-head">
-          <div><h2>候補を出して聞く</h2><p className="hint">複数人の都合を ○ △ × で集めて、あなたが決めます</p></div>
-          <Link className="button primary" to="/admin/polls/new">候補を出す</Link>
-        </div>
+      </Card>
+      <Card title="候補を出して聞く" hint="複数人の都合を ○ △ × で集めて、あなたが決めます" action={<Link className="button" to="/admin/polls/new">候補を出す</Link>}>
         {d.polls.length === 0 ? <p className="empty">3人以上の打ち合わせや、飲み会の日程に向いています。</p> : (
           <ul className="rows">
             {d.polls.map((p) => (
@@ -62,9 +55,8 @@ export default function AdminHome({ loaderData: d }: Route.ComponentProps) {
             ))}
           </ul>
         )}
-      </section>
-      <section>
-        <h2>これからの予定</h2>
+      </Card>
+      <Card title="これからの予定">
         {d.bookings.length === 0 ? <p className="empty">決まった予定がここに並びます。</p> : (
           <ul className="rows">
             {d.bookings.map((b) => (
@@ -82,7 +74,7 @@ export default function AdminHome({ loaderData: d }: Route.ComponentProps) {
             ))}
           </ul>
         )}
-      </section>
+      </Card>
     </>
   );
 }

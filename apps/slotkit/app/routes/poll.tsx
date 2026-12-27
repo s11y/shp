@@ -61,7 +61,7 @@ const VOTES = [["yes", "○", "参加できる"], ["maybe", "△", "調整でき
 export default function PollPage({ loaderData: p, actionData }: Route.ComponentProps) {
   const sending = useNavigation().state !== "idle";
   return (
-    <main className="narrow">
+    <main className="guest narrow">
       <title>{`${p.title} | ${p.hostName}`}</title>
       <header className="page-head">
         <p className="eyebrow">{p.hostName}さんからの日程調整</p>
@@ -71,12 +71,12 @@ export default function PollPage({ loaderData: p, actionData }: Route.ComponentP
       </header>
       {p.decided ? (
         <>
-          <div className="ticket"><span>この日時に決まりました</span><strong>{formatRange(p.decided)}</strong></div>
+          <div className="card ticket"><span>この日時に決まりました</span><strong>{formatRange(p.decided)}</strong></div>
           <AddToCalendar event={{ ...p.decided, title: p.title, location: p.location, description: "" }} icsPath={`/p/${p.id}/event.ics`} />
         </>
       ) : (
         <Form method="post" className="stack">
-          <ul className="options">
+          <ul className="card options">
             {p.options.map((o) => (
               <li key={o.start}>
                 <fieldset>

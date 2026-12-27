@@ -5,7 +5,7 @@ import { requireHost } from "../../src/host";
 import { DEFAULT_RULES, openSlots, Rules, slotsAsText } from "../../src/slots";
 import { deletePage, loadBusy, pageById, savePage, type BookingPageInput } from "../../src/store";
 import { HoursEditor } from "../hours-editor";
-import { CopyButton, ErrorNote, Field } from "../ui";
+import { Card, CopyButton, ErrorNote, Field, SavedToast } from "../ui";
 import type { Route } from "./+types/admin.page";
 
 const NEW: BookingPageInput = { slug: "", title: "", description: "", location: "", rules: DEFAULT_RULES, isOpen: true };
@@ -57,41 +57,45 @@ export default function EditPage({ loaderData: { page, freeText }, actionData, p
   const isNew = params.id === "new";
   return (
     <>
-      <p><Link to="/admin">← 戻る</Link></p>
-      <div className="section-head">
-        <h1>{isNew ? "予約ページを作る" : page.title}</h1>
-        {!isNew && (
-          <div className="actions">
-            <CopyButton primary label="リンクをコピー" path={`/b/${page.slug}`} />
-            {freeText && <CopyButton label="空き時間を文章でコピー" text={freeText} />}
-            <a className="button" href={`/b/${page.slug}`} target="_blank" rel="noreferrer">相手の画面を見る</a>
-          </div>
-        )}
-      </div>
-      <Form method="post" className="card stack" key={params.id}>
-        <Field label="タイトル" hint="相手に見えます"><input name="title" required maxLength={80} defaultValue={page.title} placeholder="30分オンライン相談" /></Field>
-        <Field label="場所" hint="会議の URL か、住所や電話番号。会議の URL は、予定が決まるまで相手に見えません"><input name="location" maxLength={300} defaultValue={page.location} placeholder="https://meet.google.com/…" /></Field>
-        <Field label="説明（任意）"><textarea name="description" rows={3} maxLength={1000} defaultValue={page.description} /></Field>
-        <HoursEditor initial={page.rules.hours} />
-        <div className="grid">
-          <Field label="1回の長さ"><select name="durationMin" defaultValue={page.rules.durationMin}>{options([[15, "15分"], [30, "30分"], [45, "45分"], [60, "60分"], [90, "90分"], [120, "120分"]])}</select></Field>
-          <Field label="前後に空ける時間"><select name="bufferMin" defaultValue={page.rules.bufferMin}>{options([[0, "なし"], [10, "10分"], [15, "15分"], [30, "30分"], [60, "60分"]])}</select></Field>
-          <Field label="締め切り"><select name="noticeHours" defaultValue={page.rules.noticeHours}>{options([[0, "直前まで"], [1, "1時間前"], [4, "4時間前"], [24, "1日前"], [48, "2日前"], [72, "3日前"], [168, "1週間前"]])}</select></Field>
-          <Field label="受け付ける範囲"><select name="horizonDays" defaultValue={page.rules.horizonDays}>{options([[7, "1週間先まで"], [14, "2週間先まで"], [21, "3週間先まで"], [30, "30日先まで"], [60, "60日先まで"]])}</select></Field>
-        </div>
-        <Field label="リンクの文字" hint="/b/ のあとに続く文字です。空なら自動で決めます"><input name="slug" maxLength={40} defaultValue={page.slug} placeholder="soudan" autoCapitalize="none" /></Field>
-        <label className="check"><input type="checkbox" name="isOpen" defaultChecked={page.isOpen} />予約を受け付ける</label>
+      <Link to="/admin" className="back">← 予定に戻る</Link>
+      <Form method="post" className="stack" key={params.id}>
+        <header className="page-bar">
+          <h1>{isNew ? "予約ページを作る" : page.title}</h1>
+          <button className="button primary" disabled={sending}>{sending ? "保存しています…" : isNew ? "作成する" : "保存する"}</button>
+        </header>
         <ErrorNote>{actionData?.error}</ErrorNote>
-        <div className="actions">
-          <button className="button primary large" disabled={sending}>{sending ? "保存しています…" : isNew ? "作成する" : "保存する"}</button>
-          {actionData?.saved && !sending && <span role="status" className="success">保存しました</span>}
-        </div>
+        {!isNew && (
+          <Card title="相手に送る">
+            <div className="actions">
+              <CopyButton label="リンクをコピー" path={`/b/${page.slug}`} />
+              {freeText && <CopyButton label="空き時間を文章でコピー" text={freeText} />}
+              <a className="button" href={`/b/${page.slug}`} target="_blank" rel="noreferrer">相手の画面を見る</a>
+            </div>
+          </Card>
+        )}
+        <Card title="基本情報">
+          <Field label="タイトル" hint="相手に見えます"><input name="title" required maxLength={80} defaultValue={page.title} placeholder="30分オンライン相談" /></Field>
+          <Field label="場所" hint="会議の URL か、住所や電話番号。会議の URL は、予定が決まるまで相手に見えません"><input name="location" maxLength={300} defaultValue={page.location} placeholder="https://meet.google.com/…" /></Field>
+          <Field label="説明（任意）"><textarea name="description" rows={3} maxLength={1000} defaultValue={page.description} /></Field>
+          <Field label="リンクの文字" hint="/b/ のあとに続く文字です。空なら自動で決めます"><input name="slug" maxLength={40} defaultValue={page.slug} placeholder="soudan" autoCapitalize="none" /></Field>
+          <label className="check"><input type="checkbox" name="isOpen" defaultChecked={page.isOpen} />予約を受け付ける</label>
+        </Card>
+        <Card title="受け付ける時間">
+          <HoursEditor initial={page.rules.hours} />
+          <div className="grid">
+            <Field label="1回の長さ"><select name="durationMin" defaultValue={page.rules.durationMin}>{options([[15, "15分"], [30, "30分"], [45, "45分"], [60, "60分"], [90, "90分"], [120, "120分"]])}</select></Field>
+            <Field label="前後に空ける時間"><select name="bufferMin" defaultValue={page.rules.bufferMin}>{options([[0, "なし"], [10, "10分"], [15, "15分"], [30, "30分"], [60, "60分"]])}</select></Field>
+            <Field label="締め切り"><select name="noticeHours" defaultValue={page.rules.noticeHours}>{options([[0, "直前まで"], [1, "1時間前"], [4, "4時間前"], [24, "1日前"], [48, "2日前"], [72, "3日前"], [168, "1週間前"]])}</select></Field>
+            <Field label="受け付ける範囲"><select name="horizonDays" defaultValue={page.rules.horizonDays}>{options([[7, "1週間先まで"], [14, "2週間先まで"], [21, "3週間先まで"], [30, "30日先まで"], [60, "60日先まで"]])}</select></Field>
+          </div>
+        </Card>
       </Form>
       {!isNew && (
         <Form method="post" onSubmit={(e) => { if (!confirm("この予約ページを削除しますか？ 決まった予定は残ります。")) e.preventDefault(); }}>
           <button className="button danger" name="intent" value="delete">予約ページを削除する</button>
         </Form>
       )}
+      <SavedToast result={actionData} />
     </>
   );
 }

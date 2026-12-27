@@ -4,7 +4,7 @@ import { parseForm, required } from "../../src/form";
 import { requireHost } from "../../src/host";
 import { addCalendar, listCalendars, removeCalendar } from "../../src/store";
 import { formatDate, formatTime } from "../../src/time";
-import { CopyButton, ErrorNote, Field } from "../ui";
+import { Card, CopyButton, ErrorNote, Field } from "../ui";
 import type { Route } from "./+types/admin.calendars";
 
 export async function loader({ request, context: { env } }: Route.LoaderArgs) {
@@ -35,8 +35,7 @@ export default function Calendars({ loaderData: d, actionData }: Route.Component
   return (
     <>
       <h1>カレンダー連携</h1>
-      <section>
-        <h2>予定が入っている時間を外す</h2>
+      <Card title="予定が入っている時間を外す">
         <p>普段のカレンダーの iCal の URL を登録すると、予定がある時間は候補に出なくなります。相手に予定の中身は見えません。</p>
         {d.calendars.length > 0 && (
           <ul className="rows">
@@ -44,14 +43,14 @@ export default function Calendars({ loaderData: d, actionData }: Route.Component
               <li key={c.id}>
                 <div className="row-main">
                   <strong>{c.name}</strong>
-                  <span className={c.error ? "error" : "hint"}>{c.error ? `${c.error}。${formatDate(c.fetchedAt)} ${formatTime(c.fetchedAt)} に読み込んだ予定を使っています` : `${formatDate(c.fetchedAt)} ${formatTime(c.fetchedAt)} に読み込みました`}</span>
+                  <span className={c.error ? "hint bad" : "hint"}>{c.error ? `${c.error}。${formatDate(c.fetchedAt)} ${formatTime(c.fetchedAt)} に読み込んだ予定を使っています` : `${formatDate(c.fetchedAt)} ${formatTime(c.fetchedAt)} に読み込みました`}</span>
                 </div>
                 <Form method="post" onSubmit={(e) => { if (!confirm("このカレンダーを外しますか？")) e.preventDefault(); }}><button className="button danger" name="remove" value={c.id}>外す</button></Form>
               </li>
             ))}
           </ul>
         )}
-        <Form method="post" className="card stack" key={d.calendars.length}>
+        <Form method="post" className="stack" key={d.calendars.length}>
           <Field label="名前"><input name="name" required maxLength={40} placeholder="仕事用" /></Field>
           <Field label="iCal の URL" hint="Google カレンダーでは、パソコンの「設定」で左のカレンダー名を選び、「iCal 形式の非公開 URL」をコピーします">
             <input name="url" required maxLength={2000} placeholder="https://calendar.google.com/calendar/ical/…/basic.ics" autoCapitalize="none" />
@@ -59,12 +58,11 @@ export default function Calendars({ loaderData: d, actionData }: Route.Component
           <ErrorNote>{actionData && !actionData.ok && actionData.error}</ErrorNote>
           <div><button className="button primary" disabled={sending}>{sending ? "読み込んでいます…" : "つなぐ"}</button></div>
         </Form>
-      </section>
-      <section>
-        <h2>決まった予定を自分のカレンダーに出す</h2>
+      </Card>
+      <Card title="決まった予定を自分のカレンダーに出す">
         <p>この URL をカレンダーアプリの「URL で追加」に登録すると、Slotkit で決まった予定が表示されます。相手の名前と連絡先も含むので、ほかの人には渡さないでください。</p>
         <div><CopyButton label="購読用の URL をコピー" path={d.feed} /></div>
-      </section>
+      </Card>
     </>
   );
 }

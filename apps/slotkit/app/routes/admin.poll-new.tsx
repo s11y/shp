@@ -6,7 +6,7 @@ import { requireHost } from "../../src/host";
 import { overlaps, suggestOptions } from "../../src/slots";
 import { createPoll, loadBusy } from "../../src/store";
 import { clock, DAY, dayOfMonth, formatMonth, formatRange, HOUR, MINUTE, startOfDay, WEEKDAYS, weekday, type Interval } from "../../src/time";
-import { ErrorNote, Field } from "../ui";
+import { Card, ErrorNote, Field } from "../ui";
 import type { Route } from "./+types/admin.poll-new";
 
 const MAX_OPTIONS = 20;
@@ -95,11 +95,17 @@ export default function NewPoll({ loaderData: { now, busy }, actionData }: Route
   const toggle = (start: number) => setOptions(options.includes(start) ? options.filter((o) => o !== start) : [...options, start].sort((a, b) => a - b));
   return (
     <>
-      <p><Link to="/admin">← 戻る</Link></p>
-      <h1>候補を出す</h1>
+      <Link to="/admin" className="back">← 予定に戻る</Link>
       <Form method="post" className="stack">
         <input type="hidden" name="options" value={JSON.stringify(options)} />
-        <div className="card stack">
+        <header className="page-bar">
+          <h1>候補を出す</h1>
+          <button className="button primary" disabled={sending || options.length === 0 || options.length > MAX_OPTIONS}>
+            {options.length === 0 ? "候補を選んでください" : options.length > MAX_OPTIONS ? `候補は${MAX_OPTIONS}個までです` : `${options.length}個の候補でリンクを作る`}
+          </button>
+        </header>
+        <ErrorNote>{actionData?.error}</ErrorNote>
+        <Card title="基本情報">
           <Field label="タイトル" hint="相手に見えます"><input name="title" required maxLength={80} placeholder="キックオフ打ち合わせ" /></Field>
           <div className="grid">
             <Field label="長さ">
@@ -110,21 +116,17 @@ export default function NewPoll({ loaderData: { now, busy }, actionData }: Route
             <Field label="場所（任意）"><input name="location" maxLength={300} placeholder="会議の URL や住所" /></Field>
           </div>
           <Field label="説明（任意）"><textarea name="description" rows={2} maxLength={1000} /></Field>
-        </div>
-        <div className="section-head">
-          <h2>候補の時間</h2>
-          <button type="button" className="button" onClick={() => setOptions(suggestOptions(durationMin, busy, now))}>空いている時間から5つ選ぶ</button>
-        </div>
-        <WeekGrid now={now} busy={busy} durationMin={durationMin} options={options} onToggle={toggle} />
-        <ul className="chips" aria-label="選んだ候補">
-          {options.map((start) => (
-            <li key={start}><button type="button" className="chip" onClick={() => toggle(start)}>{formatRange({ start, end: start + durationMin * MINUTE })}<span aria-label="外す">×</span></button></li>
-          ))}
-        </ul>
-        <ErrorNote>{actionData?.error}</ErrorNote>
-        <button className="button primary large" disabled={sending || options.length === 0 || options.length > MAX_OPTIONS}>
-          {options.length === 0 ? "候補を選んでください" : options.length > MAX_OPTIONS ? `候補は${MAX_OPTIONS}個までです` : `${options.length}個の候補でリンクを作る`}
-        </button>
+        </Card>
+        <Card title="候補の時間" action={<button type="button" className="button" onClick={() => setOptions(suggestOptions(durationMin, busy, now))}>空いている時間から5つ選ぶ</button>}>
+          {options.length > 0 && (
+            <ul className="chips" aria-label="選んだ候補">
+              {options.map((start) => (
+                <li key={start}><button type="button" className="chip" onClick={() => toggle(start)}>{formatRange({ start, end: start + durationMin * MINUTE })}<span aria-label="外す">×</span></button></li>
+              ))}
+            </ul>
+          )}
+          <WeekGrid now={now} busy={busy} durationMin={durationMin} options={options} onToggle={toggle} />
+        </Card>
       </Form>
     </>
   );

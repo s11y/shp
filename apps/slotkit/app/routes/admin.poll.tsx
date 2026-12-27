@@ -4,7 +4,7 @@ import { requireHost } from "../../src/host";
 import { overlaps } from "../../src/slots";
 import { book, bookingOfPoll, deletePoll, listAnswers, loadBusy, pollById } from "../../src/store";
 import { formatRange, MINUTE } from "../../src/time";
-import { CopyButton, ErrorNote } from "../ui";
+import { Card, CopyButton, ErrorNote } from "../ui";
 import type { Route } from "./+types/admin.poll";
 
 async function ownPoll(env: Env, hostId: string, id: string) {
@@ -58,18 +58,19 @@ export default function PollResult({ loaderData: p, actionData }: Route.Componen
   const comments = p.answers.filter((a) => a.comment);
   return (
     <>
-      <p><Link to="/admin">← 戻る</Link></p>
-      <div className="section-head">
-        <h1>{p.title}</h1>
+      <Link to="/admin" className="back">← 予定に戻る</Link>
+      <h1>{p.title}</h1>
+      <Card title="相手に送る">
         <div className="actions">
-          <CopyButton primary label="リンクをコピー" path={`/p/${p.id}`} />
+          <CopyButton label="リンクをコピー" path={`/p/${p.id}`} />
           <CopyButton label="候補を文章でコピー" text={p.message} />
           <a className="button" href={`/p/${p.id}`} target="_blank" rel="noreferrer">相手の画面を見る</a>
         </div>
-      </div>
-      {p.decided && <div className="ticket"><span>この日時に決まりました</span><strong>{formatRange(p.decided)}</strong><span>同じリンクを開くと、決まった日時が見えます。通知は届かないので、相手に伝えてください。</span></div>}
+      </Card>
+      {p.decided && <div className="card ticket"><span>この日時に決まりました</span><strong>{formatRange(p.decided)}</strong><span>同じリンクを開くと、決まった日時が見えます。通知は届かないので、相手に伝えてください。</span></div>}
       <ErrorNote>{actionData?.error}</ErrorNote>
       {p.answers.length === 0 && !p.decided && <p className="notice">まだ回答がありません。リンクを相手に送ってください。</p>}
+      <Card title="回答">
       <Form method="post" className="table-wrap">
         <table>
           <thead><tr><th scope="col">候補</th>{p.answers.map((a) => <th key={a.id} scope="col">{a.name}</th>)}{!p.decided && <th scope="col"><span className="visually-hidden">決定</span></th>}</tr></thead>
@@ -85,6 +86,7 @@ export default function PollResult({ loaderData: p, actionData }: Route.Componen
         </table>
       </Form>
       {comments.length > 0 && <ul className="comments">{comments.map((a) => <li key={a.id}><strong>{a.name}</strong><span className="prewrap">{a.comment}</span></li>)}</ul>}
+      </Card>
       <Form method="post" onSubmit={(e) => { if (!confirm("この日程調整を削除しますか？ 回答も消え、リンクは開けなくなります。")) e.preventDefault(); }}>
         <button className="button danger" name="intent" value="delete">日程調整を削除する</button>
       </Form>

@@ -14,7 +14,7 @@ export function HoursEditor({ initial }: { initial: Range[][] }) {
 
   return (
     <fieldset className="hours">
-      <legend className="field-label">受け付ける時間帯</legend>
+      <legend className="visually-hidden">受け付ける時間帯</legend>
       <input type="hidden" name="hours" value={JSON.stringify(hours)} />
       {MONDAY_FIRST.map((day) => {
         const ranges = hours[day]!;

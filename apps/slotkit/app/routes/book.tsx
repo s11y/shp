@@ -103,7 +103,7 @@ export default function Book({ loaderData: p, actionData }: Route.ComponentProps
   }, [actionData]);
 
   return (
-    <main className="wide">
+    <main className="guest wide">
       <title>{`${p.title} | ${p.hostName}`}</title>
       <header className="page-head">
         <p className="eyebrow">{p.hostName}</p>
@@ -116,7 +116,7 @@ export default function Book({ loaderData: p, actionData }: Route.ComponentProps
       ) : (
         <>
           <div ref={errorRef}><ErrorNote>{actionData?.error}</ErrorNote></div>
-          <div className="picker">
+          <div className="card picker">
             <MonthPicker now={p.now} days={days} selected={day} onSelect={(d) => { setPickedDay(d); setPickedSlot(undefined); }} />
             <section aria-label="時間">
               <h2>{formatDate(day)}</h2>

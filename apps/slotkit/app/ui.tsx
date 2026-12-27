@@ -1,5 +1,28 @@
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { googleCalendarUrl, type CalendarEvent } from "../src/calendar-event";
+
+export function Card({ title, hint, action, children }: { title: string; hint?: string; action?: ReactNode; children: ReactNode }) {
+  return (
+    <section className="card" aria-label={title}>
+      <div className="card-head">
+        <div><h2>{title}</h2>{hint && <p className="hint">{hint}</p>}</div>
+        {action}
+      </div>
+      {children}
+    </section>
+  );
+}
+
+/** Tells the result of an action once, at the bottom of the screen. Each new `result` shows it again. */
+export function SavedToast({ result }: { result: { saved: boolean } | undefined }) {
+  const [shown, setShown] = useState(false);
+  useEffect(() => {
+    setShown(result?.saved === true);
+    const timer = setTimeout(() => setShown(false), 3500);
+    return () => clearTimeout(timer);
+  }, [result]);
+  return <div role="status">{shown && <p className="toast">保存しました</p>}</div>;
+}
 
 export function Field({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {
   return (
@@ -14,7 +37,7 @@ export function Field({ label, hint, children }: { label: string; hint?: string;
 export const ErrorNote = ({ children }: { children?: ReactNode }) => (children ? <p role="alert" className="error">{children}</p> : null);
 
 /** Copies `text`, or the full URL of `path`. */
-export function CopyButton({ label, primary, ...source }: { label: string; primary?: boolean } & ({ text: string } | { path: string })) {
+export function CopyButton({ label, ...source }: { label: string } & ({ text: string } | { path: string })) {
   const [state, setState] = useState<"idle" | "done" | "failed">("idle");
   const copy = async () => {
     try {
@@ -26,7 +49,7 @@ export function CopyButton({ label, primary, ...source }: { label: string; prima
     setTimeout(() => setState("idle"), 2000);
   };
   return (
-    <button type="button" className={primary ? "button primary" : "button"} onClick={copy}>
+    <button type="button" className="button" onClick={copy}>
       <span aria-live="polite">{{ idle: label, done: "コピーしました", failed: "コピーできませんでした" }[state]}</span>
     </button>
   );

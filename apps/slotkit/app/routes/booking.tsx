@@ -21,11 +21,11 @@ export async function action({ params, context: { env } }: Route.ActionArgs) {
 
 export default function Booking({ loaderData: b }: Route.ComponentProps) {
   return (
-    <main className="narrow">
+    <main className="guest narrow">
       <title>{b.title}</title>
       <p className="eyebrow">{b.hostName}さんとの予定</p>
       <h1>{b.cancelled ? "予定を取り消しました" : "予定が決まりました"}</h1>
-      <div className="ticket" data-cancelled={b.cancelled}>
+      <div className="card ticket" data-cancelled={b.cancelled}>
         <strong>{formatRange(b)}</strong>
         <span>{b.title}</span>
         {b.location && !b.cancelled && <span><Place value={b.location} /></span>}
