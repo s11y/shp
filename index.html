@@ -190,7 +190,7 @@ pnpm install</code></pre></div></li>
    <li><b>土台を作る</b><p>データベースとログインの仕組みを、自分のアカウントに作ります。</p><div class="code"><pre><code>pnpm shp setup --workers-dev</code></pre></div></li>
    <li><b>管理者を作る</b><p>最後に表示される <code>/_gateway/setup?token=…</code> の URL を開き、メールアドレスとパスワードを決めます。</p></li>
    <li><b>ページを公開する</b><div class="code"><pre><code>pnpm --filter @stagekit/web build
-pnpm shp deploy apps/web</code></pre></div><p>公開ページは <code>https://stagekit.&lt;サブドメイン&gt;.workers.dev</code>、管理画面はその後ろに <code>/admin</code> を付けたアドレスです。</p></li>
+pnpm shp deploy apps/stagekit</code></pre></div><p>公開ページは <code>https://stagekit.&lt;サブドメイン&gt;.workers.dev</code>、管理画面はその後ろに <code>/admin</code> を付けたアドレスです。</p></li>
   </ol>
   <p class="lead">独自ドメインで始める方法と、うまくいかないときの対処は<a href="https://github.com/s11y/shp/blob/main/docs/deploy.md">デプロイ手順書</a>にあります。</p>
  </div>
