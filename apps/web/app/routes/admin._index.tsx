@@ -26,7 +26,7 @@ import { Icon, iconButton, ListRow, PLUS, useFocusAfterRender } from "../admin/l
 import { OpenInBrowserField, rowSubtitle } from "../admin/open-in-browser";
 import { Card, inputClass, PageHeader } from "../admin/ui";
 import { Field } from "../components/form";
-import { PreviewFrame } from "../components/preview";
+import { PreviewFrame, WithPreview } from "../components/preview";
 import { resizeAvatar, resizeBlockImage } from "../lib/resize-image";
 import { SnsIcon, snsLabel } from "../storefront/icons";
 import { mediaPath } from "../storefront/media";
@@ -333,8 +333,17 @@ export default function AdminIndex({ loaderData, actionData }: Route.ComponentPr
 
       <PageHeader title="ページ" dirty={dirty} saving={saving} disabled={avatar.resizing || images.resizing} />
 
-      <div className="flex flex-wrap items-start gap-6">
-        <div className="flex min-w-0 flex-[999_1_420px] flex-col gap-4">
+      <WithPreview
+        preview={
+          <PreviewFrame
+            theme={loaderData.theme}
+            sections={[previewProfile, previewBlocks, previewSns]}
+            avatarSrc={avatarSrc}
+            imageSrcs={imageSrcs}
+          />
+        }
+      >
+        <div className="flex flex-col gap-4">
           <Card id="h-profile" title="基本情報">
             <ImagePicker
               id="avatar"
@@ -459,16 +468,7 @@ export default function AdminIndex({ loaderData, actionData }: Route.ComponentPr
             </ol>
           </Card>
         </div>
-
-        <div className="min-w-0 flex-[1_1_300px] max-w-85">
-          <PreviewFrame
-            theme={loaderData.theme}
-            sections={[previewProfile, previewBlocks, previewSns]}
-            avatarSrc={avatarSrc}
-            imageSrcs={imageSrcs}
-          />
-        </div>
-      </div>
+      </WithPreview>
     </Form>
   );
 }
