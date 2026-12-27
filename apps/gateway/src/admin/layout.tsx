@@ -43,6 +43,8 @@ ul.list{display:flex;flex-direction:column;gap:8px;margin:0;padding:0;list-style
 form.stack{display:flex;flex-direction:column;gap:16px}
 label{display:block;margin-bottom:6px;font-size:13px;font-weight:600}
 input,select{width:100%;min-height:40px;padding:0 12px;border:1px solid #d4d4d4;border-radius:8px;font:inherit;background:#fff;color:inherit}
+/* The browser's own arrow sits against the edge. */
+select{appearance:none;padding-right:36px;background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='18' viewBox='0 0 24 24' fill='none' stroke='%23666666' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E") right 12px center no-repeat}
 input:focus-visible,select:focus-visible,button:focus-visible,a:focus-visible,summary:focus-visible{outline:2px solid #111111;outline-offset:2px}
 .btn{display:inline-flex;align-items:center;justify-content:center;min-height:40px;padding:0 20px;border:0;border-radius:8px;background:#111111;color:#fff;font:inherit;font-weight:600;white-space:nowrap;cursor:pointer}
 a.btn{text-decoration:none}
