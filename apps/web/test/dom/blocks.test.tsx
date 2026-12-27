@@ -13,18 +13,19 @@ const initial = {
   displayName: "Hana",
   bio: "",
   textColor: undefined,
-  blocks: [{ kind: "link", id: "blog", label: "ブログ", url: "https://example.com/blog" }],
+  blocks: [{ kind: "link", id: "blog", label: "ブログ", url: "https://example.com/blog" }] as object[],
   sns: [],
   removeAvatar: false,
 };
-// A test that needs other button settings sets this and mounts again.
+// A test that needs other button settings or blocks sets these and mounts again.
 let theme: ThemeChoice = DEFAULT_THEME;
+let blocks = initial.blocks;
 const Stub = createRoutesStub([
   {
     path: "/admin",
     Component: (props) => <AdminPage {...(props as any)} />,
     HydrateFallback: () => null,
-    loader: () => ({ avatarKey: null, images: {}, initial, theme }),
+    loader: () => ({ avatarKey: null, images: {}, initial: { ...initial, blocks }, theme }),
   },
 ]);
 
@@ -63,6 +64,7 @@ beforeEach(mount);
 afterEach(() => {
   unmount();
   theme = DEFAULT_THEME;
+  blocks = initial.blocks;
 });
 
 describe("コンテンツの編集", () => {
@@ -140,7 +142,10 @@ describe("リンクの文字の色", () => {
   const defaultSwatch = () => textChoice().querySelector("button")!.getAttribute("aria-label");
   const warning = () => textChoice().querySelector('[role="status"]')?.textContent;
   const previewStyle = () => $("section[aria-label='プレビュー'] a").getAttribute("style");
-  const open = () => click('[data-row="blog"] [data-edit]');
+  const open = async () => {
+    await click('[data-row="blog"] [data-edit]');
+    await click('[data-row="blog"] [data-add-option="colors"]');
+  };
 
   it("ボタンの色と別に選べて、プレビューと送信内容にすぐ出て、標準に戻すと消える", async () => {
     await open();
@@ -183,5 +188,63 @@ describe("リンクの文字の色", () => {
     expect(warning()).toBeUndefined();
     await pick("文字の色", "#ffffff");
     expect(warning()).toBe("文字の色が背景に近く、読みにくくなります");
+  });
+});
+
+describe("リンクの追加の設定", () => {
+  const link = (id: string, rest: object = {}) => ({ kind: "link", id, label: id, url: `https://example.com/${id}`, ...rest });
+  const edit = (id: string) => click(`[data-row="${id}"] [data-edit]`);
+  const addable = (id: string) => [...document.querySelectorAll(`[data-row="${id}"] [data-add-option]`)].map((b) => b.textContent);
+  const shareButton = () => [...document.querySelectorAll("button")].find((b) => b.textContent === "この色をすべてのボタンに使う");
+  const colors = () => payload().map((b: { color?: string; textColor?: string }) => [b.color, b.textColor]);
+  async function mountWith(next: object[]) {
+    unmount();
+    blocks = next;
+    await mount();
+  }
+
+  it("使っていない設定は追加のボタンになり、使っている設定ははじめから出る", async () => {
+    await mountWith([link("plain"), link("full", { color: "#b4533a", openInBrowser: true })]);
+    await edit("plain");
+    expect(addable("plain")).toEqual(["画像", "色", "外部ブラウザで開く"]);
+    expect(document.querySelector('[data-row="plain"] :is([type="file"], [type="checkbox"], [aria-expanded="false"])')).toBeNull();
+
+    await edit("full");
+    expect(addable("full")).toEqual(["画像"]);
+    expect($('[aria-label="fullのボタンの色 #b4533a"]')).not.toBeNull();
+    expect($<HTMLInputElement>('[data-row="full"] [type="checkbox"]').checked).toBe(true);
+  });
+
+  it("外部ブラウザで開くは押すと有効になり、外しても欄は残る", async () => {
+    await edit("blog");
+    await click('[data-add-option="openInBrowser"]');
+    expect(payload()[0].openInBrowser).toBe(true);
+    expect(document.activeElement).toBe($('[data-row="blog"] [type="checkbox"]'));
+    await click('[data-row="blog"] [type="checkbox"]');
+    expect(payload()[0]).not.toHaveProperty("openInBrowser");
+    expect(addable("blog")).toEqual(["画像", "色"]);
+    expect(dirty()).toBe(false);
+  });
+
+  it("色をすべてのリンクに使い、リンク以外は変えない", async () => {
+    await mountWith([link("a", { color: "#b4533a", textColor: "#ffffff" }), { kind: "heading", id: "h", text: "見出し" }, link("b", { color: "#0b2545" }), link("c")]);
+    await edit("a");
+    await act(async () => shareButton()!.click());
+    expect(colors()).toEqual([["#b4533a", "#ffffff"], [undefined, undefined], ["#b4533a", "#ffffff"], ["#b4533a", "#ffffff"]]);
+    // Nothing is left to change.
+    expect(shareButton()).toBeUndefined();
+    expect(document.activeElement).toBe($('[aria-label="aのボタンの色 #b4533a"]'));
+  });
+
+  it("標準の色もすべてのリンクに使え、リンクが 1 つなら出さない", async () => {
+    await edit("blog");
+    await click('[data-add-option="colors"]');
+    expect(shareButton()).toBeUndefined();
+
+    await mountWith([link("a"), link("b", { color: "#0b2545", textColor: "#ffffff" })]);
+    await edit("a");
+    await click('[data-add-option="colors"]');
+    await act(async () => shareButton()!.click());
+    expect(colors()).toEqual([[undefined, undefined], [undefined, undefined]]);
   });
 });

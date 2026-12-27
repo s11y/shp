@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState, type ComponentType, type ReactNode } from "react";
+import { flushSync } from "react-dom";
 import { z } from "zod";
 import { parseEmbed, type EmbedProviderId } from "../../src/domain/embed";
 import {
@@ -25,7 +26,7 @@ import type { FieldErrors } from "./flash";
 import { AddImagesTile, BlockImagePicker, type ImageSlot } from "./image-picker";
 import { Icon, iconButton, ListRow, PLUS, useFocusAfterRender } from "./list-row";
 import { OpenInBrowserField, rowSubtitle } from "./open-in-browser";
-import { errorText, focusRing } from "./ui";
+import { errorText, focusRing, secondaryButton } from "./ui";
 
 // What the editor holds of an image, and all the form says about it: its presence keeps the stored file or
 // takes an uploaded one, its absence removes it. The key stays with the server.
@@ -57,6 +58,8 @@ type BlockFieldsProps<K extends BlockKind> = {
   linkLook: (color: string | undefined) => LinkLook;
   image: (id: string) => ImageSlot;
   onChange: (change: Partial<EditorBlockOf<K>>) => void;
+  // Gives every link this link's colors. Absent when they all have them already.
+  shareColors?: () => void;
 };
 
 type BlockSpec<K extends BlockKind> = {
@@ -112,8 +115,36 @@ function LayoutChoice({ label, value, onChange }: { label: string; value: ImageL
   );
 }
 
-function LinkFields({ block, path, name, errors, theme, linkLook, image, onChange }: BlockFieldsProps<"link">) {
+// What a link can do without. Each is a button that adds it, until the link has it.
+type LinkOption = "image" | "colors" | "openInBrowser";
+const LINK_OPTIONS: { option: LinkOption; label: string; fields: readonly (keyof EditorBlockOf<"link">)[] }[] = [
+  { option: "image", label: "画像", fields: ["image"] },
+  { option: "colors", label: "色", fields: ["color", "textColor"] },
+  { option: "openInBrowser", label: "外部ブラウザで開く", fields: ["openInBrowser"] },
+];
+
+function LinkFields({ block, path, name, errors, theme, linkLook, image, onChange, shareColors }: BlockFieldsProps<"link">) {
   const slot = image(block.id);
+  const inUse = LINK_OPTIONS.filter(
+    ({ option, fields }) =>
+      fields.some((field) => block[field] !== undefined || errors[`${path}.${field}`]) ||
+      // A stored image that was removed can still be put back.
+      (option === "image" && slot.stored),
+  ).map(({ option }) => option);
+  // An option stays while the row is open, so that clearing it does not take away the way back.
+  const [opened, setOpened] = useState<LinkOption[]>(inUse);
+  const shown = (option: LinkOption) => opened.includes(option) || inUse.includes(option);
+  const options = useRef<HTMLDivElement>(null);
+  const add = (option: LinkOption) => {
+    // At once: a browser opens the file chooser only during the click.
+    flushSync(() => {
+      setOpened([...opened, option]);
+      if (option === "openInBrowser") onChange({ openInBrowser: true });
+    });
+    const control = options.current!.querySelector<HTMLElement>(`[data-option="${option}"] :is(button, input)`)!;
+    control.focus();
+    if (option === "image") options.current!.querySelector<HTMLElement>('[data-option="image"] input[type=file]')!.click();
+  };
   const layout = block.image?.layout ?? slot.stored?.layout ?? "thumb";
   const look = linkLook(block.color);
   const hardToRead = block.textColor !== undefined && contrast(block.textColor, look.behind) < 3;
@@ -121,38 +152,71 @@ function LinkFields({ block, path, name, errors, theme, linkLook, image, onChang
     <>
       <Field name={`${path}.label`} label="ラベル" value={block.label} onChange={(e) => onChange({ label: e.target.value })} errors={errors[`${path}.label`]} />
       <Field name={`${path}.url`} label="URL" type="url" placeholder="https://" value={block.url} onChange={(e) => onChange({ url: e.target.value })} errors={errors[`${path}.url`]} />
-      <div className="flex flex-col gap-1.5">
-        <span aria-hidden="true" className="text-[13px] font-semibold">
-          画像
-        </span>
-        <BlockImagePicker
-          id={`${path}.image`}
-          label={`${name}の画像`}
-          slot={slot}
-          present={block.image !== undefined}
-          errors={errors[`${path}.image`]}
-          onPresence={(present) => onChange({ image: present ? { layout } : undefined })}
-          beside={block.image ? <LayoutChoice label={`${name}の画像の大きさ`} value={layout} onChange={(next) => onChange({ image: { layout: next } })} /> : null}
-        />
+      <div ref={options} className="contents">
+        {shown("image") ? (
+          <div data-option="image" className="flex flex-col gap-1.5">
+            <span aria-hidden="true" className="text-[13px] font-semibold">
+              画像
+            </span>
+            <BlockImagePicker
+              id={`${path}.image`}
+              label={`${name}の画像`}
+              slot={slot}
+              present={block.image !== undefined}
+              errors={errors[`${path}.image`]}
+              onPresence={(present) => onChange({ image: present ? { layout } : undefined })}
+              beside={block.image ? <LayoutChoice label={`${name}の画像の大きさ`} value={layout} onChange={(next) => onChange({ image: { layout: next } })} /> : null}
+            />
+          </div>
+        ) : null}
+        {shown("colors") ? (
+          <div data-option="colors" className="flex flex-col gap-4">
+            <ColorField
+              label="ボタンの色"
+              name={`${name}のボタンの色`}
+              color={block.color}
+              defaultColor={theme.linkDefault}
+              errors={errors[`${path}.color`]}
+              onChange={(color) => onChange({ color })}
+            />
+            <ColorField
+              label="文字の色"
+              name={`${name}の文字の色`}
+              color={block.textColor}
+              defaultColor={look.text}
+              warning={hardToRead ? `文字の色が${look.behind === theme.background ? "背景" : "ボタンの色"}に近く、読みにくくなります` : undefined}
+              errors={errors[`${path}.textColor`]}
+              onChange={(textColor) => onChange({ textColor })}
+            />
+            {shareColors ? (
+              <button
+                type="button"
+                className={`${secondaryButton} self-start`}
+                onClick={() => {
+                  shareColors();
+                  // This button goes away once every link has the colors.
+                  options.current!.querySelector<HTMLElement>('[data-option="colors"] button')!.focus();
+                }}
+              >
+                この色をすべてのボタンに使う
+              </button>
+            ) : null}
+          </div>
+        ) : null}
+        {shown("openInBrowser") ? (
+          <div data-option="openInBrowser">
+            <OpenInBrowserField name={`${path}.openInBrowser`} checked={block.openInBrowser} onChange={(openInBrowser) => onChange({ openInBrowser })} />
+          </div>
+        ) : null}
       </div>
-      <ColorField
-        label="ボタンの色"
-        name={`${name}のボタンの色`}
-        color={block.color}
-        defaultColor={theme.linkDefault}
-        errors={errors[`${path}.color`]}
-        onChange={(color) => onChange({ color })}
-      />
-      <ColorField
-        label="文字の色"
-        name={`${name}の文字の色`}
-        color={block.textColor}
-        defaultColor={look.text}
-        warning={hardToRead ? `文字の色が${look.behind === theme.background ? "背景" : "ボタンの色"}に近く、読みにくくなります` : undefined}
-        errors={errors[`${path}.textColor`]}
-        onChange={(textColor) => onChange({ textColor })}
-      />
-      <OpenInBrowserField name={`${path}.openInBrowser`} checked={block.openInBrowser} onChange={(openInBrowser) => onChange({ openInBrowser })} />
+      <div role="group" aria-label={`${name}に追加`} className="flex flex-wrap gap-2 empty:hidden">
+        {LINK_OPTIONS.filter(({ option }) => !shown(option)).map(({ option, label }) => (
+          <button key={option} type="button" data-add-option={option} className={`${secondaryButton} gap-1`} onClick={() => add(option)}>
+            <Icon d={PLUS} />
+            {label}
+          </button>
+        ))}
+      </div>
     </>
   );
 }
@@ -361,6 +425,12 @@ export const storedBlock = (block: EditorBlock): EditorBlock => specOf(block.kin
 export const blockUploads = (block: EditorBlock) => specOf(block.kind).images(block);
 export const keyedBlock = (block: EditorBlock, keyOf: (id: string) => string | undefined): Block => specOf(block.kind).keyed(block, keyOf);
 export const isDrawable = (block: EditorBlock): boolean => specOf(block.kind).drawable(block);
+const isLink = (block: EditorBlock) => block.kind === "link";
+// Every link with the colors of this one, or nothing when they all have them.
+export function withSharedColors(blocks: EditorBlock[], { color, textColor }: EditorBlockOf<"link">): EditorBlock[] | undefined {
+  if (blocks.filter(isLink).every((link) => link.color === color && link.textColor === textColor)) return undefined;
+  return blocks.map((block) => (isLink(block) ? { ...block, color, textColor } : block));
+}
 // The stored block as the editor takes it: the draft schema drops the image keys.
 export const editorBlock = (block: Block): EditorBlock => DraftBlock.parse(block);
 
@@ -393,6 +463,7 @@ export function BlockRow({
   linkLook,
   image,
   onChange,
+  shareColors,
   onMove,
   onToggle,
   onRemove,
@@ -406,6 +477,7 @@ export function BlockRow({
   linkLook: (color: string | undefined) => LinkLook;
   image: (id: string) => ImageSlot;
   onChange: (block: EditorBlock) => void;
+  shareColors?: () => void;
   onMove: (to: number) => void;
   onToggle: () => void;
   onRemove: () => void;
@@ -439,6 +511,7 @@ export function BlockRow({
         linkLook={linkLook}
         image={image}
         onChange={(change) => onChange({ ...block, ...change } as EditorBlock)}
+        shareColors={shareColors}
       />
     </ListRow>
   );
