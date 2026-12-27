@@ -1,28 +1,115 @@
 # デプロイ手順書
 
-自分の Cloudflare アカウントに Stagekit を公開する手順です。必要なものは Cloudflare アカウント、Node.js 26 以上、pnpm です。Stagekit は shp ゲートウェイの下で動き、管理者のログインはゲートウェイが担当します。
+自分の Cloudflare アカウントに Stagekit を公開する手順です。Stagekit は shp ゲートウェイの下で動き、管理者のログインはゲートウェイが担当します。
 
-## 手順（ドメインなし：workers.dev）
+## 事前準備
 
-1. このリポジトリを GitHub で fork し、clone します。
-2. `pnpm install` を実行し、`npx wrangler login` でログインします（初回だけ）。
-3. `pnpm shp setup --workers-dev` を実行します。ゲートウェイ用の D1 `shp-gateway`、鍵、secret を作り、ゲートウェイ Worker `shp-gateway` をデプロイします。
-4. 最後に表示される `https://shp-gateway.<サブドメイン>.workers.dev/_gateway/setup?token=…` を開き、メールアドレスとパスワードで管理者（オーナー）を作ります。
-5. `pnpm --filter @stagekit/web build` のあと `pnpm shp deploy apps/web` を実行します。D1 `shp-stagekit--db`、R2 `shp-stagekit--media` を作り、`https://stagekit.<サブドメイン>.workers.dev` に公開します。
-6. 管理画面は `https://stagekit.<サブドメイン>.workers.dev/admin` です。ゲートウェイのダッシュボードからも開けます。
+手元のパソコンに Git、Node.js 26 以上、pnpm を入れます。
 
-`<サブドメイン>` はアカウントの workers.dev サブドメインです。`setup --workers-dev` は最初にゲートウェイを 1 回デプロイして、その出力の URL から読み取ります。分かっているなら `--subdomain <名前>` で渡すと、この 1 回を省けます。workers.dev のサブドメインをまだ登録していないアカウントでは、wrangler が登録を求めて止まるので、先にダッシュボードの Workers & Pages で登録してください。
+Cloudflare では、ダッシュボードで次の 3 つを済ませます。
 
-## ドメインがある場合
+1. **R2 を有効にします。** Storage & databases → R2 → Overview を開き、R2 の申し込みを完了します。画像の保存に使います。
+2. **workers.dev のサブドメインを登録します。** Workers & Pages で設定します。公開ページの URL に入るので、人に見せてよい名前にしてください。以下では `<サブドメイン>` と書きます。
+3. **Workers Paid（月 5 ドルから）に申し込みます。** 必須ではありませんが、勧めます。Workers Free では CPU 時間の上限を超え、管理者の作成やログインに失敗することがあります。
 
-`pnpm shp setup --domain apps.example.com` で、アプリは `<id>.apps.example.com` に出ます（ゾーンに `*.apps` のワイルドカード DNS が要ります。詳細は [packages/cli/README.md](../packages/cli/README.md)）。`--workers-dev` と同時には指定できません。どちらのモードでも、アプリごとの独自ドメインは `pnpm shp domain add stagekit <ホスト名>` で付けられます（ゾーンが同じアカウントにあること）。
+ドメインは無くても公開できます。アプリを自分のドメインの下に置きたい場合は、先に「[自分のドメインで始める場合](#自分のドメインで始める場合)」を読んでください。
 
-## Workers Free プランの注意
+## 公開する
 
-パスワードのハッシュ化は CPU を使います。実測では、ログイン 1 回で CPU 時間が約 150 ms、初回セットアップで約 100 ms かかりました。Workers Free の CPU 時間の上限は 1 リクエストあたり 10 ms なので、Free プランではログインとセットアップが上限を超えて失敗する恐れがあります（エラー 1102）。管理画面を使うには Workers Paid（月 5 ドル〜）を勧めます。公開ページ `/` の CPU 時間は十数 ms です。
+1. コードを手元に置きます。
 
-## トラブルシュート
+   ```sh
+   git clone https://github.com/s11y/shp.git
+   cd shp
+   pnpm install
+   ```
 
-- `R2 is not enabled`：ダッシュボードの Storage & databases → R2 object storage で R2 を有効にし、もう一度実行します。
-- `wrangler whoami` が失敗する：`npx wrangler login` をやり直します。
-- 複数のアカウントに所属している：`CLOUDFLARE_ACCOUNT_ID` を設定して実行します。
+2. Cloudflare にログインします。
+
+   ```sh
+   npx wrangler login
+   ```
+
+3. ゲートウェイを作ります。データベース、鍵、Worker `shp-gateway` が自分のアカウントにできます。
+
+   ```sh
+   pnpm shp setup --workers-dev
+   ```
+
+4. 最後に表示される `https://shp-gateway.<サブドメイン>.workers.dev/_gateway/setup?token=…` を開き、管理者（オーナー）を作ります。初期パスワードはありません。次の 3 つを自分で決めて入力します。
+   - メールアドレス。ログインに使います。
+   - パスワード。8 文字以上 128 文字以内です。
+   - 表示名。
+
+5. Stagekit を公開します。
+
+   ```sh
+   pnpm --filter @stagekit/web build
+   pnpm shp deploy apps/web
+   ```
+
+## ログインする
+
+手順 4 で決めたメールアドレスとパスワードは、次の 2 つの画面で共通です。
+
+| 画面 | URL | できること |
+|---|---|---|
+| Stagekit の管理画面 | `https://stagekit.<サブドメイン>.workers.dev/admin` | ページの編集 |
+| ゲートウェイのダッシュボード | `https://shp-gateway.<サブドメイン>.workers.dev` | メンバーの追加、パスワードの変更 |
+
+ログイン状態は画面ごとに別です。ダッシュボードにログインしたあとで `/admin` を直接開くと、もう一度ログインを求められます。ダッシュボードの「管理画面を開く」から移ると、ログインし直さずに済みます。
+
+公開ページは `https://stagekit.<サブドメイン>.workers.dev` です。誰でもログインなしで見られます。
+
+## 新しい版にする
+
+```sh
+git pull
+pnpm install
+pnpm shp setup --workers-dev
+pnpm --filter @stagekit/web build
+pnpm shp deploy apps/web
+```
+
+`setup` はゲートウェイのデータベースを新しい版に合わせます。管理者のアカウントとページの内容は残ります。自分のドメインで始めた場合は、最初と同じ `--domain` と `--zone` を付けて `setup` を実行します。
+
+## 自分のドメインで始める場合
+
+始めたあとで `--workers-dev` と `--domain` を切り替えることはできません。公開ページだけに独自ドメインを付けたい場合は、`--workers-dev` で始めて、次の「[公開ページに独自ドメインを付ける](#公開ページに独自ドメインを付ける)」に進んでください。
+
+`--domain` に渡すドメインの下に、`gateway.<ドメイン>` と `stagekit.<ドメイン>` ができます。どのドメインを渡すかで、必要な準備が変わります。
+
+| 渡すドメイン | Stagekit の URL | 注意 |
+|---|---|---|
+| `example.com` | `https://stagekit.example.com` | Cloudflare の無料の証明書で動きます。`*.example.com` へのアクセスはゲートウェイに届くため、プロキシを有効にしている既存のサブドメインが見られなくなることがあります。 |
+| `apps.example.com` | `https://stagekit.apps.example.com` | 無料の証明書は 2 段目のサブドメインに[対応していません](https://developers.cloudflare.com/ssl/edge-certificates/universal-ssl/limitations/)。有料の Advanced Certificate Manager で `*.apps.example.com` の証明書を用意しないと、HTTPS でつながりません。 |
+
+1. ドメインを、公開先と同じ Cloudflare アカウントに追加します。
+2. そのドメインの DNS に、ワイルドカードのレコードを追加します。種類は `AAAA`、内容は `100::`、プロキシは有効にします。名前は、`example.com` を渡すなら `*`、`apps.example.com` を渡すなら `*.apps` です。
+3. 「[公開する](#公開する)」の手順 3 で、`--workers-dev` の代わりに `--domain` を付けます。`example.co.jp` のようなドメインでは `--zone example.co.jp` も付けます。
+
+   ```sh
+   pnpm shp setup --domain example.com
+   ```
+
+## 公開ページに独自ドメインを付ける
+
+公開したあとで、次のコマンドを実行します。どちらの始め方でも使えます。
+
+```sh
+pnpm shp domain add stagekit links.example.com
+```
+
+ドメインは同じ Cloudflare アカウントで管理している必要があります。付けるホスト名に CNAME レコードがあると失敗するので、先に消してください。
+
+## 困ったとき
+
+- **セットアップ URL を失くした。** 管理者を作る前なら、`pnpm shp setup --workers-dev --new-token` で新しい URL を表示できます。自分のドメインで始めた場合は、`--workers-dev` を最初と同じ `--domain` に替えます。
+- **パスワードを忘れた。** `pnpm shp reset-password <メールアドレス>` を実行すると、新しいパスワードが 1 回だけ表示されます。ログインしたあと、ダッシュボードの「アカウント」で変更してください。
+- **管理者の作成やログインで `1102` のエラーが出る。** CPU 時間の上限を超えています。Workers Paid に切り替えてください。
+- **`R2 is not enabled` と出る。** 事前準備の 1 を済ませ、もう一度実行します。
+- **workers.dev のサブドメインの登録を求められて止まる。** 事前準備の 2 を済ませ、もう一度実行します。
+- **`wrangler whoami` が失敗する。** `npx wrangler login` をやり直します。
+- **複数の Cloudflare アカウントに所属している。** 環境変数 `CLOUDFLARE_ACCOUNT_ID` に公開先のアカウント ID を設定して実行します。
+
+コマンドの全オプションと GitHub Actions での自動デプロイは、[packages/cli/README.md](../packages/cli/README.md)（英語）にあります。
