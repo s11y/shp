@@ -34,3 +34,18 @@
   background: currentColor;
   box-shadow: 0 0 0 1px #111111;
 }
+
+/* Where the preview is pinned above the fields (WithPreview, below Tailwind's lg). */
+@media (width < 64rem) {
+  /* A field that takes focus scrolls to below the preview, not under it. */
+  .beside-preview :is(input, textarea, select, button, summary) {
+    scroll-margin-top: calc(34svh + 32px);
+  }
+
+  /* An on-screen keyboard leaves no room for both, so the preview scrolls away while typing. */
+  @media (pointer: coarse) {
+    .beside-preview:has(:is(textarea, input:not([type="radio"], [type="checkbox"], [type="range"], [type="file"])):focus) + .pinned-preview {
+      position: static;
+    }
+  }
+}
