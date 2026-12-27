@@ -45,7 +45,7 @@ Cloudflare では、ダッシュボードで次の 3 つを済ませます。
 
    ```sh
    pnpm --filter @stagekit/web build
-   pnpm shp deploy apps/web
+   pnpm shp deploy apps/stagekit
    ```
 
 ## ログインする
@@ -68,7 +68,7 @@ git pull
 pnpm install
 pnpm shp setup --workers-dev
 pnpm --filter @stagekit/web build
-pnpm shp deploy apps/web
+pnpm shp deploy apps/stagekit
 ```
 
 `setup` はゲートウェイのデータベースを新しい版に合わせます。管理者のアカウントとページの内容は残ります。自分のドメインで始めた場合は、最初と同じ `--domain` と `--zone` を付けて `setup` を実行します。
