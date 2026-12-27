@@ -122,7 +122,8 @@ export async function setup(ctx: Ctx, opts: SetupOptions): Promise<void> {
 
   if (state.mode === "domain") {
     const zone = state.zone;
-    log(`\nDNS: the route *.${state.domain}/* needs a proxied wildcard record in zone ${zone}: AAAA  *.${state.domain.slice(0, -zone.length - 1) || "@"}  100::  (proxied). wrangler cannot create it.`);
+    const record = `*.${state.domain}`.slice(0, -zone.length - 1);
+    log(`\nDNS: the route *.${state.domain}/* needs a proxied wildcard record in zone ${zone}: AAAA  ${record}  100::  (proxied). wrangler cannot create it.`);
   }
   if (token) {
     log(`Open this URL once to create the owner account:\n\n  https://${gatewayHostname(state)}/_gateway/setup?token=${token}\n`);
