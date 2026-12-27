@@ -2,7 +2,7 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { createRoutesStub } from "react-router";
 import { afterEach, describe, expect, it } from "vitest";
-import AdminTheme from "../../app/routes/admin.theme";
+import AdminPage from "../../app/routes/admin._index";
 import { FlashProvider } from "../../app/admin/flash";
 import { DEFAULT_THEME, type ThemeChoice } from "../../src/domain/theme";
 
@@ -12,14 +12,14 @@ let root: Root;
 let theme: ThemeChoice;
 const Stub = createRoutesStub([
   {
-    path: "/admin/theme",
+    path: "/admin",
     Component: (props) => (
       <FlashProvider>
-        <AdminTheme {...(props as any)} />
+        <AdminPage {...(props as any)} />
       </FlashProvider>
     ),
     HydrateFallback: () => null,
-    loader: () => ({ sections: [], theme }),
+    loader: () => ({ avatarKey: null, images: {}, initial: { displayName: "", bio: "", blocks: [], sns: [], removeAvatar: false }, theme }),
     action: () => ({ ok: false, errors: { background: ["画像が大きすぎます"] } }),
   },
 ]);
@@ -33,7 +33,7 @@ const resetButton = () => [...document.querySelectorAll("button")].find((b) => b
 const open = async (saved: ThemeChoice) => {
   theme = saved;
   root = createRoot(document.body.appendChild(document.createElement("div")));
-  await act(async () => root.render(<Stub initialEntries={["/admin/theme"]} />));
+  await act(async () => root.render(<Stub initialEntries={["/admin?tab=design"]} />));
 };
 
 afterEach(() => {

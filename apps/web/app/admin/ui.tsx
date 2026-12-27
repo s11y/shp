@@ -35,15 +35,20 @@ export function Card({ id, title, action, children }: { id: string; title: strin
   );
 }
 
-// The top of an edit screen: its name, whether something is unsaved, and the button that saves it.
-// Render it inside the screen's form.
-export function PageHeader({ title, dirty, saving, disabled }: { title: string; dirty: boolean; saving: boolean; disabled: boolean }) {
+// The top of the editor: its tabs, whether something is unsaved, and the button that saves it.
+// Render it inside the editor's form.
+export function PageHeader({ children, dirty, saving, disabled }: { children: ReactNode; dirty: boolean; saving: boolean; disabled: boolean }) {
   return (
     <header className="flex flex-wrap items-center justify-between gap-3">
-      <h1 className="m-0 text-[22px] font-bold">{title}</h1>
+      {children}
       <div className="flex items-center gap-3">
         <div aria-live="polite" className="text-[13px] text-[#666666]">
-          {dirty ? <span>未保存の変更があります</span> : null}
+          {/* Short on a phone, where the full line would wrap and push the editor down at the first keystroke. */}
+          {dirty && !saving ? (
+            <span>
+              未保存<span className="max-sm:sr-only">の変更があります</span>
+            </span>
+          ) : null}
         </div>
         <button type="submit" disabled={saving || disabled} className={primaryButton}>
           {saving ? "保存しています…" : "保存する"}

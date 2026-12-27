@@ -20,12 +20,16 @@ type Payload = {
   removeAvatar?: boolean;
 };
 
-async function save(payload: Payload, avatar?: File) {
+// What the editor posts: the content as one JSON field, the theme's choices as fields of their own.
+function editorForm(payload: Payload, fields: Record<string, string | File> = {}) {
   const form = new FormData();
   form.set("payload", JSON.stringify({ displayName: "Hana", bio: "", blocks: [], sns: [], removeAvatar: false, ...payload }));
-  if (avatar) form.set("avatar", avatar);
-  return exports.default.fetch(`${base}/admin?index`, { method: "POST", redirect: "manual", headers: auth, body: form });
+  for (const [name, value] of Object.entries(fields)) form.set(name, value);
+  return form;
 }
+const post = (body: FormData) => exports.default.fetch(`${base}/admin?index`, { method: "POST", redirect: "manual", headers: auth, body });
+const save = (payload: Payload, avatar?: File) => post(editorForm(payload, avatar && { avatar }));
+const saveTheme = (fields: Record<string, string | File>) => post(editorForm({}, fields));
 
 const storedSections = async () =>
   JSON.parse((await env.DB.prepare("SELECT sections FROM pages WHERE slug = ''").first<{ sections: string }>())!.sections);
@@ -227,15 +231,13 @@ describe("sniffImageType", () => {
 });
 
 describe("テーマ", () => {
-  const post = (fields: Record<string, string>) =>
-    exports.default.fetch(`${base}/admin/theme`, { method: "POST", redirect: "manual", headers: auth, body: new URLSearchParams(fields) });
   const publicPage = async () => (await exports.default.fetch(`${base}/`)).text();
   const storedTheme = () => env.DB.prepare("SELECT theme_key, settings FROM themes_settings").first<{ theme_key: string; settings: string }>();
 
   it("テーマを保存すると公開ページが変わり、キャッシュも更新される", async () => {
     await save({ displayName: "Hana" });
     expect(await publicPage()).toContain("sk-soft");
-    const res = await post({ themeKey: "pop" });
+    const res = await saveTheme({ themeKey: "pop" });
     expect(await res.text()).toContain("保存しました");
     const html = await publicPage();
     expect(html).toContain("sk-pop");
@@ -245,7 +247,7 @@ describe("テーマ", () => {
   it("不正なテーマ名は拒否し、保存済みの値を変えない", async () => {
     await save({ displayName: "Hana" });
     const before = await storedTheme();
-    const badKey = await post({ themeKey: "neon" });
+    const badKey = await saveTheme({ themeKey: "neon" });
     expect(badKey.status).toBe(200);
     expect(await badKey.text()).toContain("テーマを選んでください");
     expect(await storedTheme()).toEqual(before);
@@ -253,35 +255,35 @@ describe("テーマ", () => {
 
   it("選んだフォントを保存して公開ページに使い、テーマの標準に戻すと消える", async () => {
     await save({ displayName: "Hana" });
-    expect(await (await post({ themeKey: "pop", font: "klee-one" })).text()).toContain("保存しました");
+    expect(await (await saveTheme({ themeKey: "pop", font: "klee-one" })).text()).toContain("保存しました");
     expect((await storedTheme())?.settings).toBe('{"font":"klee-one"}');
     expect(await publicPage()).toContain("family=Klee+One");
     // A form without the field keeps the choice.
-    await post({ themeKey: "soft" });
+    await saveTheme({ themeKey: "soft" });
     expect((await storedTheme())?.settings).toBe('{"font":"klee-one"}');
-    await post({ themeKey: "soft", font: "" });
+    await saveTheme({ themeKey: "soft", font: "" });
     expect((await storedTheme())?.settings).toBe("{}");
     expect(await publicPage()).not.toContain("family=Klee+One");
   });
 
   it("知らないフォントは拒否し、保存済みの値を変えない", async () => {
     await save({ displayName: "Hana" });
-    await post({ themeKey: "soft", font: "klee-one" });
+    await saveTheme({ themeKey: "soft", font: "klee-one" });
     const before = await storedTheme();
-    const res = await post({ themeKey: "pop", font: "comic-sans" });
+    const res = await saveTheme({ themeKey: "pop", font: "comic-sans" });
     expect(await res.text()).toContain("フォントを選んでください");
     expect(await storedTheme()).toEqual(before);
   });
 
   it("選んだボタンの形と塗りを保存して公開ページに使い、テーマの標準に戻すと消える", async () => {
     await save({ displayName: "Hana" });
-    expect(await (await post({ themeKey: "pop", buttonShape: "pill", buttonFill: "outline" })).text()).toContain("保存しました");
+    expect(await (await saveTheme({ themeKey: "pop", buttonShape: "pill", buttonFill: "outline" })).text()).toContain("保存しました");
     expect(JSON.parse((await storedTheme())!.settings)).toEqual({ buttonShape: "pill", buttonFill: "outline" });
     expect(await publicPage()).toContain('<div class="sk-pop" data-button-shape="pill" data-button-fill="outline">');
     // A form without the fields keeps the choices.
-    await post({ themeKey: "soft" });
+    await saveTheme({ themeKey: "soft" });
     expect(JSON.parse((await storedTheme())!.settings)).toEqual({ buttonShape: "pill", buttonFill: "outline" });
-    await post({ themeKey: "soft", buttonShape: "", buttonFill: "" });
+    await saveTheme({ themeKey: "soft", buttonShape: "", buttonFill: "" });
     expect((await storedTheme())?.settings).toBe("{}");
     expect(await publicPage()).toContain('<div class="sk-soft">');
   });
@@ -291,18 +293,17 @@ describe("テーマ", () => {
     ["buttonFill", "gradient", "ボタンの塗りを選んでください"],
   ])("知らない %s は拒否し、保存済みの値を変えない", async (name, value, message) => {
     await save({ displayName: "Hana" });
-    await post({ themeKey: "soft", buttonShape: "square", buttonFill: "solid" });
+    await saveTheme({ themeKey: "soft", buttonShape: "square", buttonFill: "solid" });
     const before = await storedTheme();
-    const res = await post({ themeKey: "pop", [name]: value });
+    const res = await saveTheme({ themeKey: "pop", [name]: value });
     expect(await res.text()).toContain(message);
     expect(await storedTheme()).toEqual(before);
   });
 
-  it("管理画面のテーマ選択はすべてのテーマをラジオで出す", async () => {
-    const html = await (await exports.default.fetch(`${base}/admin/theme`, { headers: auth })).text();
+  it("編集画面のテーマ選択はすべてのテーマをラジオで出す", async () => {
+    const html = await (await get("/admin?tab=design", auth)).text();
     for (const key of THEME_KEYS) expect(html).toContain(`value="${key}"`);
     expect(html).toContain('type="radio"');
-    expect(html).not.toContain('type="color"');
   });
 });
 
@@ -355,11 +356,11 @@ describe("文字の色の保存", () => {
   const editor = async () => (await exports.default.fetch(`${base}/admin`, { headers: auth })).text();
   const choice = (html: string) => html.match(/<div role="group" aria-label="文字の色".*?<\/div>/s)![0];
 
-  it("ページ画面で付けた色が公開ページと編集画面とテーマ画面に出て、外すと消える", async () => {
+  it("付けた色が公開ページと編集画面の両方のタブに出て、外すと消える", async () => {
     await save({ textColor: "#1f4e79" });
     expect(await publicPage()).toContain("color:#1f4e79");
     expect(choice(await editor())).toContain('style="background:#1f4e79');
-    expect(await (await exports.default.fetch(`${base}/admin/theme`, { headers: auth })).text()).toContain("color:#1f4e79");
+    expect(await (await get("/admin?tab=design", auth)).text()).toContain("color:#1f4e79");
     await save({});
     expect(await publicPage()).not.toContain("color:#1f4e79");
     expect((await storedSections())[0]).not.toHaveProperty("textColor");
@@ -380,12 +381,7 @@ describe("文字の色の保存", () => {
 });
 
 describe("背景画像", () => {
-  const saveTheme = (fields: Record<string, string>, file?: File) => {
-    const form = new FormData();
-    for (const [name, value] of Object.entries({ themeKey: "soft", ...fields })) form.set(name, value);
-    if (file) form.set("background", file);
-    return exports.default.fetch(`${base}/admin/theme`, { method: "POST", redirect: "manual", headers: auth, body: form });
-  };
+  const saveBackground = (fields: Record<string, string>, file?: File) => saveTheme({ themeKey: "soft", ...fields, ...(file && { background: file }) });
   const png = () => new File([PNG], "bg.bin", { type: "application/octet-stream" });
   const publicPage = async () => (await exports.default.fetch(`${base}/`)).text();
   const storedSettings = async () =>
@@ -394,7 +390,7 @@ describe("背景画像", () => {
 
   it("保存すると backgrounds/ に置かれ、公開ページがその URL と暗さで描画し、/media が長期キャッシュで配信する", async () => {
     expect(await publicPage()).not.toContain("sk-photo");
-    await saveTheme({ dim: "45" }, png());
+    await saveBackground({ dim: "45" }, png());
     const [key] = await mediaKeys();
     expect(key).toMatch(/^backgrounds\/[0-9a-f-]{36}\.png$/);
     const html = await publicPage();
@@ -406,23 +402,23 @@ describe("背景画像", () => {
   });
 
   it("暗さを指定しなければ 30%", async () => {
-    await saveTheme({}, png());
+    await saveBackground({}, png());
     expect(await publicPage()).toContain("rgb(0 0 0 / 30%)");
   });
 
   it("画像を選ばずに保存しても背景と暗さは残る", async () => {
-    await saveTheme({ dim: "45" }, png());
+    await saveBackground({ dim: "45" }, png());
     const before = (await storedSettings()).background;
-    await saveTheme({ themeKey: "pop" });
+    await saveBackground({ themeKey: "pop" });
     expect((await storedSettings()).background).toEqual(before);
     expect(await publicPage()).toContain(`/media/${before.key}`);
     expect(await mediaStatus(before.key)).toBe(200);
   });
 
   it("差し替えると古い画像を消す", async () => {
-    await saveTheme({}, png());
+    await saveBackground({}, png());
     const [first] = await mediaKeys();
-    await saveTheme({}, png());
+    await saveBackground({}, png());
     const keys = await mediaKeys();
     expect(keys).toHaveLength(1);
     expect(keys[0]).not.toBe(first);
@@ -431,10 +427,10 @@ describe("背景画像", () => {
   });
 
   it("削除すると公開ページから消え、画像も消える", async () => {
-    await saveTheme({}, png());
+    await saveBackground({}, png());
     const [key] = await mediaKeys();
     await publicPage();
-    await saveTheme({ removeBackground: "1" });
+    await saveBackground({ removeBackground: "1" });
     expect(await publicPage()).not.toContain("sk-photo");
     expect(await storedSettings()).toEqual({});
     expect(await mediaKeys()).toEqual([]);
@@ -442,14 +438,14 @@ describe("背景画像", () => {
   });
 
   it("画像以外と 5MB 超は拒否し、保存済みの背景を残す", async () => {
-    await saveTheme({}, png());
+    await saveBackground({}, png());
     const keys = await mediaKeys();
     const settings = await storedSettings();
-    const fake = await saveTheme({}, new File(["<svg/>"], "a.png", { type: "image/png" }));
+    const fake = await saveBackground({}, new File(["<svg/>"], "a.png", { type: "image/png" }));
     expect(await fake.text()).toContain("PNG・JPEG・WebP・GIF の画像を選んでください");
     const big = new Uint8Array(5 * 1024 * 1024 + 1);
     big.set(PNG);
-    const large = await saveTheme({}, new File([big], "big.png", { type: "image/png" }));
+    const large = await saveBackground({}, new File([big], "big.png", { type: "image/png" }));
     expect(await large.text()).toContain("5MB 以下");
     expect(await mediaKeys()).toEqual(keys);
     expect(await storedSettings()).toEqual(settings);
@@ -457,7 +453,7 @@ describe("背景画像", () => {
 
   it.each(["81", "-1", "10.5", "x"])("暗さ %s は拒否し、画像も保存しない", async (dim) => {
     const before = await storedSettings();
-    const res = await saveTheme({ dim }, png());
+    const res = await saveBackground({ dim }, png());
     expect(await res.text()).toContain("入力内容を確認してください");
     expect(await mediaKeys()).toEqual([]);
     expect(await storedSettings()).toEqual(before);
@@ -466,9 +462,41 @@ describe("背景画像", () => {
   it("背景を設定してもアバターの画像は消えない", async () => {
     await save({}, new File([PNG], "a.png", { type: "image/png" }));
     const [avatar] = await mediaKeys();
-    await saveTheme({}, png());
-    await saveTheme({ removeBackground: "1" });
+    await saveBackground({}, png());
+    await saveBackground({ removeBackground: "1" });
     expect(await mediaKeys()).toEqual([avatar]);
+  });
+});
+
+describe("内容とデザインをまとめて保存する", () => {
+  const png = () => new File([PNG], "a.png", { type: "image/png" });
+  const stored = async () => [
+    await storedSections(),
+    await env.DB.prepare("SELECT theme_key, settings FROM themes_settings").first(),
+    await mediaKeys(),
+  ];
+
+  it("1 回の保存で両方が公開ページに出る", async () => {
+    await post(editorForm({ displayName: "Both" }, { themeKey: "pop", avatar: png(), background: png() }));
+    const html = await (await get("/")).text();
+    expect(html).toContain("Both");
+    expect(html).toContain("sk-pop");
+    expect((await mediaKeys()).map((key) => key.split("/")[0])).toEqual(["avatars", "backgrounds"]);
+  });
+
+  it.each([
+    ["デザイン", { displayName: "New" }, { themeKey: "neon" }],
+    ["内容", { displayName: "あ".repeat(101) }, { themeKey: "pop" }],
+  ])("%s にエラーがあれば、どちらも保存しない", async (_, payload, fields) => {
+    await save({ displayName: "Hana" });
+    const before = await stored();
+    expect(await (await post(editorForm(payload, { ...fields, avatar: png(), background: png() }))).text()).toContain("入力内容を確認してください");
+    expect(await stored()).toEqual(before);
+  });
+
+  it("以前のテーマ画面の URL はデザインのタブを開く", async () => {
+    const res = await exports.default.fetch(`${base}/admin/theme`, { headers: auth, redirect: "manual" });
+    expect([res.status, res.headers.get("location")]).toEqual([302, "/admin?tab=design"]);
   });
 });
 
@@ -525,11 +553,7 @@ describe("本人情報", () => {
     auth = await identityHeaders("member");
     expect((await save({ displayName: "ByMember" })).status).toBe(200);
     expect(await (await exports.default.fetch(`${base}/`)).text()).toContain("ByMember");
-    const res = await exports.default.fetch(`${base}/admin/theme`, {
-      method: "POST",
-      headers: auth,
-      body: new URLSearchParams({ themeKey: "pop" }),
-    });
+    const res = await saveTheme({ themeKey: "pop" });
     expect(await res.text()).toContain("保存しました");
     expect(await (await exports.default.fetch(`${base}/`)).text()).toContain("sk-pop");
   });
@@ -561,28 +585,23 @@ describe("本人情報", () => {
 
 describe("操作の結果の通知（フラッシュ）", () => {
   // The single-fetch response the browser reads: the action's return value, strings written as they are.
-  const actionResult = async (path: string, body: FormData | URLSearchParams) =>
-    (await exports.default.fetch(`${base}${path}`, { method: "POST", headers: auth, body })).text();
-  const profile = (displayName: string) => {
-    const form = new FormData();
-    form.set("payload", JSON.stringify({ displayName, bio: "", blocks: [], sns: [], removeAvatar: false }));
-    return form;
-  };
+  const actionResult = async (body: FormData) =>
+    (await exports.default.fetch(`${base}/admin.data?index`, { method: "POST", headers: auth, body })).text();
 
   it.each([
-    ["ページ", "/admin.data?index", profile("Hana")],
-    ["テーマ", "/admin/theme.data", new URLSearchParams({ themeKey: "pop" })],
-  ])("%s の保存に成功すると success を返す", async (_, path, body) => {
-    const text = await actionResult(path, body);
+    ["内容", editorForm({ displayName: "Hana" })],
+    ["デザイン", editorForm({}, { themeKey: "pop" })],
+  ])("%s の保存に成功すると success を返す", async (_, body) => {
+    const text = await actionResult(body);
     expect(text).toContain('"success","text","保存しました"');
   });
 
   it.each([
-    ["ページ", "/admin.data?index", profile("あ".repeat(101)), "入力内容を確認してください。"],
-    ["テーマ", "/admin/theme.data", new URLSearchParams({ themeKey: "neon" }), "入力内容を確認してください。"],
-    ["読み取れないフォーム", "/admin.data?index", new FormData(), "フォームの内容を読み取れませんでした"],
-  ])("%s が保存できないと error を返す", async (_, path, body, message) => {
-    const text = await actionResult(path, body);
+    ["内容", editorForm({ displayName: "あ".repeat(101) }), "入力内容を確認してください。"],
+    ["デザイン", editorForm({}, { themeKey: "neon" }), "入力内容を確認してください。"],
+    ["読み取れないフォーム", new FormData(), "フォームの内容を読み取れませんでした"],
+  ])("%s が保存できないと error を返す", async (_, body, message) => {
+    const text = await actionResult(body);
     expect(text).toContain('"error"');
     expect(text).toContain(message);
     expect(text).not.toContain('"success"');
