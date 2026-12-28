@@ -303,6 +303,23 @@ describe("writing bookings", () => {
     await settled();
   });
 
+  it("tells the host on the home page what is failing", async () => {
+    const home = async () => (await get("/admin", await as("alice"))).text();
+    const unread = "を読み込めていません";
+    const unwritten = "決まった予定を反映できていません";
+    expect(await home()).toContain("普段のカレンダーをつなぐと");
+    await connect();
+    for (const text of ["普段のカレンダーをつなぐと", unread, unwritten]) expect(await home()).not.toContain(text);
+    google.down = true;
+    await book();
+    await failedWrite();
+    expect(await home()).toContain(unwritten);
+    expect(await home()).not.toContain(unread);
+    await env.DB.prepare("UPDATE google_accounts SET fetched_at = fetched_at - ?").bind(HOUR).run();
+    await get("/b/soudan");
+    expect(await home()).toContain(unread);
+  });
+
   it("takes the booking while Google is down, and the scheduled run delivers it", async () => {
     await connect();
     google.down = true;
