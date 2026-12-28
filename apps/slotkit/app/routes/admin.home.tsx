@@ -1,4 +1,4 @@
-import { Button, Card, Empty, ErrorNote, Notice, PageHead, Row, RowMain, Rows, buttonClass } from "@shp/ui";
+import { Card, Empty, ErrorNote, ICONS, Icon, IconButton, Notice, PageHead, Row, RowMain, Rows, buttonClass } from "@shp/ui";
 import { saved, useFlash } from "@shp/ui/flash";
 import { useEffect, useState } from "react";
 import { Form, Link, useSearchParams } from "react-router";
@@ -6,7 +6,7 @@ import { googleAccount, googleClient, isConnected, syncBookings } from "../../sr
 import { requireHost } from "../../src/host";
 import { cancelBookingAsHost, listCalendars, listPages, listPolls, upcomingBookings } from "../../src/store";
 import { formatRange, formatDate, formatTime } from "../../src/time";
-import { CopyButton, Place } from "../ui";
+import { CopyIconButton, Place } from "../ui";
 import type { Route } from "./+types/admin.home";
 
 export async function loader({ request, context: { env } }: Route.LoaderArgs) {
@@ -38,58 +38,62 @@ function useSavedFlash() {
   }, []);
 }
 
+const AddLink = ({ to, label }: { to: string; label: string }) => (
+  <Link to={to} aria-label={label} title={label} className={buttonClass("secondary", true)}><Icon d={ICONS.plus} /></Link>
+);
+
 export default function AdminHome({ loaderData: d }: Route.ComponentProps) {
   useSavedFlash();
   return (
     <>
       <PageHead title="予定" />
       {d.brokenCalendars.length > 0 && (
-        <ErrorNote>「{d.brokenCalendars.join("」「")}」を読み込めていません。前回読み込めた予定で空きを計算しています。<Link to="/admin/calendars">確認する</Link></ErrorNote>
+        <ErrorNote>「{d.brokenCalendars.join("」「")}」を読み込めていません。<Link to="/admin/calendars">確認する</Link></ErrorNote>
       )}
       {d.unwritten && (
         <ErrorNote>Google カレンダーに、決まった予定を反映できていません。<Link to="/admin/calendars">確認する</Link></ErrorNote>
       )}
       {!d.hasCalendar && (
-        <Notice>普段のカレンダーをつなぐと、予定が入っている時間を自動で外せます。<Link to="/admin/calendars">カレンダーをつなぐ</Link></Notice>
+        <Notice>カレンダーがつながっていません。<Link to="/admin/calendars">つなぐ</Link></Notice>
       )}
-      <Card title="予約ページ" hint="空いている時間から、相手が選んでその場で決まります" action={<Link className={buttonClass()} to="/admin/pages/new">予約ページを作る</Link>}>
-        {d.pages.length === 0 ? <Empty>1つ作ると、同じリンクを何度でも送れます。</Empty> : (
+      <Card title="予約ページ" action={<AddLink to="/admin/pages/new" label="予約ページを作る" />}>
+        {d.pages.length === 0 ? <Empty>まだありません</Empty> : (
           <Rows>
             {d.pages.map((p) => (
-              <Row wrap key={p.id}>
+              <Row key={p.id}>
                 <Link to={`/admin/pages/${p.id}`} className="row-link"><RowMain title={p.title} sub={`${p.rules.durationMin}分・${p.isOpen ? "受付中" : "受付停止中"}`} /></Link>
-                <CopyButton label="リンクをコピー" path={`/b/${p.slug}`} />
+                <CopyIconButton label={`「${p.title}」のリンクをコピー`} title="リンクをコピー" path={`/b/${p.slug}`} />
               </Row>
             ))}
           </Rows>
         )}
       </Card>
-      <Card title="候補を出して聞く" hint="複数人の都合を ○ △ × で集めて、あなたが決めます" action={<Link className={buttonClass()} to="/admin/polls/new">候補を出す</Link>}>
-        {d.polls.length === 0 ? <Empty>3人以上の打ち合わせや、飲み会の日程に向いています。</Empty> : (
+      <Card title="複数人の日程調整" action={<AddLink to="/admin/polls/new" label="候補を出す" />}>
+        {d.polls.length === 0 ? <Empty>まだありません</Empty> : (
           <Rows>
             {d.polls.map((p) => (
-              <Row wrap key={p.id}>
+              <Row key={p.id}>
                 <Link to={`/admin/polls/${p.id}`} className="row-link">
                   <RowMain title={p.title} sub={p.decidedStart === null ? `回答 ${p.answers}件` : `${formatDate(p.decidedStart)} ${formatTime(p.decidedStart)} に決定`} />
                 </Link>
-                <CopyButton label="リンクをコピー" path={`/p/${p.id}`} />
+                <CopyIconButton label={`「${p.title}」のリンクをコピー`} title="リンクをコピー" path={`/p/${p.id}`} />
               </Row>
             ))}
           </Rows>
         )}
       </Card>
       <Card title="これからの予定">
-        {d.bookings.length === 0 ? <Empty>決まった予定がここに並びます。</Empty> : (
+        {d.bookings.length === 0 ? <Empty>まだありません</Empty> : (
           <Rows>
             {d.bookings.map((b) => (
-              <Row wrap key={b.id}>
+              <Row key={b.id}>
                 <RowMain title={formatRange(b)}>
                   <span>{b.title}{b.guestName && <>・{b.guestName}さん（<a href={`mailto:${b.guestEmail}`}>{b.guestEmail}</a>）</>}</span>
                   {b.location && <span className="ui-row-sub"><Place value={b.location} /></span>}
                   {b.note && <span className="ui-row-sub prewrap">{b.note}</span>}
                 </RowMain>
                 <Form method="post" onSubmit={(e) => { if (!confirm("この予定を取り消しますか？ 相手には通知されないので、別に連絡してください。")) e.preventDefault(); }}>
-                  <Button type="submit" variant="danger" name="cancel" value={b.id}>取り消す</Button>
+                  <IconButton type="submit" variant="danger" icon={ICONS.trash} label={`${formatRange(b)} の予定を取り消す`} title="予定を取り消す" name="cancel" value={b.id} />
                 </Form>
               </Row>
             ))}
