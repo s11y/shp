@@ -70,7 +70,7 @@ export function ColorField({ label, name, color, defaultColor, warning, errors, 
       role="group"
       aria-label={name}
       aria-describedby={errors ? errorId : undefined}
-      className="grid grid-cols-[minmax(4.5rem,auto)_1fr] items-center gap-x-3 gap-y-1.5 [&>:nth-child(n+3)]:col-span-full"
+      className="grid grid-cols-[minmax(4.5rem,auto)_1fr] items-center gap-x-3 gap-y-3 [&>:nth-child(n+3)]:col-span-full"
     >
       <span aria-hidden="true" className="text-[13px] font-semibold">
         {label}
