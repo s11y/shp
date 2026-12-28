@@ -1,8 +1,11 @@
 import { eq } from "drizzle-orm";
 import { useEffect } from "react";
+import { data } from "react-router";
+import { PUBLIC_PAGE_TTL_SECONDS } from "../../src/cache/public-page";
 import { createDb, getHomePage, getThemeSettings } from "../../src/db/repo";
 import { studios } from "../../src/db/schema";
 import { openerFor } from "../../src/domain/in-app";
+import { secondsUntilChange, shownSections, wallClock } from "../../src/domain/schedule";
 import { withExternalLinks } from "../../src/domain/section";
 import { DEFAULT_THEME } from "../../src/domain/theme";
 import { buildMeta, metaTags } from "../storefront/meta";
@@ -18,8 +21,13 @@ export async function loader({ request, context }: Route.LoaderArgs) {
     ? await Promise.all([getHomePage(db, studio.id), getThemeSettings(db, studio.id)])
     : [null, null];
   const sections = page?.sections ?? [];
-  return {
-    sections: withExternalLinks(sections, openerFor(request.headers.get("user-agent") ?? "")),
+  // Without a studio there are no blocks, so no time zone matters.
+  const timeZone = studio?.timezone ?? "UTC";
+  const now = Date.now();
+  const maxAge = secondsUntilChange(sections, now, timeZone, PUBLIC_PAGE_TTL_SECONDS);
+  const loaded = {
+    // Filtered here, so that a hidden block is in neither the HTML nor the data the browser gets.
+    sections: withExternalLinks(shownSections(sections, wallClock(now, timeZone)), openerFor(request.headers.get("user-agent") ?? "")),
     theme: theme ? { themeKey: theme.themeKey, settings: theme.settings } : DEFAULT_THEME,
     meta: buildMeta({
       studioName: studio?.name ?? "Stagekit",
@@ -28,6 +36,11 @@ export async function loader({ request, context }: Route.LoaderArgs) {
       origin: new URL(request.url).origin,
     }),
   };
+  return data(loaded, { headers: { "Cache-Control": `public, max-age=${maxAge}` } });
+}
+
+export function headers({ loaderHeaders }: Route.HeadersArgs) {
+  return loaderHeaders;
 }
 
 export function meta({ data }: Route.MetaArgs) {

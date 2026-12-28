@@ -1,6 +1,7 @@
 import { CACHE_VARIANTS, cacheVariant } from "../domain/in-app";
 
-const TTL_SECONDS = 60;
+// How long a stored copy lives at most. The page asks for less when a block's period starts or ends sooner.
+export const PUBLIC_PAGE_TTL_SECONDS = 60;
 
 const edgeCache = () => (caches as CacheStorage & { default: Cache }).default;
 
@@ -23,15 +24,15 @@ export async function servePublicPage(
   const response = await render();
   if (response.status !== 200) return response;
 
-  // Redirects and errors are never stored. Browsers revalidate so a purge shows up at once.
-  const stored = new Response(response.clone().body, response);
-  stored.headers.set("Cache-Control", `public, max-age=${TTL_SECONDS}`);
-  ctx.waitUntil(cache.put(key, stored));
+  // Redirects and errors are never stored, nor is a page about to change. Browsers revalidate so a purge
+  // shows up at once.
+  const maxAge = Number(/max-age=(\d+)/.exec(response.headers.get("Cache-Control") ?? "")?.[1] ?? 0);
+  if (maxAge > 0) ctx.waitUntil(cache.put(key, response.clone()));
 
   return browserRevalidates(response);
 }
 
-function browserRevalidates(response: Response): Response {
+export function browserRevalidates(response: Response): Response {
   const out = new Response(response.body, response);
   out.headers.set("Cache-Control", "public, max-age=0, must-revalidate");
   return out;
