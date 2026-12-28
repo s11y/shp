@@ -84,7 +84,7 @@ h2.grow{flex:1;min-width:0}
 dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 12px;margin:0}
 dd{margin:0;overflow-wrap:anywhere}
 dt{color:#666666}
-code{padding:2px 8px;border-radius:4px;background:#f5f5f5;font:16px ui-monospace,SFMono-Regular,Menlo,monospace;overflow-wrap:anywhere;user-select:all}
+code{padding:2px 8px;border-radius:4px;background:#f5f5f5;font:inherit;overflow-wrap:anywhere;user-select:all}
 @media (min-width:768px){
 .root{flex-direction:row}
 aside{width:240px;flex:none;flex-direction:column;flex-wrap:nowrap;align-items:stretch;gap:24px;padding:24px 16px;border-bottom:0;border-right:1px solid #e5e5e5}
