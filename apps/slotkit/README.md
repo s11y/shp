@@ -24,18 +24,20 @@ pnpm shp deploy apps/slotkit
 Slotkit を公開した人が Google Cloud で次の準備をすると、管理画面の「カレンダー連携」に「Google カレンダーとつなぐ」が出ます。準備しなければ、何も変わりません。
 
 1. [Google Cloud コンソール](https://console.cloud.google.com/)でプロジェクトを作ります。
-2. 「API とサービス」で **Google Calendar API** を有効にします。
-3. OAuth 同意画面を設定します。
-4. 種類が「ウェブ アプリケーション」の OAuth クライアントを作り、承認済みのリダイレクト URI に `https://slotkit.<サブドメイン>.workers.dev/admin/calendars/google` を登録します。独自ドメインを使うときは `https://slotkit.<ドメイン>/admin/calendars/google` です。
-5. クライアント ID とクライアント シークレットを登録します。
+2. 「API とサービス」の「ライブラリ」で **Google Calendar API** を検索し、有効にします。
+3. 「OAuth 同意画面」を設定します。
+   - アプリ名は「Slotkit」など、メールアドレスは自分のものを入れます。
+   - 対象（ユーザーの種類）は「外部」を選びます。
+   - 公開ステータスを「本番環境」にします。「テスト」のままだと、接続は 7 日で切れます。
+4. 「認証情報」で、種類が「ウェブ アプリケーション」の OAuth クライアント ID を作り、承認済みのリダイレクト URI に `https://slotkit.<サブドメイン>.workers.dev/admin/calendars/google` を登録します。1 文字でも違うとつながりません。独自ドメインを使うときは `https://slotkit.<ドメイン>/admin/calendars/google` です。
+5. Slotkit を公開したあと、リポジトリの一番上で次を実行し、聞かれたらクライアント ID とクライアント シークレットを貼り付けます。
 
 ```sh
 pnpm exec wrangler secret put GOOGLE_CLIENT_ID --name shp-slotkit
 pnpm exec wrangler secret put GOOGLE_CLIENT_SECRET --name shp-slotkit
 ```
 
-- 同意画面の公開ステータスが「テスト」のままだと、接続は 7 日で切れます。「本番環境」に公開してください。
-- つなぐときに、Google が「確認されていないアプリ」の画面を出すことがあります。
+- つなぐときに、Google が「確認されていないアプリ」の画面を出すことがあります。自分で作ったクライアントなら、「詳細」から進めます。
 - 手元の `*.localhost` では動かない見込みです。Google のリダイレクト URI の決まりで例外になるのは `localhost` だけです。
 
 Slotkit が Google に求める権限は 3 つです。「Slotkit」という名前のカレンダーを作ってそこに書くこと、予定がある時間を読むこと（予定の中身は読みません）、カレンダーの一覧を読むことです。接続を解除しても、「Slotkit」カレンダーと書き込んだ予定は Google に残ります。
