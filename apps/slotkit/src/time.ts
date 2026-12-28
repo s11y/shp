@@ -11,6 +11,8 @@ export const WEEKDAYS = ["日", "月", "火", "水", "木", "金", "土"] as con
 
 /** Midnight, Japan time, of the day that contains `at`. */
 export const startOfDay = (at: number) => Math.floor((at + JST) / DAY) * DAY - JST;
+/** "2027-01-10", Japan time. */
+export const isoDate = (at: number) => new Date(at + JST).toISOString().slice(0, 10);
 export const weekday = (at: number) => new Date(at + JST).getUTCDay();
 export const minuteOfDay = (at: number) => Math.floor((at - startOfDay(at)) / MINUTE);
 
@@ -28,12 +30,6 @@ export function formatMonth(at: number) {
 }
 
 export const dayOfMonth = (at: number) => new Date(at + JST).getUTCDate();
-
-/** Midnight on the first day of the month `offset` months after the one that contains `at`. */
-export function startOfMonth(at: number, offset = 0) {
-  const d = new Date(at + JST);
-  return Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + offset, 1) - JST;
-}
 
 export type Interval = { start: number; end: number };
 /** `allDay` is there only on what an all-day event takes. */
