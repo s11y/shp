@@ -1,5 +1,5 @@
 // The parts every admin screen is made of. They hold no state, so the gateway can render them to plain HTML.
-import { useId, type ComponentProps, type ReactNode } from "react";
+import { Children, useId, type ComponentProps, type ReactNode } from "react";
 
 const cx = (...names: (string | false | undefined)[]) => names.filter(Boolean).join(" ");
 
@@ -82,8 +82,10 @@ export function Field({ id, label, hint, errors, control }: Omit<Labelled, "name
   );
 }
 
-export function TextField({ id, name, label, hint, errors, ...input }: Labelled & Omit<ComponentProps<"input">, "name">) {
-  return <Field id={id ?? name} label={label} hint={hint} errors={errors} control={(tie) => <Input name={name} type="text" {...input} {...tie} />} />;
+/** `prefix` is a fixed text in front of what is typed, such as the start of an address. */
+export function TextField({ id, name, label, hint, errors, prefix, ...input }: Labelled & Omit<ComponentProps<"input">, "name">) {
+  const control = (tie: object) => <Input name={name} type="text" {...input} {...tie} />;
+  return <Field id={id ?? name} label={label} hint={hint} errors={errors} control={(tie) => (prefix ? <div className="ui-prefixed"><span>{prefix}</span>{control(tie)}</div> : control(tie))} />;
 }
 
 export function TextArea({ id, name, label, hint, errors, rows = 3, ...input }: Labelled & Omit<ComponentProps<"textarea">, "name">) {
@@ -123,6 +125,16 @@ export function Card({ id, title, hint, action, strong, role, children }: CardPr
 
 /** The column a screen's cards stand in. */
 export const Page = ({ children }: { children: ReactNode }) => <div className="ui-page">{children}</div>;
+
+/** Where this screen is: links to the screens above it, then its own name. It goes above `PageHead`. */
+export const Breadcrumb = ({ current, children }: { current: ReactNode; children: ReactNode }) => (
+  <nav aria-label="パンくずリスト">
+    <ol className="ui-breadcrumb">
+      {Children.map(children, (link) => <li>{link}<Icon d={ICONS.right} /></li>)}
+      <li aria-current="page">{current}</li>
+    </ol>
+  </nav>
+);
 
 /** The top of a screen: its name, and what can be done to all of it. */
 export const PageHead = ({ title, children }: { title: ReactNode; children?: ReactNode }) => (

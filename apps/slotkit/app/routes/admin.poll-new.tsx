@@ -1,4 +1,4 @@
-import { Button, Card, ErrorNote, IconButton, ICONS, PageHead, SelectField, TextArea, TextField } from "@shp/ui";
+import { Breadcrumb, Button, Card, ErrorNote, IconButton, ICONS, PageHead, SelectField, TextArea, TextField } from "@shp/ui";
 import { useState } from "react";
 import { data, Form, Link, redirect, useNavigation } from "react-router";
 import { z } from "zod";
@@ -95,7 +95,7 @@ export default function NewPoll({ loaderData: { now, busy }, actionData }: Route
   const toggle = (start: number) => setOptions(options.includes(start) ? options.filter((o) => o !== start) : [...options, start].sort((a, b) => a - b));
   return (
     <>
-      <Link to="/admin" className="back">← 予定に戻る</Link>
+      <Breadcrumb current="候補を出す"><Link to="/admin">予定</Link></Breadcrumb>
       <Form method="post" className="stack">
         <input type="hidden" name="options" value={JSON.stringify(options)} />
         <PageHead title="候補を出す">

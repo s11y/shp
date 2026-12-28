@@ -18,15 +18,18 @@ export const post = (path: string, fields: Record<string, string> | URLSearchPar
 
 export const pageForm = {
   title: "相談", slug: "soudan", description: "", location: "https://meet.example/secret", hours: everyDay,
-  durationMin: "60", bufferMin: "0", noticeHours: "1", horizonDays: "7", isOpen: "on",
+  durationMin: "60", bufferMin: "0", noticeHours: "1", horizonDays: "7", skipAllDay: "off", isOpen: "on",
 };
 export const guest = (start: number, bookingId = crypto.randomUUID()) => ({ bookingId, start: String(start), name: "田中", email: "tanaka@example.com", note: "" });
 export const liveBookings = async () => (await env.DB.prepare("SELECT COUNT(*) AS n FROM bookings WHERE cancelled_at IS NULL").first<{ n: number }>())!.n;
 
+/** Creates a booking page and returns the address of its edit screen. */
 export async function createPage(fields: Record<string, string> = {}, user = "alice") {
-  const res = await post("/admin/pages/new", { ...pageForm, ...fields }, await as(user));
+  const form: Record<string, string> = { ...pageForm, ...fields };
+  const res = await post("/admin/pages/new", form, await as(user));
   expect(res.status).toBe(302);
-  return res.headers.get("location")!;
+  const { id } = (await env.DB.prepare("SELECT id FROM booking_pages WHERE slug = ?").bind(form.slug!).first<{ id: string }>())!;
+  return `/admin/pages/${id}`;
 }
 export async function createPoll(options = [TEN, TEN + DAY]) {
   const res = await post("/admin/polls/new", { title: "会食", description: "", location: "", durationMin: "60", options: JSON.stringify(options) }, await as("alice"));

@@ -49,9 +49,22 @@ it("refuses a time the page does not offer, and every time once it is closed", a
   const path = await createPage();
   expect((await post("/b/soudan", guest(TEN + 5 * HOUR))).status).toBe(409);
   const { isOpen: _, ...closed } = pageForm;
-  expect((await post(path, closed, await as("alice"))).status).toBe(200);
+  expect((await post(path, closed, await as("alice"))).status).toBe(302);
   expect((await post("/b/soudan", guest(TEN))).status).toBe(409);
   expect(await liveBookings()).toBe(0);
+});
+
+it("goes back to the list after saving a page, and stays when it cannot be saved", async () => {
+  const alice = await as("alice");
+  const path = await createPage({ slug: "other" });
+  for (const at of ["/admin/pages/new", path]) {
+    const res = await post(at, pageForm, alice);
+    expect([res.status, res.headers.get("location")]).toEqual([302, "/admin?saved"]);
+    await env.DB.prepare("DELETE FROM booking_pages WHERE slug = 'soudan' AND id <> ?").bind(path.split("/").at(-1)!).run();
+  }
+  const refused = await post("/admin/pages/new", pageForm, alice);
+  expect(refused.status).toBe(409);
+  expect(await refused.text()).toContain("そのリンクはもう使われています");
 });
 
 it("frees the time when the guest cancels", async () => {

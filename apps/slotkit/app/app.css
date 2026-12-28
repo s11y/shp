@@ -11,10 +11,8 @@
 .page-head { display: grid; gap: 4px; }
 .success { font-size: 13px; font-weight: 600; }
 .actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-.back { justify-self: start; align-self: start; color: var(--ui-soft); font-size: 13px; text-decoration: none; }
-.back:hover { text-decoration: underline; }
 .large { min-height: 48px; }
-.grid { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
+.grid { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); }
 
 .guest { display: grid; gap: 16px; margin: 0 auto; padding: 40px 16px 64px; }
 .guest > * { min-width: 0; }
