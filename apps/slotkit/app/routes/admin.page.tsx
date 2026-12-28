@@ -17,7 +17,7 @@ export async function loader({ request, params, context: { env } }: Route.Loader
   if (params.id === "new") return { page: NEW, freeText: null };
   const page = (await pageById(env.DB, host.id, params.id)) ?? notFound();
   const now = Date.now();
-  const slots = openSlots(page.rules, await loadBusy(env.DB, host.id, now), now);
+  const slots = openSlots(page.rules, await loadBusy(env, host.id, now), now);
   return { page, freeText: slotsAsText(slots, page.rules.durationMin) };
 }
 

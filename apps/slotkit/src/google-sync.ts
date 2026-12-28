@@ -1,6 +1,6 @@
 // What Slotkit keeps about a host's Google account, and when it talks to Google.
 import { z } from "zod";
-import { ensureCalendar, exchangeCode, freeBusy, GoogleError, revoke, SCOPES, type GoogleClient } from "./google";
+import { accessToken, ensureCalendar, exchangeCode, freeBusy, GoogleError, listCalendars, revoke, SCOPES, type GoogleClient } from "./google";
 import { Busy, DAY, type Interval } from "./time";
 
 /** Null unless the person who deployed Slotkit set both values. Without them there is no Google feature. */
@@ -38,8 +38,70 @@ export async function googleAccount(db: D1Database, hostId: string): Promise<Goo
 export const isConnected = (account: GoogleAccount | null): account is Connected => Boolean(account?.refreshToken);
 
 /** The same window as an iCal read. */
-async function readBusy(token: string, ids: string[], now: number): Promise<Interval[]> {
-  return ids.length ? freeBusy(token, ids, { start: now - DAY, end: now + 70 * DAY }) : [];
+const readBusy = (token: string, ids: string[], now: number) => freeBusy(token, ids, { start: now - DAY, end: now + 70 * DAY });
+
+/** What the host is told. Nothing that Google answered is part of it. */
+function messageOf(error: unknown, failed: string): string {
+  // A failure of our own must reach the error log.
+  if (!(error instanceof GoogleError)) throw error;
+  if (error.dead) return "Google との接続が切れています。つなぎ直してください";
+  return error.status === null ? "Google の応答がありませんでした" : `${failed}(HTTP ${error.status})`;
+}
+const UNREADABLE = "Google カレンダーを読み込めませんでした";
+
+/** Busy times of the chosen calendars, with the same rules as an iCal calendar. See `calendarBusy` in store.ts. */
+export async function googleBusy(env: Env, hostId: string, now: number, maxAge: number): Promise<Interval[]> {
+  const client = googleClient(env);
+  if (!client) return [];
+  const account = await googleAccount(env.DB, hostId);
+  if (!isConnected(account)) return [];
+  if (now - account.fetchedAt <= maxAge) return account.busy;
+  // A read that ends after the host reconnected or chose other calendars must not overwrite what that saved.
+  const save = (set: string, ...values: (string | number)[]) =>
+    env.DB.prepare(`UPDATE google_accounts SET ${set} WHERE host_id = ? AND refresh_token = ? AND read_ids = ?`)
+      .bind(...values, hostId, account.refreshToken, JSON.stringify(account.readIds))
+      .run();
+  try {
+    const busy = account.readIds.length ? await readBusy(await accessToken(client, account.refreshToken), account.readIds, now) : [];
+    await save("busy = ?, fetched_at = ?, read_error = NULL", JSON.stringify(busy), now);
+    return busy;
+  } catch (error) {
+    await save("read_error = ?", messageOf(error, UNREADABLE));
+    return account.busy;
+  }
+}
+
+/** The calendars the host can count as busy, or why they cannot be listed. */
+export async function calendarChoices(client: GoogleClient, account: Connected) {
+  try {
+    const all = await listCalendars(await accessToken(client, account.refreshToken));
+    // Not the Slotkit calendar: bookings already block their times, and a cancelled one would stay busy.
+    const choices = all
+      .filter((c) => c.id !== account.calendarId)
+      // "primary" means the same calendar to Google, and still does after connecting another account.
+      .map((c) => ({ id: c.primary ? "primary" : c.id, name: c.name }));
+    return { choices, listError: null };
+  } catch (error) {
+    return { choices: null, listError: messageOf(error, "Google カレンダーの一覧を読み込めませんでした") };
+  }
+}
+
+/** Reads the chosen calendars before saving them, so that a saved choice always has its busy times. */
+export async function chooseCalendars(db: D1Database, client: GoogleClient, hostId: string, ids: string[]): Promise<string | null> {
+  const account = await googleAccount(db, hostId);
+  if (!isConnected(account)) return "Google カレンダーにつないでいません";
+  const now = Date.now();
+  const readIds = ids.filter((id) => id !== account.calendarId);
+  try {
+    const busy = readIds.length ? await readBusy(await accessToken(client, account.refreshToken), readIds, now) : [];
+    await db
+      .prepare("UPDATE google_accounts SET read_ids = ?, busy = ?, fetched_at = ?, read_error = NULL WHERE host_id = ? AND refresh_token = ?")
+      .bind(JSON.stringify(readIds), JSON.stringify(busy), now, hostId, account.refreshToken)
+      .run();
+    return null;
+  } catch (error) {
+    return messageOf(error, UNREADABLE);
+  }
 }
 
 export type ConnectError = "scope" | "failed";
@@ -54,7 +116,8 @@ export async function connect(db: D1Database, client: GoogleClient, hostId: stri
     const now = Date.now();
     // A disconnected account has no choice of calendars to keep. A kept choice may belong to another account.
     let readIds = isConnected(old) ? old.readIds : ["primary"];
-    const busy = await readBusy(grant.accessToken, readIds, now).catch(() => readBusy(grant.accessToken, (readIds = ["primary"]), now));
+    const read = async () => (readIds.length ? readBusy(grant.accessToken, readIds, now) : []);
+    const busy = await read().catch(() => ((readIds = ["primary"]), read()));
     const calendarId = await ensureCalendar(grant.accessToken, old?.calendarId ?? null);
     const save = db
       .prepare(

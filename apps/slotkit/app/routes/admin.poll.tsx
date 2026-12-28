@@ -17,7 +17,7 @@ export async function loader({ request, params, context: { env } }: Route.Loader
   const host = await requireHost(request, env);
   const poll = await ownPoll(env, host.id, params.id);
   const [answers, decided, busy] = await Promise.all([
-    listAnswers(env.DB, poll.id), bookingOfPoll(env.DB, poll.id), loadBusy(env.DB, host.id, Date.now()),
+    listAnswers(env.DB, poll.id), bookingOfPoll(env.DB, poll.id), loadBusy(env, host.id, Date.now()),
   ]);
   const options = poll.options.map((start) => ({ start, end: start + poll.durationMin * MINUTE }));
   const score = (start: number) => answers.reduce((sum, a) => sum + { yes: 1, maybe: 0.5, no: 0 }[a.votes[start] ?? "no"], 0);

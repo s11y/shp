@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { googleBusy } from "./google-sync";
 import { parseBusy } from "./ics";
 import { Rules } from "./slots";
 import { Busy, DAY, MINUTE, type Interval } from "./time";
@@ -80,13 +81,15 @@ async function calendarBusy(db: D1Database, row: CalendarRow, now: number, maxAg
 }
 
 /** Confirmed bookings plus every external calendar. `maxAge` is how old a calendar read may be. */
-export async function loadBusy(db: D1Database, hostId: string, now: number, maxAge = 5 * MINUTE): Promise<Interval[]> {
-  const [bookings, calendars] = await Promise.all([
+export async function loadBusy(env: Env, hostId: string, now: number, maxAge = 5 * MINUTE): Promise<Interval[]> {
+  const db = env.DB;
+  const [bookings, calendars, google] = await Promise.all([
     db.prepare("SELECT start_at AS start, end_at AS end FROM bookings WHERE host_id = ? AND cancelled_at IS NULL AND end_at > ?").bind(hostId, now - DAY).all<Interval>(),
     db.prepare("SELECT id, name, url, busy, fetched_at AS fetchedAt, error FROM calendars WHERE host_id = ?").bind(hostId).all<CalendarRow>(),
+    googleBusy(env, hostId, now, maxAge),
   ]);
   const external = await Promise.all(calendars.results.map((row) => calendarBusy(db, row, now, maxAge)));
-  return [...bookings.results, ...external.flat()];
+  return [...bookings.results, ...external.flat(), ...google];
 }
 
 // --- Booking pages ------------------------------------------------------------------------------

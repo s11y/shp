@@ -15,7 +15,7 @@ const WEEKS = 9;
 export async function loader({ request, context: { env } }: Route.LoaderArgs) {
   const host = await requireHost(request, env);
   const now = Date.now();
-  return { now, busy: await loadBusy(env.DB, host.id, now) };
+  return { now, busy: await loadBusy(env, host.id, now) };
 }
 
 const Submission = z.object({

@@ -1,9 +1,9 @@
-import { Button, Card, ErrorNote, PageHead, Row, RowMain, Rows, TextField } from "@shp/ui";
+import { Button, Card, CheckField, ErrorNote, PageHead, Row, RowMain, Rows, TextField } from "@shp/ui";
 import { data, Form, redirect, useNavigation } from "react-router";
 import { z } from "zod";
 import { notFound, parseForm, required } from "../../src/form";
 import { authUrl } from "../../src/google";
-import { disconnect, googleAccount, googleClient, isConnected, redirectUri, stateCookie } from "../../src/google-sync";
+import { calendarChoices, chooseCalendars, disconnect, googleAccount, googleClient, isConnected, redirectUri, stateCookie } from "../../src/google-sync";
 import { requireHost } from "../../src/host";
 import { addCalendar, listCalendars, removeCalendar } from "../../src/store";
 import { formatDate, formatTime } from "../../src/time";
@@ -35,9 +35,12 @@ async function googleView(env: Env, hostId: string) {
   if (!client) return null;
   const account = await googleAccount(env.DB, hostId);
   if (!isConnected(account)) return { connected: false } as const;
-  const { fetchedAt, readError, writeError } = account;
-  return { connected: true, fetchedAt, readError, writeError } as const;
+  const { readIds, fetchedAt, readError, writeError } = account;
+  return { connected: true, ...(await calendarChoices(client, account)), readIds, fetchedAt, readError, writeError } as const;
 }
+
+// Google's freeBusy takes at most 50 calendars at once.
+const ReadIds = z.array(z.string().min(1).max(200)).max(50, "選べるカレンダーは 50 個までです");
 
 const Submission = z.object({
   name: required("名前", 40),
@@ -54,9 +57,14 @@ export async function action({ request, context: { env } }: Route.ActionArgs) {
       const state = Array.from(crypto.getRandomValues(new Uint8Array(32)), (b) => b.toString(16).padStart(2, "0")).join("");
       return redirect(authUrl(client, redirectUri(request), state), { headers: { "set-cookie": stateCookie(request, state, 600) } });
     }
-    if (intent !== "disconnect") notFound();
-    await disconnect(env.DB, host.id);
-    return { ok: true } as const;
+    if (intent === "disconnect") {
+      await disconnect(env.DB, host.id);
+      return { ok: true } as const;
+    }
+    if (intent !== "choose") notFound();
+    const ids = ReadIds.safeParse(body.getAll("read"));
+    const error = ids.success ? await chooseCalendars(env.DB, client, host.id, ids.data) : ids.error.issues[0]!.message;
+    return error === null ? ({ ok: true } as const) : data({ ok: false, google: error } as const, 400);
   }
   const remove = body.get("remove");
   if (typeof remove === "string") {
@@ -71,6 +79,7 @@ export async function action({ request, context: { env } }: Route.ActionArgs) {
 type GoogleView = NonNullable<Awaited<ReturnType<typeof googleView>>>;
 
 function GoogleCard({ google: g, error }: { google: GoogleView; error: string | null }) {
+  const sending = useNavigation().state !== "idle";
   return (
     <Card title="Google カレンダー">
       <ErrorNote>{error}</ErrorNote>
@@ -83,7 +92,20 @@ function GoogleCard({ google: g, error }: { google: GoogleView; error: string | 
       ) : (
         <>
           <p>決まった予定は、Google カレンダーの「Slotkit」カレンダーに書き込みます。</p>
-          <p className="ui-hint">{formatDate(g.fetchedAt)} {formatTime(g.fetchedAt)} に予定を読み込みました</p>
+          <ErrorNote>{g.listError ?? g.readError}</ErrorNote>
+          <ErrorNote>{g.writeError !== g.readError && g.writeError !== g.listError && g.writeError}</ErrorNote>
+          {g.choices ? (
+            <Form method="post" className="stack" key={g.readIds.join()}>
+              <fieldset className="stack">
+                <legend>予定が入っている時間を外すカレンダー</legend>
+                {g.choices.map((c) => <CheckField key={c.id} name="read" value={c.id} label={c.name} defaultChecked={g.readIds.includes(c.id)} />)}
+              </fieldset>
+              <div><Button type="submit" variant="primary" name="intent" value="choose" disabled={sending}>保存する</Button></div>
+            </Form>
+          ) : (
+            <Form method="post" reloadDocument><Button type="submit" variant="primary" name="intent" value="connect">つなぎ直す</Button></Form>
+          )}
+          <p className="ui-hint">{formatDate(g.fetchedAt)} {formatTime(g.fetchedAt)} に予定を読み込みました{g.readError && "。この内容で空きを計算しています"}</p>
           <Form method="post" onSubmit={(e) => { if (!confirm("Google カレンダーとの接続を解除しますか？ 「Slotkit」カレンダーと書き込んだ予定は Google に残ります。")) e.preventDefault(); }}>
             <Button type="submit" variant="danger" name="intent" value="disconnect">接続を解除する</Button>
           </Form>
@@ -95,10 +117,11 @@ function GoogleCard({ google: g, error }: { google: GoogleView; error: string | 
 
 export default function Calendars({ loaderData: d, actionData }: Route.ComponentProps) {
   const sending = useNavigation().state !== "idle";
+  const failed = actionData && !actionData.ok ? actionData : undefined;
   return (
     <>
       <PageHead title="カレンダー連携" />
-      {d.google && <GoogleCard google={d.google} error={d.googleError} />}
+      {d.google && <GoogleCard google={d.google} error={(failed && "google" in failed && failed.google) || d.googleError} />}
       <Card title="予定が入っている時間を外す">
         <p>{d.google && "Google カレンダー以外は、iCal の URL でつなげます。"}普段のカレンダーの iCal の URL を登録すると、予定がある時間は候補に出なくなります。相手に予定の中身は見えません。</p>
         {d.calendars.length > 0 && (
@@ -116,7 +139,7 @@ export default function Calendars({ loaderData: d, actionData }: Route.Component
         <Form method="post" className="stack" key={d.calendars.length}>
           <TextField name="name" label="名前" required maxLength={40} placeholder="仕事用" />
           <TextField name="url" label="iCal の URL" hint="Google カレンダーでは、パソコンの「設定」で左のカレンダー名を選び、「iCal 形式の非公開 URL」をコピーします" required maxLength={2000} placeholder="https://calendar.google.com/calendar/ical/…/basic.ics" autoCapitalize="none" />
-          <ErrorNote>{actionData && !actionData.ok && actionData.error}</ErrorNote>
+          <ErrorNote>{failed && "error" in failed && failed.error}</ErrorNote>
           <div><Button type="submit" variant="primary" disabled={sending}>{sending ? "読み込んでいます…" : "つなぐ"}</Button></div>
         </Form>
       </Card>

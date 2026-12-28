@@ -1,8 +1,9 @@
 import { env } from "cloudflare:workers";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { SCOPES } from "../src/google";
+import { DAY, HOUR } from "../src/time";
 import { fakeGoogle, type FakeGoogle } from "./fake-google";
-import { as, base, clearDatabase, get, post } from "./helpers";
+import { as, base, clearDatabase, createPage, get, guest, post, TEN } from "./helpers";
 
 let google: FakeGoogle;
 beforeEach(async () => {
@@ -120,5 +121,120 @@ describe("connecting", () => {
     } finally {
       env.GOOGLE_CLIENT_SECRET = GOOGLE_CLIENT_SECRET;
     }
+  });
+});
+
+describe("busy times", () => {
+  const choose = async (...ids: string[]) =>
+    post("/admin/calendars", new URLSearchParams([["intent", "choose"], ...ids.map((id) => ["read", id])]), await as("alice"));
+  /** Makes the saved read old enough that the next page view asks Google again. */
+  const age = () => env.DB.prepare("UPDATE google_accounts SET fetched_at = fetched_at - ?").bind(HOUR).run();
+  const offered = async (at: number) => (await (await get("/b/soudan")).text()).includes(String(at));
+
+  beforeEach(async () => {
+    google.busy.primary = [{ start: TEN, end: TEN + HOUR }];
+    google.busy["team@group.example"] = [{ start: TEN + DAY, end: TEN + DAY + HOUR }];
+    await createPage();
+  });
+
+  it("removes the times that are busy in the chosen calendars", async () => {
+    expect(await offered(TEN)).toBe(true);
+    await connect();
+    expect(await offered(TEN)).toBe(false);
+    expect((await post("/b/soudan", guest(TEN))).status).toBe(409);
+    expect(await offered(TEN + DAY)).toBe(true);
+    expect((await choose("primary", "team@group.example")).status).toBe(200);
+    expect(await offered(TEN + DAY)).toBe(false);
+  });
+
+  it("lists every calendar of the account except the one it writes to", async () => {
+    await connect();
+    const html = await page();
+    expect(html).toContain('value="primary"');
+    expect(html).toContain('value="team@group.example"');
+    expect(html).not.toContain(`value="${google.created()[0]!.id}"`);
+    await choose("primary", google.created()[0]!.id);
+    expect((await account())!.read_ids).toBe('["primary"]');
+  });
+
+  it("asks nothing when no calendar is chosen", async () => {
+    await connect();
+    await choose();
+    await age();
+    google.calls = [];
+    expect(await offered(TEN)).toBe(true);
+    expect(google.calls).toEqual([]);
+  });
+
+  it("keeps the last good busy times when one calendar cannot be read", async () => {
+    await connect();
+    await choose("primary", "team@group.example");
+    google.busy = {};
+    google.unreadable.add("team@group.example");
+    await age();
+    expect(await offered(TEN)).toBe(false);
+    expect(await offered(TEN + DAY)).toBe(false);
+    expect((await account())!.read_error).toBe("Google の応答がありませんでした");
+    google.unreadable.clear();
+    expect(await offered(TEN)).toBe(true);
+    expect((await account())!.read_error).toBeNull();
+  });
+
+  it("changes nothing when the new choice cannot be read, and says so", async () => {
+    await connect();
+    const before = await account();
+    google.unreadable.add("team@group.example");
+    const res = await choose("team@group.example");
+    expect(res.status).toBe(400);
+    expect(await res.text()).toContain("Google の応答がありませんでした");
+    expect(await account()).toEqual(before);
+  });
+
+  it("asks the host to connect again when Google no longer accepts the token", async () => {
+    await connect();
+    google.revoked = true;
+    await age();
+    expect(await offered(TEN)).toBe(false);
+    const html = await page();
+    expect(html).toContain("Google との接続が切れています。つなぎ直してください");
+    expect(html).toContain("つなぎ直す");
+  });
+
+  it("keeps the chosen calendars when connecting again, unless this account cannot read them", async () => {
+    await connect();
+    await choose("team@group.example");
+    await connect();
+    expect((await account())!.read_ids).toBe('["team@group.example"]');
+    google.calendars = google.calendars.filter((c) => c.id !== "team@group.example");
+    await connect();
+    expect((await account())!.read_ids).toBe('["primary"]');
+  });
+
+  it("stops reading once disconnected", async () => {
+    await connect();
+    await post("/admin/calendars", { intent: "disconnect" }, await as("alice"));
+    google.calls = [];
+    await age();
+    expect(await offered(TEN)).toBe(true);
+    expect(google.calls).toEqual([]);
+  });
+
+  it("gives no token to the browser", async () => {
+    await connect();
+    const alice = await as("alice");
+    const seen: string[] = [];
+    const collect = async () => {
+      for (const path of ["/admin", "/admin.data", "/admin/calendars", "/admin/calendars.data", "/b/soudan", "/b/soudan.data"]) seen.push(await (await get(path, alice)).text());
+    };
+    await collect();
+    google.down = true;
+    await age();
+    await collect();
+    seen.push(await (await choose("primary")).text());
+    google.down = false;
+    google.revoked = true;
+    await collect();
+    for (const body of seen) expect(body).not.toMatch(/refresh-\d|access-\d|test-client-secret|secret-detail/);
+    expect(seen.join()).toContain("Google");
   });
 });

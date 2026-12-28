@@ -11,7 +11,7 @@ import type { Route } from "./+types/book";
 export async function loader({ params, context: { env } }: Route.LoaderArgs) {
   const page = (await pageBySlug(env.DB, params.slug)) ?? notFound();
   const now = Date.now();
-  const slots = page.isOpen ? openSlots(page.rules, await loadBusy(env.DB, page.hostId, now), now) : [];
+  const slots = page.isOpen ? openSlots(page.rules, await loadBusy(env, page.hostId, now), now) : [];
   const { title, description, hostName, isOpen, rules } = page;
   // A meeting URL is for people who have booked.
   const place = page.location.startsWith("https://") ? "オンライン" : page.location;
@@ -36,7 +36,7 @@ export async function action({ request, params, context: { env } }: Route.Action
   if (await bookingById(env.DB, bookingId)) return redirect(receipt);
 
   const now = Date.now();
-  const free = page.isOpen && openSlots(page.rules, await loadBusy(env.DB, page.hostId, now, MINUTE / 2), now).includes(start);
+  const free = page.isOpen && openSlots(page.rules, await loadBusy(env, page.hostId, now, MINUTE / 2), now).includes(start);
   const booked = free && (await book(env.DB, {
     id: bookingId, hostId: page.hostId, pageId: page.id, pollId: null, title: page.title, location: page.location,
     start, end: start + page.rules.durationMin * MINUTE, guestName: name, guestEmail: email, note,
