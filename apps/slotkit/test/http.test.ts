@@ -71,7 +71,7 @@ it("keeps one host out of another's things", async () => {
   expect((await post("/admin/pages/new", pageForm, bob)).status).toBe(409);
   const form = guest(TEN);
   await post("/b/soudan", form);
-  await post("/admin", { cancel: form.bookingId }, bob);
+  expect((await post("/admin?index", { cancel: form.bookingId }, bob)).status).toBe(200);
   expect(await liveBookings()).toBe(1);
   const poll = await createPoll();
   expect((await get(`/admin/polls/${poll}`, bob)).status).toBe(404);
