@@ -17,6 +17,8 @@ Stagekit は shp ゲートウェイの下で動くアプリです。ドメイン
 5. `pnpm --filter @stagekit/web build` のあと `pnpm shp deploy apps/stagekit`
 6. `https://stagekit.<サブドメイン>.workers.dev/admin` を開き、手順 4 のメールアドレスとパスワードでログインする。公開ページは `/admin` を除いた URL
 
+公開ページに自分のドメインを付ける手順は、ドメインの取り方から [docs/domain.md](docs/domain.md) にあります。
+
 自分のドメインでの始め方、更新、パスワードを忘れたときの対処は [docs/deploy.md](docs/deploy.md) にあります。
 
 ## 開発
