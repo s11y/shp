@@ -1,4 +1,4 @@
-import { Button, CheckField, IconButton, ICONS, Select } from "@shp/ui";
+import { CheckField, IconButton, ICONS, Select } from "@shp/ui";
 import { useState } from "react";
 import type { Range } from "../src/slots";
 import { clock, WEEKDAYS } from "../src/time";
@@ -11,7 +11,6 @@ const MONDAY_FIRST = [1, 2, 3, 4, 5, 6, 0];
 export function HoursEditor({ initial }: { initial: Range[][] }) {
   const [hours, setHours] = useState(initial);
   const setDay = (day: number, ranges: Range[]) => setHours(hours.map((h, i) => (i === day ? ranges : h)));
-  const copyToWeekdays = (day: number) => setHours(hours.map((h, i) => (i >= 1 && i <= 5 ? hours[day]! : h)));
 
   return (
     <fieldset className="hours">
@@ -44,7 +43,6 @@ export function HoursEditor({ initial }: { initial: Range[][] }) {
             </div>
             {ranges.length > 0 && (
               <div className="hours-tools">
-                {day === 1 && <Button variant="text" onClick={() => copyToWeekdays(day)}>平日すべてに写す</Button>}
                 {ranges.length < 6 && lastEnd < 23 * 60 && (
                   <IconButton variant="text" icon={ICONS.plus} label={`${WEEKDAYS[day]}曜に時間帯を足す`} title="時間帯を足す" onClick={() => setDay(day, [...ranges, { from: lastEnd + 60, to: Math.min(lastEnd + 120, 24 * 60) }])} />
                 )}

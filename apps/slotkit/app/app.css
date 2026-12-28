@@ -27,15 +27,10 @@
 .picker { display: grid; gap: 32px; align-items: start; grid-template-columns: minmax(0, 340px) minmax(0, 1fr); }
 .picker section { display: grid; gap: 12px; }
 .month-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
-.month-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; justify-items: center; }
-.weekday { font-size: 12px; color: var(--ui-muted); }
-.day { width: 100%; max-width: 44px; aspect-ratio: 1; padding: 0; border: 0; border-radius: 8px; background: var(--ui-fill); font-weight: 600; font-variant-numeric: tabular-nums; }
-.day:hover:not(:disabled) { background: #dddddd; }
-.day:disabled { background: none; color: #8a8a8a; font-weight: 400; }
 .times { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 8px; }
 .time { min-height: 44px; border: 1px solid var(--ui-edge); border-radius: 8px; background: #fff; font-weight: 600; font-variant-numeric: tabular-nums; }
 .time:hover { background: var(--ui-ground); }
-.day[aria-pressed=true], .day[aria-pressed=true]:hover:not(:disabled), .time[aria-pressed=true] { background: var(--ui-ink); border-color: var(--ui-ink); color: #fff; }
+.time[aria-pressed=true] { background: var(--ui-ink); border-color: var(--ui-ink); color: #fff; }
 
 .options { gap: 0; padding: 0; }
 .options li + li { border-top: 1px solid var(--ui-line); }

@@ -1,4 +1,5 @@
-import { Button, Empty, ErrorNote, IconButton, ICONS, TextArea, TextField } from "@shp/ui";
+import { Button, Empty, ErrorNote, TextArea, TextField } from "@shp/ui";
+import { MonthGrid } from "@shp/ui/date-time";
 import { useEffect, useRef, useState } from "react";
 import { data, Form, redirect, useNavigation } from "react-router";
 import { z } from "zod";
@@ -6,7 +7,7 @@ import { notFound, parseForm, required, text } from "../../src/form";
 import { syncBookings } from "../../src/google-sync";
 import { openSlots } from "../../src/slots";
 import { book, bookingById, loadBusy, pageBySlug } from "../../src/store";
-import { DAY, dayOfMonth, formatDate, formatMonth, formatRange, formatTime, MINUTE, startOfDay, startOfMonth, WEEKDAYS, weekday } from "../../src/time";
+import { formatDate, formatRange, formatTime, isoDate, MINUTE } from "../../src/time";
 import type { Route } from "./+types/book";
 
 export async function loader({ params, context: { env } }: Route.LoaderArgs) {
@@ -54,48 +55,17 @@ export async function action({ request, params, context: { env, ctx } }: Route.A
 // A refused action means that this data is out of date, and React Router does not reload it after a 4xx by default.
 export const shouldRevalidate = () => true;
 
-function MonthPicker({ now, days, selected, onSelect }: { now: number; days: ReadonlySet<number>; selected: number | undefined; onSelect: (day: number) => void }) {
-  const [month, setMonth] = useState(() => startOfMonth(selected ?? now));
-  const next = startOfMonth(month, 1);
-  const cells = Array.from({ length: Math.round((next - month) / DAY) }, (_, i) => month + i * DAY);
-  const last = Math.max(...days, now);
-  return (
-    <div className="month">
-      <div className="month-head">
-        <IconButton variant="text" icon={ICONS.left} label="前の月" disabled={month <= now} onClick={() => setMonth(startOfMonth(month, -1))} />
-        <strong aria-live="polite">{formatMonth(month)}</strong>
-        <IconButton variant="text" icon={ICONS.right} label="次の月" disabled={next > last} onClick={() => setMonth(next)} />
-      </div>
-      <div className="month-grid">
-        {WEEKDAYS.map((w) => <span key={w} className="weekday" aria-hidden>{w}</span>)}
-        {cells.map((day, i) => (
-          <Button
-            variant="bare"
-            key={day}
-            className="day"
-            style={i === 0 ? { gridColumnStart: weekday(day) + 1 } : undefined}
-            disabled={!days.has(day)}
-            aria-pressed={day === selected}
-            aria-label={`${formatDate(day)}${days.has(day) ? "" : " 空きなし"}`}
-            onClick={() => onSelect(day)}
-          >
-            {dayOfMonth(day)}
-          </Button>
-        ))}
-      </div>
-    </div>
-  );
-}
-
 export default function Book({ loaderData: p, actionData }: Route.ComponentProps) {
-  const [pickedDay, setPickedDay] = useState<number>();
+  const [pickedDay, setPickedDay] = useState<string>();
   const [pickedSlot, setPickedSlot] = useState<number>();
   const sending = useNavigation().state !== "idle";
   const formRef = useRef<HTMLFormElement>(null);
   const errorRef = useRef<HTMLDivElement>(null);
 
-  const days = new Set(p.slots.map(startOfDay));
+  const days = new Set(p.slots.map(isoDate));
   const day = pickedDay !== undefined && days.has(pickedDay) ? pickedDay : [...days][0];
+  const times = p.slots.filter((s) => isoDate(s) === day);
+  const today = isoDate(p.now);
   // Fresh slots arrive after a refused booking, so a time that is gone drops its selection.
   const slot = pickedSlot !== undefined && p.slots.includes(pickedSlot) ? pickedSlot : undefined;
 
@@ -121,11 +91,19 @@ export default function Book({ loaderData: p, actionData }: Route.ComponentProps
         <>
           <div ref={errorRef}><ErrorNote>{actionData?.error}</ErrorNote></div>
           <div className="ui-card picker">
-            <MonthPicker now={p.now} days={days} selected={day} onSelect={(d) => { setPickedDay(d); setPickedSlot(undefined); }} />
+            <MonthGrid
+              selected={day}
+              initial={day}
+              min={today}
+              max={[...days].at(-1)}
+              selectable={(d) => days.has(d)}
+              unselectableNote="空きなし"
+              onSelect={(d) => { setPickedDay(d); setPickedSlot(undefined); }}
+            />
             <section aria-label="時間">
-              <h2 className="ui-card-title">{formatDate(day)}</h2>
+              <h2 className="ui-card-title">{formatDate(times[0]!)}</h2>
               <div className="times">
-                {p.slots.filter((s) => startOfDay(s) === day).map((s) => (
+                {times.map((s) => (
                   <Button variant="bare" key={s} className="time" aria-pressed={s === slot} onClick={() => setPickedSlot(s)}>{formatTime(s)}</Button>
                 ))}
               </div>

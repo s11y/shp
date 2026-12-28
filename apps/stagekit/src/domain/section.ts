@@ -45,7 +45,7 @@ export type BlockImage = z.infer<typeof BlockImage>;
 // Any uploaded image on a block. Only a link's image has a layout.
 export type StoredImage = { key: string; layout?: ImageLayout };
 
-// A wall-clock time in the studio's time zone, as <input type="datetime-local"> gives it.
+// A wall-clock time in the studio's time zone, as DateTimeField gives it.
 const WallClockError = "日時を正しく入力してください";
 const WallClock = z.iso
   .datetime({ local: true, precision: -1, error: WallClockError, abort: true })

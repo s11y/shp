@@ -22,6 +22,12 @@ const RULES: Rule[] = [
     pattern: /<input\b(?!(?:(?!\/>)[\s\S])*?\btype="(?:hidden|radio|range|file)")/,
     fix: "Use <TextField>, <CheckField>, or <Input> without a label, from @shp/ui.",
   },
+  {
+    name: "date input",
+    files: /\.tsx$/,
+    pattern: /\btype=\{?["'`](?:date|time|datetime-local|month)["'`]/,
+    fix: "The browser draws its popup its own way. Use <DateTimeField> or <MonthGrid> from @shp/ui/date-time.",
+  },
   { name: "font", files: /\.(tsx|css)$/, pattern: /font-family|fontFamily|\bfont-mono\b|monospace|fonts\.googleapis/, fix: "The font is set by @shp/ui. Leave it alone." },
   {
     name: "color",
@@ -52,6 +58,7 @@ describe("the apps use @shp/ui", () => {
     ["font", "code{font-family:ui-monospace,monospace}"],
     ["color", ".btn:hover{background:#333}"],
     ["input", '<input\n  name="email"\n  type="email"\n/><input type="hidden" />'],
+    ["date input", '<TextField name="from" type="datetime-local" />'],
   ])("catches a %s", (name, text) => {
     expect(findings(rule(name), text, "x.tsx")).not.toEqual([]);
   });

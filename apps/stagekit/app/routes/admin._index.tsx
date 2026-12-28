@@ -1,7 +1,6 @@
 import { Button, Card, Empty, IconButton, ICONS, Rows, SelectField, TextArea, TextField } from "@shp/ui";
 import { eq } from "drizzle-orm";
-import { useEffect, useState, type FormEvent, type KeyboardEvent } from "react";
-import { flushSync } from "react-dom";
+import { useEffect, useState, type KeyboardEvent } from "react";
 import { Form, useLocation, useNavigation } from "react-router";
 import { z } from "zod";
 import { requirePermission } from "../../src/auth/operator";
@@ -32,7 +31,6 @@ import { rejected, saved, useFlash, type FieldErrors } from "@shp/ui/flash";
 import { useLeaveGuard } from "../admin/leave-guard";
 import { ListRow, useFocusAfterRender } from "../admin/list-row";
 import { OpenInBrowserField, rowSubtitle } from "../admin/open-in-browser";
-import { unfinishedPeriodInput } from "../admin/schedule";
 import { isDesignField, readThemeForm } from "../admin/theme-form";
 import { PageHeader } from "../admin/page-header";
 import { PreviewFrame, WithPreview } from "../components/preview";
@@ -352,12 +350,6 @@ export default function AdminIndex({ loaderData, actionData }: Route.ComponentPr
   ];
   const toggleRow = (id: string) => {
     const expanded = !open.has(id);
-    // Closing the row would drop what is half typed.
-    const unfinished = expanded ? undefined : unfinishedPeriodInput(document.querySelector<HTMLElement>(`[data-row="${CSS.escape(id)}"]`)!);
-    if (unfinished) {
-      unfinished.reportValidity();
-      return;
-    }
     focusAfterRender([rowSelector(id, expanded ? FIRST_FIELD : "[data-edit]")]);
     setRowOpen(id, expanded);
   };
@@ -388,15 +380,6 @@ export default function AdminIndex({ loaderData, actionData }: Route.ComponentPr
   const setBlock = (i: number, block: EditorBlock) => patch({ blocks: state.blocks.map((b, j) => (j === i ? block : b)) });
   const setSns = (i: number, change: Partial<SnsRow>) =>
     patch({ sns: state.sns.map((a, j) => (j === i ? { ...a, ...change } : a)) });
-
-  const onSubmit = (event: FormEvent<HTMLFormElement>) => {
-    const unfinished = unfinishedPeriodInput(event.currentTarget);
-    if (!unfinished) return;
-    event.preventDefault();
-    // The browser can only point at a field that is on screen.
-    flushSync(() => setTab("content"));
-    unfinished.reportValidity();
-  };
 
   const onAvatarPick = async (file: File | undefined) => {
     await avatar.pick(file);
@@ -435,7 +418,7 @@ export default function AdminIndex({ loaderData, actionData }: Route.ComponentPr
   const previewSections = [previewProfile, previewBlocks, previewSns];
 
   return (
-    <Form method="post" encType="multipart/form-data" noValidate onSubmit={onSubmit} className="flex flex-col gap-6">
+    <Form method="post" encType="multipart/form-data" noValidate className="flex flex-col gap-6">
       <input type="hidden" name="payload" value={JSON.stringify(draft)} />
       <ImageUploads picked={images.picked} field={imageField} />
 
