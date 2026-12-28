@@ -1,5 +1,4 @@
-import { Button, Card, CheckField, ErrorNote, PageHead, SelectField, TextArea, TextField, buttonClass } from "@shp/ui";
-import { saved, useFlash } from "@shp/ui/flash";
+import { Breadcrumb, Button, Card, CheckField, ErrorNote, PageHead, SelectField, TextArea, TextField, buttonClass } from "@shp/ui";
 import { data, Form, Link, redirect, useNavigation } from "react-router";
 import { z } from "zod";
 import { json, notFound, parseForm, required, text } from "../../src/form";
@@ -46,12 +45,12 @@ export async function action({ request, params, context: { env } }: Route.Action
     return redirect("/admin");
   }
   const form = parseForm(Submission, body);
-  if (!form.ok) return data({ error: form.error, flash: undefined }, 400);
+  if (!form.ok) return data({ error: form.error }, 400);
   const { title, description, location, isOpen, slug, ...rules } = form.data;
   const id = isNew ? crypto.randomUUID() : params.id;
   const stored = await savePage(env.DB, host.id, id, { title, description, location, rules, slug: slug || crypto.randomUUID().slice(0, 8), isOpen: isOpen === "on" });
-  if (!stored) return data({ error: "そのリンクはもう使われています。別の文字にしてください。", flash: undefined }, 409);
-  return isNew ? redirect(`/admin/pages/${id}`) : data({ error: null, flash: saved().flash });
+  if (!stored) return data({ error: "そのリンクはもう使われています。別の文字にしてください。" }, 409);
+  return redirect("/admin?saved");
 }
 
 const options = (values: readonly (readonly [number, string])[]) => values.map(([value, label]) => <option key={value} value={value}>{label}</option>);
@@ -59,12 +58,12 @@ const options = (values: readonly (readonly [number, string])[]) => values.map((
 export default function EditPage({ loaderData: { page, freeText }, actionData, params }: Route.ComponentProps) {
   const sending = useNavigation().state !== "idle";
   const isNew = params.id === "new";
-  useFlash(actionData?.flash);
+  const title = isNew ? "予約ページを作る" : page.title;
   return (
     <>
-      <Link to="/admin" className="back">← 予定に戻る</Link>
+      <Breadcrumb current={title}><Link to="/admin">予定</Link></Breadcrumb>
       <Form method="post" className="stack" key={params.id}>
-        <PageHead title={isNew ? "予約ページを作る" : page.title}>
+        <PageHead title={title}>
           <Button type="submit" variant="primary" disabled={sending}>{sending ? "保存しています…" : isNew ? "作成する" : "保存する"}</Button>
         </PageHead>
         <ErrorNote>{actionData?.error}</ErrorNote>

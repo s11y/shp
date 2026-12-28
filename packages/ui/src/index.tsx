@@ -1,5 +1,5 @@
 // The parts every admin screen is made of. They hold no state, so the gateway can render them to plain HTML.
-import { useId, type ComponentProps, type ReactNode } from "react";
+import { Children, useId, type ComponentProps, type ReactNode } from "react";
 
 const cx = (...names: (string | false | undefined)[]) => names.filter(Boolean).join(" ");
 
@@ -123,6 +123,16 @@ export function Card({ id, title, hint, action, strong, role, children }: CardPr
 
 /** The column a screen's cards stand in. */
 export const Page = ({ children }: { children: ReactNode }) => <div className="ui-page">{children}</div>;
+
+/** Where this screen is: links to the screens above it, then its own name. It goes above `PageHead`. */
+export const Breadcrumb = ({ current, children }: { current: ReactNode; children: ReactNode }) => (
+  <nav aria-label="パンくずリスト">
+    <ol className="ui-breadcrumb">
+      {Children.map(children, (link) => <li>{link}<Icon d={ICONS.right} /></li>)}
+      <li aria-current="page">{current}</li>
+    </ol>
+  </nav>
+);
 
 /** The top of a screen: its name, and what can be done to all of it. */
 export const PageHead = ({ title, children }: { title: ReactNode; children?: ReactNode }) => (

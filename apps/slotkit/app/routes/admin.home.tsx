@@ -1,5 +1,7 @@
 import { Button, Card, Empty, ErrorNote, Notice, PageHead, Row, RowMain, Rows, buttonClass } from "@shp/ui";
-import { Form, Link } from "react-router";
+import { saved, useFlash } from "@shp/ui/flash";
+import { useEffect, useState } from "react";
+import { Form, Link, useSearchParams } from "react-router";
 import { googleAccount, googleClient, isConnected, syncBookings } from "../../src/google-sync";
 import { requireHost } from "../../src/host";
 import { cancelBookingAsHost, listCalendars, listPages, listPolls, upcomingBookings } from "../../src/store";
@@ -26,7 +28,18 @@ export async function action({ request, context: { env, ctx } }: Route.ActionArg
   return null;
 }
 
+/** Says that the screen before this one saved. The address loses its mark, so that reloading does not say it again. */
+function useSavedFlash() {
+  const [params, setParams] = useSearchParams();
+  const [flash] = useState(() => (params.has("saved") ? saved().flash : undefined));
+  useFlash(flash);
+  useEffect(() => {
+    if (flash) setParams({}, { replace: true });
+  }, []);
+}
+
 export default function AdminHome({ loaderData: d }: Route.ComponentProps) {
+  useSavedFlash();
   return (
     <>
       <PageHead title="予定" />

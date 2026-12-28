@@ -1,4 +1,4 @@
-import { Badge, Button, Card, ErrorNote, Notice, PageHead, buttonClass } from "@shp/ui";
+import { Badge, Breadcrumb, Button, Card, ErrorNote, Notice, PageHead, buttonClass } from "@shp/ui";
 import { data, Form, Link, redirect, useNavigation } from "react-router";
 import { notFound } from "../../src/form";
 import { syncBookings } from "../../src/google-sync";
@@ -61,7 +61,7 @@ export default function PollResult({ loaderData: p, actionData }: Route.Componen
   const comments = p.answers.filter((a) => a.comment);
   return (
     <>
-      <Link to="/admin" className="back">← 予定に戻る</Link>
+      <Breadcrumb current={p.title}><Link to="/admin">予定</Link></Breadcrumb>
       <PageHead title={p.title} />
       <Card title="相手に送る">
         <div className="actions">

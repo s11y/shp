@@ -74,6 +74,12 @@
   .ui-card-strong { border: 1.5px solid var(--ui-ink); }
   .ui-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
   .ui-page-head { margin-bottom: 8px; }
+  .ui-breadcrumb { display: flex; margin: 0; padding: 0; list-style: none; color: var(--ui-muted); font-size: 13px; line-height: 1.5; }
+  .ui-breadcrumb li { display: flex; flex: none; align-items: center; }
+  .ui-breadcrumb [aria-current] { display: block; flex: 0 1 auto; min-width: 0; overflow: hidden; color: var(--ui-ink); font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+  .ui-breadcrumb a { color: inherit; text-decoration: none; }
+  .ui-breadcrumb a:hover { color: var(--ui-ink); text-decoration: underline; }
+  .ui-breadcrumb .ui-icon { width: 14px; height: 14px; margin-inline: 6px; }
   .ui-card-title { font-size: 15px; font-weight: 700; line-height: 1.5; }
   .ui-title { font-size: 22px; font-weight: 700; line-height: 1.5; text-wrap: balance; overflow-wrap: anywhere; }
   .ui-empty { color: var(--ui-muted); font-size: 13px; line-height: 1.5; }
