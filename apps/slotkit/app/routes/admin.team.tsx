@@ -1,7 +1,8 @@
 import { Button, Card, Empty, PageHead, Row, RowMain, Rows } from "@shp/ui";
 import { Form } from "react-router";
+import { syncBookings } from "../../src/google-sync";
 import { requireAdmin } from "../../src/host";
-import { allUpcomingBookings, cancelBooking, closePage, listAllPages } from "../../src/store";
+import { allUpcomingBookings, bookingById, cancelBooking, closePage, listAllPages } from "../../src/store";
 import { formatRange } from "../../src/time";
 import type { Route } from "./+types/admin.team";
 
@@ -14,13 +15,18 @@ export async function loader({ request, context: { env } }: Route.LoaderArgs) {
   };
 }
 
-export async function action({ request, context: { env } }: Route.ActionArgs) {
+export async function action({ request, context: { env, ctx } }: Route.ActionArgs) {
   await requireAdmin(request, env);
   const form = await request.formData();
   const close = form.get("close");
   const cancel = form.get("cancel");
   if (typeof close === "string") await closePage(env.DB, close);
-  if (typeof cancel === "string") await cancelBooking(env.DB, cancel, Date.now());
+  if (typeof cancel === "string") {
+    await cancelBooking(env.DB, cancel, Date.now());
+    // The booking's host, not the admin who cancels it.
+    const booking = await bookingById(env.DB, cancel);
+    if (booking) ctx.waitUntil(syncBookings(env, booking.hostId));
+  }
   return null;
 }
 

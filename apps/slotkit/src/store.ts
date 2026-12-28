@@ -1,7 +1,8 @@
 import { z } from "zod";
+import { googleBusy } from "./google-sync";
 import { parseBusy } from "./ics";
 import { Rules } from "./slots";
-import { DAY, MINUTE, type Interval } from "./time";
+import { Busy, DAY, MINUTE, type BusyTime, type Interval } from "./time";
 
 export type Host = { id: string; name: string; feedToken: string };
 
@@ -19,14 +20,12 @@ export const hostByFeedToken = (db: D1Database, token: string) =>
 
 // --- External calendars -------------------------------------------------------------------------
 
-const Busy = z.array(z.object({ start: z.number(), end: z.number() }));
-
 export type Calendar = { id: string; name: string; fetchedAt: number; error: string | null };
 type CalendarRow = Calendar & { url: string; busy: string };
 
 const MAX_ICS_BYTES = 10_000_000;
 
-async function fetchBusy(url: string, now: number): Promise<Interval[]> {
+async function fetchBusy(url: string, now: number): Promise<BusyTime[]> {
   const res = await fetch(url, { signal: AbortSignal.timeout(8000), headers: { accept: "text/calendar" } });
   if (!res.ok) throw new Error(`カレンダーを読み込めませんでした(HTTP ${res.status})`);
   const text = await res.text();
@@ -47,7 +46,7 @@ export type AddCalendarResult = { ok: true } | { ok: false; error: string };
 /** Reads the calendar once before saving it, so a saved calendar always has busy times. */
 export async function addCalendar(db: D1Database, hostId: string, input: { name: string; url: string }): Promise<AddCalendarResult> {
   const now = Date.now();
-  let busy: Interval[];
+  let busy: BusyTime[];
   try {
     busy = await fetchBusy(input.url, now);
   } catch (error) {
@@ -69,7 +68,7 @@ export async function listCalendars(db: D1Database, hostId: string): Promise<Cal
 }
 
 /** A failed read keeps the last good busy times and records the error for the host to see. */
-async function calendarBusy(db: D1Database, row: CalendarRow, now: number, maxAge: number): Promise<Interval[]> {
+async function calendarBusy(db: D1Database, row: CalendarRow, now: number, maxAge: number): Promise<BusyTime[]> {
   if (now - row.fetchedAt <= maxAge) return Busy.parse(JSON.parse(row.busy));
   try {
     const busy = await fetchBusy(row.url, now);
@@ -82,13 +81,15 @@ async function calendarBusy(db: D1Database, row: CalendarRow, now: number, maxAg
 }
 
 /** Confirmed bookings plus every external calendar. `maxAge` is how old a calendar read may be. */
-export async function loadBusy(db: D1Database, hostId: string, now: number, maxAge = 5 * MINUTE): Promise<Interval[]> {
-  const [bookings, calendars] = await Promise.all([
+export async function loadBusy(env: Env, hostId: string, now: number, maxAge = 5 * MINUTE): Promise<BusyTime[]> {
+  const db = env.DB;
+  const [bookings, calendars, google] = await Promise.all([
     db.prepare("SELECT start_at AS start, end_at AS end FROM bookings WHERE host_id = ? AND cancelled_at IS NULL AND end_at > ?").bind(hostId, now - DAY).all<Interval>(),
     db.prepare("SELECT id, name, url, busy, fetched_at AS fetchedAt, error FROM calendars WHERE host_id = ?").bind(hostId).all<CalendarRow>(),
+    googleBusy(env, hostId, now, maxAge),
   ]);
   const external = await Promise.all(calendars.results.map((row) => calendarBusy(db, row, now, maxAge)));
-  return [...bookings.results, ...external.flat()];
+  return [...bookings.results, ...external.flat(), ...google];
 }
 
 // --- Booking pages ------------------------------------------------------------------------------
@@ -207,10 +208,10 @@ export async function book(db: D1Database, b: Omit<Booking, "hostName" | "cancel
 }
 
 export const cancelBooking = (db: D1Database, id: string, now: number) =>
-  db.prepare("UPDATE bookings SET cancelled_at = ? WHERE id = ? AND cancelled_at IS NULL").bind(now, id).run();
+  db.prepare("UPDATE bookings SET cancelled_at = ?, google_synced = 0 WHERE id = ? AND cancelled_at IS NULL").bind(now, id).run();
 
 export const cancelBookingAsHost = (db: D1Database, hostId: string, id: string, now: number) =>
-  db.prepare("UPDATE bookings SET cancelled_at = ? WHERE id = ? AND host_id = ? AND cancelled_at IS NULL").bind(now, id, hostId).run();
+  db.prepare("UPDATE bookings SET cancelled_at = ?, google_synced = 0 WHERE id = ? AND host_id = ? AND cancelled_at IS NULL").bind(now, id, hostId).run();
 
 // --- Polls --------------------------------------------------------------------------------------
 

@@ -1,5 +1,6 @@
 import { Button, Card, Empty, ErrorNote, Notice, PageHead, Row, RowMain, Rows, buttonClass } from "@shp/ui";
 import { Form, Link } from "react-router";
+import { googleAccount, googleClient, isConnected, syncBookings } from "../../src/google-sync";
 import { requireHost } from "../../src/host";
 import { cancelBookingAsHost, listCalendars, listPages, listPolls, upcomingBookings } from "../../src/store";
 import { formatRange, formatDate, formatTime } from "../../src/time";
@@ -8,15 +9,20 @@ import type { Route } from "./+types/admin.home";
 
 export async function loader({ request, context: { env } }: Route.LoaderArgs) {
   const { id } = await requireHost(request, env);
-  const [bookings, pages, polls, calendars] = await Promise.all([
+  const [bookings, pages, polls, calendars, account] = await Promise.all([
     upcomingBookings(env.DB, id, Date.now()), listPages(env.DB, id), listPolls(env.DB, id), listCalendars(env.DB, id),
+    googleClient(env) ? googleAccount(env.DB, id) : null,
   ]);
-  return { bookings, pages, polls, hasCalendar: calendars.length > 0, brokenCalendars: calendars.filter((c) => c.error).map((c) => c.name) };
+  const google = isConnected(account) ? account : null;
+  const brokenCalendars = calendars.filter((c) => c.error).map((c) => c.name);
+  if (google?.readError) brokenCalendars.unshift("Google カレンダー");
+  return { bookings, pages, polls, hasCalendar: calendars.length > 0 || google !== null, brokenCalendars, unwritten: Boolean(google?.writeError) };
 }
 
-export async function action({ request, context: { env } }: Route.ActionArgs) {
+export async function action({ request, context: { env, ctx } }: Route.ActionArgs) {
   const { id } = await requireHost(request, env);
   await cancelBookingAsHost(env.DB, id, String((await request.formData()).get("cancel")), Date.now());
+  ctx.waitUntil(syncBookings(env, id));
   return null;
 }
 
@@ -26,6 +32,9 @@ export default function AdminHome({ loaderData: d }: Route.ComponentProps) {
       <PageHead title="予定" />
       {d.brokenCalendars.length > 0 && (
         <ErrorNote>「{d.brokenCalendars.join("」「")}」を読み込めていません。前回読み込めた予定で空きを計算しています。<Link to="/admin/calendars">確認する</Link></ErrorNote>
+      )}
+      {d.unwritten && (
+        <ErrorNote>Google カレンダーに、決まった予定を反映できていません。<Link to="/admin/calendars">確認する</Link></ErrorNote>
       )}
       {!d.hasCalendar && (
         <Notice>普段のカレンダーをつなぐと、予定が入っている時間を自動で外せます。<Link to="/admin/calendars">カレンダーをつなぐ</Link></Notice>

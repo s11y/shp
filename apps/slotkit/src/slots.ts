@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { DAY, HOUR, MINUTE, formatRange, startOfDay, weekday, type Interval } from "./time";
+import { DAY, HOUR, MINUTE, formatRange, startOfDay, weekday, type BusyTime, type Interval } from "./time";
 
 const Minutes = z.number().int().min(0).max(24 * 60);
 const Range = z.object({ from: Minutes, to: Minutes }).refine((r) => r.from < r.to, "終了は開始より後にしてください");
@@ -11,6 +11,8 @@ export const Rules = z.object({
   bufferMin: z.number().int().min(0).max(120),
   noticeHours: z.number().int().min(0).max(336),
   horizonDays: z.number().int().min(1).max(60),
+  /** Whether all-day events leave their days open. Pages saved before this existed have no value. */
+  skipAllDay: z.boolean().default(false),
 });
 export type Rules = z.infer<typeof Rules>;
 export type Range = z.infer<typeof Range>;
@@ -22,12 +24,14 @@ export const DEFAULT_RULES: Rules = {
   bufferMin: 0,
   noticeHours: 24,
   horizonDays: 21,
+  skipAllDay: false,
 };
 
 export const overlaps = (a: Interval, b: Interval) => a.start < b.end && a.end > b.start;
 
 /** Start times a guest may book. The page shows this list and a booking is checked against it. */
-export function openSlots(rules: Rules, busy: readonly Interval[], now: number): number[] {
+export function openSlots(rules: Rules, busyTimes: readonly BusyTime[], now: number): number[] {
+  const busy = rules.skipAllDay ? busyTimes.filter((b) => !b.allDay) : busyTimes;
   const duration = rules.durationMin * MINUTE;
   const buffer = rules.bufferMin * MINUTE;
   const step = Math.min(rules.durationMin, 30) * MINUTE;
