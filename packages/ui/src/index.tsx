@@ -82,8 +82,10 @@ export function Field({ id, label, hint, errors, control }: Omit<Labelled, "name
   );
 }
 
-export function TextField({ id, name, label, hint, errors, ...input }: Labelled & Omit<ComponentProps<"input">, "name">) {
-  return <Field id={id ?? name} label={label} hint={hint} errors={errors} control={(tie) => <Input name={name} type="text" {...input} {...tie} />} />;
+/** `prefix` is a fixed text in front of what is typed, such as the start of an address. */
+export function TextField({ id, name, label, hint, errors, prefix, ...input }: Labelled & Omit<ComponentProps<"input">, "name">) {
+  const control = (tie: object) => <Input name={name} type="text" {...input} {...tie} />;
+  return <Field id={id ?? name} label={label} hint={hint} errors={errors} control={(tie) => (prefix ? <div className="ui-prefixed"><span>{prefix}</span>{control(tie)}</div> : control(tie))} />;
 }
 
 export function TextArea({ id, name, label, hint, errors, rows = 3, ...input }: Labelled & Omit<ComponentProps<"textarea">, "name">) {

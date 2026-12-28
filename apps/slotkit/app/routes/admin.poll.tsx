@@ -1,4 +1,4 @@
-import { Badge, Breadcrumb, Button, Card, ErrorNote, Notice, PageHead, buttonClass } from "@shp/ui";
+import { Badge, Breadcrumb, Button, Card, ErrorNote, ICONS, IconButton, Notice, PageHead, buttonClass } from "@shp/ui";
 import { data, Form, Link, redirect, useNavigation } from "react-router";
 import { notFound } from "../../src/form";
 import { syncBookings } from "../../src/google-sync";
@@ -62,7 +62,11 @@ export default function PollResult({ loaderData: p, actionData }: Route.Componen
   return (
     <>
       <Breadcrumb current={p.title}><Link to="/admin">予定</Link></Breadcrumb>
-      <PageHead title={p.title} />
+      <PageHead title={p.title}>
+        <Form method="post" onSubmit={(e) => { if (!confirm("この日程調整を削除しますか？ 回答も消え、リンクは開けなくなります。")) e.preventDefault(); }}>
+          <IconButton type="submit" variant="danger" icon={ICONS.trash} label="日程調整を削除" name="intent" value="delete" />
+        </Form>
+      </PageHead>
       <Card title="相手に送る">
         <div className="actions">
           <CopyButton label="リンクをコピー" path={`/p/${p.id}`} />
@@ -90,9 +94,6 @@ export default function PollResult({ loaderData: p, actionData }: Route.Componen
       </Form>
       {comments.length > 0 && <ul className="comments">{comments.map((a) => <li key={a.id}><strong>{a.name}</strong><span className="prewrap">{a.comment}</span></li>)}</ul>}
       </Card>
-      <Form method="post" onSubmit={(e) => { if (!confirm("この日程調整を削除しますか？ 回答も消え、リンクは開けなくなります。")) e.preventDefault(); }}>
-        <Button type="submit" variant="danger" name="intent" value="delete">日程調整を削除する</Button>
-      </Form>
     </>
   );
 }

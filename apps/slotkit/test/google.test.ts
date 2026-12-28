@@ -181,11 +181,11 @@ describe("busy times", () => {
     expect(await offers("closed")).toEqual([]);
     expect((await post("/b/closed", guest(TEN))).status).toBe(409);
     expect((await post("/b/open", guest(TEN))).status).toBe(302);
-    expect(await (await get(edit, await as("alice"))).text()).toMatch(/<input[^>]*name="skipAllDay"[^>]*checked/);
+    expect(await (await get(edit, await as("alice"))).text()).toContain('<option value="on" selected="">受け付ける');
     // Someone else's calendar can still be read, though not which of its events are all-day.
     expect((await choose("primary", "team@group.example")).status).toBe(200);
     expect(await offers("open", TEN + DAY)).toEqual([1, 2, 3, 4]);
-    // Unticking it closes the days again.
+    // Changing it back closes the days again.
     await post(edit, { ...pageForm, slug: "open", hours }, await as("alice"));
     expect(await offers("open")).toEqual([]);
   });
