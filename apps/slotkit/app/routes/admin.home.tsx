@@ -56,7 +56,7 @@ export default function AdminHome({ loaderData: d }: Route.ComponentProps) {
       {!d.hasCalendar && (
         <Notice>カレンダーがつながっていません。<Link to="/admin/calendars">つなぐ</Link></Notice>
       )}
-      <Card title="予約ページ" action={<AddLink to="/admin/pages/new" label="予約ページを作る" />}>
+      <Card title="予約ページ" action={<AddLink to="/admin/pages/new" label="予約ページ作成" />}>
         {d.pages.length === 0 ? <Empty>まだありません</Empty> : (
           <Rows>
             {d.pages.map((p) => (
