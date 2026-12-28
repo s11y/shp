@@ -155,7 +155,7 @@ describe("パスワード欄", () => {
     const html = await (await get(`/_gateway/setup?token=${SETUP_TOKEN}`)).text();
     expect(html).toContain('aria-controls="password"');
     expect(html).toContain('aria-label="パスワードを表示"');
-    expect(html).toContain('"Hiragino Sans"');
-    expect(html).not.toContain("&quot;Hiragino");
+    expect(html).toContain('"Noto Sans JP"');
+    expect(html).not.toContain("&quot;Noto");
   });
 });

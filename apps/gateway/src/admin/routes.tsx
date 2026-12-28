@@ -7,6 +7,7 @@ import { getSession, type Operator } from "../auth/session.ts";
 import { appHosts, apps } from "../db/schema.ts";
 import { parseManifest } from "@shp/app-sdk";
 import { appRole, isAppRole, MANAGES, managesMembers, type AppRole, type MemberRole } from "../domain/member.ts";
+import { renderPage } from "../document.tsx";
 import type { GatewayEnv } from "../env.ts";
 import { EMAIL, field, sameOrigin } from "../form.ts";
 import { AccountPage, DashboardPage, MembersPage, type AccountState, type GrantableApp, type InstalledApp, type MemberDraft, type MembersResult } from "./views.tsx";
@@ -78,7 +79,7 @@ adminRoutes.get("/", async (c) => {
         return { hostname: h.hostname, url: url.href };
       }),
   }));
-  return c.html(<DashboardPage operator={operator} apps={installed} />);
+  return c.html(renderPage(<DashboardPage operator={operator} apps={installed} />));
 });
 
 async function membersPage(c: Ctx, operator: Operator, extra: { result?: MembersResult; draft?: MemberDraft } = {}, status: 200 | 422 = 200) {
@@ -87,7 +88,7 @@ async function membersPage(c: Ctx, operator: Operator, extra: { result?: Members
     drizzle(c.env.DB).select({ manifest: apps.manifest }).from(apps).orderBy(apps.name).all(),
   ]);
   const grantable: GrantableApp[] = appRows.map(({ manifest }) => parseManifest(JSON.parse(manifest)));
-  return c.html(<MembersPage operator={operator} members={members} apps={grantable} {...extra} />, status);
+  return c.html(renderPage(<MembersPage operator={operator} members={members} apps={grantable} {...extra} />), status);
 }
 
 adminRoutes.get("/members", async (c) => {
@@ -142,7 +143,7 @@ adminRoutes.post("/members/:id/delete", async (c) => {
 adminRoutes.get("/account", async (c) => {
   const operator = await authorize(c);
   if (operator instanceof Response) return operator;
-  return c.html(<AccountPage operator={operator} state={{ passwordChanged: c.req.query("passwordChanged") !== undefined }} />);
+  return c.html(renderPage(<AccountPage operator={operator} state={{ passwordChanged: c.req.query("passwordChanged") !== undefined }} />));
 });
 
 adminRoutes.post("/account/profile", async (c) => {
@@ -151,12 +152,12 @@ adminRoutes.post("/account/profile", async (c) => {
   const form = await c.req.formData();
   const name = field(form, "name").trim();
   const email = field(form, "email").trim();
-  const fail = (error: string) => c.html(<AccountPage operator={operator} state={{ profile: { name, email, error } }} />, 422);
+  const fail = (error: string) => c.html(renderPage(<AccountPage operator={operator} state={{ profile: { name, email, error } }} />), 422);
   if (name.length < 1 || name.length > NAME_MAX) return fail(`名前は 1 文字以上 ${NAME_MAX} 文字以内で入力してください`);
   if (!EMAIL.test(email)) return fail("メールアドレスの形式で入力してください");
   const result = await updateOwnProfile(c.env.DB, operator.id, { name, email });
   if (!result.ok) return fail(FAILURES[result.reason]);
-  return c.html(<AccountPage operator={{ ...operator, name, email: email.toLowerCase() }} state={{ profile: { name, email: email.toLowerCase(), saved: true } }} />);
+  return c.html(renderPage(<AccountPage operator={{ ...operator, name, email: email.toLowerCase() }} state={{ profile: { name, email: email.toLowerCase(), saved: true } }} />));
 });
 
 adminRoutes.post("/account/password", async (c) => {
@@ -167,7 +168,7 @@ adminRoutes.post("/account/password", async (c) => {
   const newPassword = field(form, "newPassword");
   const confirmPassword = field(form, "confirmPassword");
   const fail = (f: "currentPassword" | "newPassword" | "confirmPassword", message: string) =>
-    c.html(<AccountPage operator={operator} state={{ passwordError: { field: f, message } }} />, 422);
+    c.html(renderPage(<AccountPage operator={operator} state={{ passwordError: { field: f, message } }} />), 422);
   if (!currentPassword) return fail("currentPassword", "現在のパスワードを入力してください");
   if (newPassword.length < 8 || newPassword.length > 128) return fail("newPassword", "新しいパスワードは 8 文字以上 128 文字以内で入力してください");
   if (newPassword !== confirmPassword) return fail("confirmPassword", "新しいパスワードが一致しません");
