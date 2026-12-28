@@ -19,7 +19,7 @@ const Stub = createRoutesStub([
       </FlashProvider>
     ),
     HydrateFallback: () => null,
-    loader: () => ({ avatarKey: null, images: {}, initial: { displayName: "", bio: "", blocks: [], sns: [], removeAvatar: false }, theme }),
+    loader: () => ({ clock: { now: "2027-01-01T00:00", zoneName: "日本標準時" }, avatarKey: null, images: {}, initial: { displayName: "", bio: "", blocks: [], sns: [], removeAvatar: false }, theme }),
     action: () => ({ ok: false, errors: { background: ["画像が大きすぎます"] } }),
   },
 ]);

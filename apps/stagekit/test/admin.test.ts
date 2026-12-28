@@ -1,5 +1,5 @@
 import { env, exports } from "cloudflare:workers";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { matchesAny } from "@shp/app-sdk";
 import manifest from "../shp.app";
 import { sniffImageType } from "../src/storage/r2";
@@ -16,7 +16,10 @@ type Payload = {
   bio?: string;
   textColor?: string;
   pageTitle?: string;
-  blocks?: ({ kind: "link"; id: string; label: string; url: string; color?: string; textColor?: string } | { kind: "heading" | "text"; id: string; text: string })[];
+  blocks?: (({ kind: "link"; id: string; label: string; url: string; color?: string; textColor?: string } | { kind: "heading" | "text"; id: string; text: string }) & {
+    showFrom?: string;
+    showUntil?: string;
+  })[];
   sns?: { platform: string; url: string }[];
   removeAvatar?: boolean;
 };
@@ -632,5 +635,46 @@ describe("操作の結果の通知（フラッシュ）", () => {
     expect(text).toContain('"error"');
     expect(text).toContain(message);
     expect(text).not.toContain('"success"');
+  });
+});
+
+describe("表示期間", () => {
+  const link = asLink({ id: "a", label: "ブログ", url: "https://example.com/blog" });
+  const period = { showFrom: "2027-01-10T20:00", showUntil: "2027-01-20T23:59" };
+  const editor = async () => (await get("/admin", auth)).text();
+  const storedBlocks = async () => (await storedSections()).find((s: { type: string }) => s.type === "blocks").blocks;
+
+  it("保存した期間が編集画面に出て、外して保存すると消える", async () => {
+    await save({ blocks: [{ ...link, ...period }] });
+    expect(await storedBlocks()).toEqual([{ ...link, ...period }]);
+    // The row is collapsed: the period is in what the editor will post back, and on the row's chip.
+    vi.useFakeTimers({ toFake: ["Date"], now: Date.parse("2027-01-01T00:00:00+09:00") });
+    // An identity is only good around the time it was signed.
+    auth = await identityHeaders("owner");
+    const html = await editor();
+    vi.useRealTimers();
+    expect(html).toContain("&quot;showFrom&quot;:&quot;2027-01-10T20:00&quot;,&quot;showUntil&quot;:&quot;2027-01-20T23:59&quot;");
+    expect(html).toContain(">1/10 20:00 から</span>");
+    expect(html).not.toContain("未保存の変更があります");
+
+    auth = await identityHeaders("owner");
+    await save({ blocks: [link] });
+    expect(await storedBlocks()).toEqual([link]);
+  });
+
+  it("終了が開始以前なら保存せず、終了の欄にエラーを出す", async () => {
+    const html = await (await save({ blocks: [{ ...link, showFrom: period.showUntil, showUntil: period.showFrom }] })).text();
+    expect(html).toContain('id="blocks.0.showUntil-error"');
+    expect(html).toContain("表示終了は表示開始より後にしてください");
+    expect(html).not.toContain('id="blocks.0.showFrom-error"');
+    expect(await storedSections()).toEqual([]);
+  });
+
+  it("読めない日時はフォーム全体ではなくその欄のエラーになる", async () => {
+    const html = await (await save({ blocks: [{ ...link, showFrom: "あした" }] })).text();
+    expect(html).toContain('id="blocks.0.showFrom-error"');
+    expect(html).toContain("日時を正しく入力してください");
+    expect(html).not.toContain("フォームの内容を読み取れませんでした");
+    expect(await storedSections()).toEqual([]);
   });
 });
