@@ -1,3 +1,4 @@
+import { Button, Card, Empty, IconButton, ICONS, Rows, SelectField, TextArea, TextField } from "@shp/ui";
 import { useEffect, useState, type KeyboardEvent } from "react";
 import { Form, useLocation, useNavigation } from "react-router";
 import { z } from "zod";
@@ -23,13 +24,12 @@ import {
 } from "../admin/blocks";
 import { ColorField } from "../admin/color-field";
 import { DesignTab, useDesign } from "../admin/design-tab";
-import { rejected, saved, useFlash, type FieldErrors } from "../admin/flash";
+import { rejected, saved, useFlash, type FieldErrors } from "@shp/ui/flash";
 import { useLeaveGuard } from "../admin/leave-guard";
-import { Icon, iconButton, ListRow, PLUS, useFocusAfterRender } from "../admin/list-row";
+import { ListRow, useFocusAfterRender } from "../admin/list-row";
 import { OpenInBrowserField, rowSubtitle } from "../admin/open-in-browser";
 import { isDesignField, readThemeForm } from "../admin/theme-form";
-import { Card, focusRing, inputClass, PageHeader } from "../admin/ui";
-import { Field } from "../components/form";
+import { PageHeader } from "../admin/page-header";
 import { PreviewFrame, WithPreview } from "../components/preview";
 import { resizeAvatar, resizeBlockImage } from "../lib/resize-image";
 import { SnsIcon, snsLabel } from "../storefront/icons";
@@ -268,24 +268,24 @@ function Tabs({ current, errors, onChange }: { current: Tab; errors: FieldErrors
   return (
     <div role="tablist" aria-label="編集する対象" onKeyDown={onKeyDown} className="flex gap-4 sm:gap-6">
       {TABS.map(({ tab, label }) => (
-        <button
+        <Button
+          variant="bare"
           key={tab}
           id={`tab-${tab}`}
-          type="button"
           role="tab"
           aria-selected={tab === current}
           aria-controls={`panel-${tab}`}
           tabIndex={tab === current ? 0 : -1}
           onClick={() => onChange(tab)}
-          className={`relative min-h-10 cursor-pointer border-b-[3px] text-lg font-bold ${tab === current ? "border-[#111111]" : "border-transparent text-[#666666] hover:text-[#111111]"} ${focusRing}`}
+          className={`relative min-h-10 border-b-[3px] text-lg font-bold ${tab === current ? "border-ink" : "border-transparent text-muted hover:text-ink"}`}
         >
           {label}
           {hasErrorsOn(errors, tab) ? (
-            <span className="absolute top-1.5 -right-2.5 size-2 rounded-full bg-[#C2341F]">
+            <span className="absolute top-1.5 -right-2.5 size-2 rounded-full bg-bad-edge">
               <span className="sr-only">（エラーあり）</span>
             </span>
           ) : null}
-        </button>
+        </Button>
       ))}
     </div>
   );
@@ -446,7 +446,7 @@ export default function AdminIndex({ loaderData, actionData }: Route.ComponentPr
                 shownAvatar ? (
                   <img src={shownAvatar} alt="" width={96} height={96} className="block size-24 object-cover" />
                 ) : (
-                  <span className="flex size-24 items-center justify-center bg-[#eeeeee] text-4xl font-bold text-[#555555]">{Array.from(state.displayName)[0] ?? ""}</span>
+                  <span className="flex size-24 items-center justify-center bg-fill text-4xl font-bold text-soft">{Array.from(state.displayName)[0] ?? ""}</span>
                 )
               }
               action={
@@ -460,8 +460,8 @@ export default function AdminIndex({ loaderData, actionData }: Route.ComponentPr
               inputRef={avatar.inputRef}
               onPick={onAvatarPick}
             />
-            <Field name="displayName" label="表示名" value={state.displayName} onChange={(e) => patch({ displayName: e.target.value })} errors={errors.displayName} />
-            <Field name="bio" label="紹介文" multiline value={state.bio} onChange={(e) => patch({ bio: e.target.value })} errors={errors.bio} />
+            <TextField name="displayName" label="表示名" value={state.displayName} onChange={(e) => patch({ displayName: e.target.value })} errors={errors.displayName} />
+            <TextArea name="bio" label="紹介文" value={state.bio} onChange={(e) => patch({ bio: e.target.value })} errors={errors.bio} />
             <ColorField
               label="文字の色"
               name="文字の色"
@@ -471,7 +471,7 @@ export default function AdminIndex({ loaderData, actionData }: Route.ComponentPr
               errors={errors.textColor}
               onChange={(textColor) => patch({ textColor })}
             />
-            <Field
+            <TextField
               name="pageTitle"
               label="ページタイトル"
               placeholder={state.displayName.trim() || loaderData.host}
@@ -486,8 +486,8 @@ export default function AdminIndex({ loaderData, actionData }: Route.ComponentPr
             title="コンテンツ"
             action={<AddBlockMenu onAdd={(block) => addRow(block.id, { blocks: [...state.blocks, block] })} />}
           >
-            {state.blocks.length === 0 ? <p className="m-0 text-[13px] text-[#666666]">コンテンツはまだありません。</p> : null}
-            <ol className="m-0 flex list-none flex-col gap-3 p-0">
+            {state.blocks.length === 0 ? <Empty>コンテンツはまだありません。</Empty> : null}
+            <Rows ordered>
               {state.blocks.map((block, i) => {
                 const shared = block.kind === "link" ? withSharedColors(state.blocks, block) : undefined;
                 return (
@@ -509,37 +509,34 @@ export default function AdminIndex({ loaderData, actionData }: Route.ComponentPr
                   />
                 );
               })}
-            </ol>
+            </Rows>
           </Card>
 
           <Card
             id="h-sns"
             title="SNS"
             action={
-              <button
-                type="button"
+              <IconButton
+                icon={ICONS.plus}
                 data-add="sns"
-                aria-label="SNS を追加"
+                label="SNS を追加"
                 title="追加"
-                className={`${iconButton} text-[#333333]`}
                 onClick={() => {
                   const id = crypto.randomUUID();
                   addRow(id, { sns: [...state.sns, { id, platform: SNS_PLATFORMS[0], url: "" }] });
                 }}
-              >
-                <Icon d={PLUS} />
-              </button>
+              />
             }
           >
-            {state.sns.length === 0 ? <p className="m-0 text-[13px] text-[#666666]">SNS アカウントはまだありません。</p> : null}
-            <ol className="m-0 flex list-none flex-col gap-3 p-0">
+            {state.sns.length === 0 ? <Empty>SNS アカウントはまだありません。</Empty> : null}
+            <Rows ordered>
               {state.sns.map((account, i) => (
                 <ListRow
                   key={account.id}
                   id={account.id}
                   name={`${snsLabel(account.platform)}（SNS ${i + 1}）`}
                   leading={
-                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#eeeeee] [&_svg]:h-4 [&_svg]:w-4">
+                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-fill [&_svg]:h-4 [&_svg]:w-4">
                       <SnsIcon platform={account.platform} />
                     </span>
                   }
@@ -552,23 +549,18 @@ export default function AdminIndex({ loaderData, actionData }: Route.ComponentPr
                   onToggle={() => toggleRow(account.id)}
                   onRemove={() => removeRow(account.id, "sns", { sns: state.sns.filter((_, j) => j !== i) })}
                 >
-                  <div className="flex flex-col gap-1.5">
-                    <label htmlFor={`sns.${i}.platform`} className="text-[13px] font-semibold">
-                      サービス
-                    </label>
-                    <select id={`sns.${i}.platform`} className={inputClass} value={account.platform} onChange={(e) => setSns(i, { platform: SnsPlatform.parse(e.target.value) })}>
-                      {SNS_PLATFORMS.map((p) => (
-                        <option key={p} value={p}>
-                          {snsLabel(p)}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                  <Field name={`sns.${i}.url`} label="URL" type="url" placeholder="https://" value={account.url} onChange={(e) => setSns(i, { url: e.target.value })} errors={errors[`sns.${i}.url`]} />
+                  <SelectField name={`sns.${i}.platform`} label="サービス" value={account.platform} onChange={(e) => setSns(i, { platform: SnsPlatform.parse(e.target.value) })}>
+                    {SNS_PLATFORMS.map((p) => (
+                      <option key={p} value={p}>
+                        {snsLabel(p)}
+                      </option>
+                    ))}
+                  </SelectField>
+                  <TextField name={`sns.${i}.url`} label="URL" type="url" placeholder="https://" value={account.url} onChange={(e) => setSns(i, { url: e.target.value })} errors={errors[`sns.${i}.url`]} />
                   <OpenInBrowserField name={`sns.${i}.openInBrowser`} checked={account.openInBrowser} onChange={(openInBrowser) => setSns(i, { openInBrowser })} />
                 </ListRow>
               ))}
-            </ol>
+            </Rows>
           </Card>
         </div>
       </WithPreview>

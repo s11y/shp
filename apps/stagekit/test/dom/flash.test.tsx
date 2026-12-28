@@ -2,7 +2,7 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { createRoutesStub } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { rejected, saved, SUCCESS_MS } from "../../app/admin/flash";
+import { rejected, saved, SUCCESS_MS } from "@shp/ui/flash";
 import AdminLayout from "../../app/routes/admin";
 import AdminPage from "../../app/routes/admin._index";
 import { DEFAULT_THEME } from "../../src/domain/theme";
@@ -38,7 +38,7 @@ const click = async (selector: string) => {
 };
 const save = () => click('main button[type="submit"]');
 const toast = () => document.querySelector("[data-flash]");
-const live = (role: "status" | "alert") => document.querySelector(`main p[role="${role}"].sr-only`)!.textContent;
+const live = (role: "status" | "alert") => document.querySelector(`main > p[role="${role}"]`)!.textContent;
 
 beforeEach(async () => {
   vi.useFakeTimers();

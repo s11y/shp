@@ -3,7 +3,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { createRoutesStub } from "react-router";
 import { afterEach, describe, expect, it } from "vitest";
 import AdminPage from "../../app/routes/admin._index";
-import { FlashProvider } from "../../app/admin/flash";
+import { FlashProvider } from "@shp/ui/flash";
 import { DEFAULT_THEME, type ThemeChoice } from "../../src/domain/theme";
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });

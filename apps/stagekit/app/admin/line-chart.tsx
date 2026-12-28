@@ -31,7 +31,7 @@ export function LineChart({ points }: { points: { label: string; value: number }
   };
 
   return (
-    <div aria-hidden="true" className="flex gap-3 pt-2 pr-2 text-xs text-[#555555] tabular-nums">
+    <div aria-hidden="true" className="flex gap-3 pt-2 pr-2 text-xs text-soft tabular-nums">
       <div className="flex h-48 flex-col-reverse justify-between text-right">
         {ticks.map((tick) => (
           <span key={tick} className="flex h-0 items-center justify-end">
@@ -52,24 +52,24 @@ export function LineChart({ points }: { points: { label: string; value: number }
           <div className="absolute inset-y-0 -inset-x-2" />
           <svg viewBox="0 0 100 100" preserveAspectRatio="none" className="absolute inset-0 size-full overflow-visible">
             {ticks.map((tick) => (
-              <line key={tick} x1="0" x2="100" y1={y(tick)} y2={y(tick)} stroke={tick === 0 ? "#d4d4d4" : "#eeeeee"} vectorEffect="non-scaling-stroke" />
+              <line key={tick} x1="0" x2="100" y1={y(tick)} y2={y(tick)} stroke={tick === 0 ? "var(--ui-edge)" : "var(--ui-fill)"} vectorEffect="non-scaling-stroke" />
             ))}
-            {active !== null && <line x1={x(active)} x2={x(active)} y1="0" y2="100" stroke="#a3a3a3" vectorEffect="non-scaling-stroke" />}
-            <polygon points={`0,100 ${line} 100,100`} fill="#111111" fillOpacity="0.08" />
-            <polyline points={line} fill="none" stroke="#111111" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
+            {active !== null && <line x1={x(active)} x2={x(active)} y1="0" y2="100" stroke="var(--ui-faint)" vectorEffect="non-scaling-stroke" />}
+            <polygon points={`0,100 ${line} 100,100`} fill="var(--ui-ink)" fillOpacity="0.08" />
+            <polyline points={line} fill="none" stroke="var(--ui-ink)" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
           </svg>
           <span
-            className="absolute size-2 -translate-1/2 rounded-full bg-[#111111] ring-2 ring-white"
+            className="absolute size-2 -translate-1/2 rounded-full bg-ink ring-2 ring-white"
             style={{ left: `${x(marked)}%`, top: `${y(points[marked]!.value)}%` }}
           />
           {active !== null && (
             <div
               data-tooltip
-              className="pointer-events-none absolute top-0 flex items-baseline gap-2 rounded-lg border border-[#d4d4d4] bg-white px-2.5 py-1.5 whitespace-nowrap shadow-sm"
+              className="pointer-events-none absolute top-0 flex items-baseline gap-2 rounded-lg border border-edge bg-white px-2.5 py-1.5 whitespace-nowrap shadow-sm"
               // Shifted by its own share of the width, so it stays inside the plot at both ends.
               style={{ left: `${x(active)}%`, transform: `translateX(-${x(active)}%)` }}
             >
-              <strong className="text-sm text-[#111111]">{points[active]!.value.toLocaleString("ja-JP")}</strong>
+              <strong className="text-sm text-ink">{points[active]!.value.toLocaleString("ja-JP")}</strong>
               <span>{points[active]!.label}</span>
             </div>
           )}

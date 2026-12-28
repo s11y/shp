@@ -1,5 +1,5 @@
+import { Button, Input } from "@shp/ui";
 import { useState, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
-import { focusRing, inputClass } from "./ui";
 
 // Hue in degrees, saturation and value (brightness) in percent.
 type Hsv = { h: number; s: number; v: number };
@@ -50,11 +50,11 @@ function ColorGrid({ name, hex, onPick }: { name: string; hex: string; onPick: (
     event.currentTarget.querySelectorAll("button")[stop + step]?.focus();
   };
   return (
-    <div role="group" aria-label={`${name} 一覧`} onKeyDown={move} className="grid grid-cols-12 overflow-hidden rounded-md border border-[#e5e5e5]">
+    <div role="group" aria-label={`${name} 一覧`} onKeyDown={move} className="grid grid-cols-12 overflow-hidden rounded-md border border-line">
       {GRID.map((color, i) => (
-        <button
+        <Button
+          variant="bare"
           key={color}
-          type="button"
           aria-label={`${name} 一覧 ${color}`}
           aria-pressed={color === hex}
           tabIndex={i === stop ? 0 : -1}
@@ -62,7 +62,7 @@ function ColorGrid({ name, hex, onPick }: { name: string; hex: string; onPick: (
           onClick={() => onPick(color)}
           style={{ background: color }}
           // Marked inside the cell: its neighbors touch it. White and black, so it shows on every color.
-          className="aspect-square cursor-pointer outline-none focus-visible:shadow-[inset_0_0_0_2px_#111111,inset_0_0_0_4px_#ffffff] aria-pressed:shadow-[inset_0_0_0_2px_#111111,inset_0_0_0_4px_#ffffff]"
+          className="aspect-square outline-none focus-visible:shadow-[inset_0_0_0_2px_var(--ui-ink),inset_0_0_0_4px_white] aria-pressed:shadow-[inset_0_0_0_2px_var(--ui-ink),inset_0_0_0_4px_white]"
         />
       ))}
     </div>
@@ -107,18 +107,18 @@ export function ColorPanel({ id, name, color, onChange, children }: Props) {
   };
 
   return (
-    <div id={id} className="mt-1.5 flex w-full max-w-80 flex-col gap-3 rounded-lg border border-[#e5e5e5] bg-white p-3">
-      <div role="group" aria-label={`${name} 選び方`} className="flex gap-1 rounded-lg bg-[#eeeeee] p-1">
+    <div id={id} className="mt-1.5 flex w-full max-w-80 flex-col gap-3 rounded-lg border border-line bg-white p-3">
+      <div role="group" aria-label={`${name} 選び方`} className="flex gap-1 rounded-lg bg-fill p-1">
         {MODES.map(([key, label]) => (
-          <button
+          <Button
+            variant="bare"
             key={key}
-            type="button"
             aria-pressed={mode === key}
             onClick={() => setMode(key)}
-            className={`min-h-8 flex-1 cursor-pointer rounded-md text-[13px] font-semibold text-[#555555] aria-pressed:bg-white aria-pressed:text-[#111111] aria-pressed:shadow-sm ${focusRing}`}
+            className="min-h-8 flex-1 rounded-md text-[13px] font-semibold text-soft aria-pressed:bg-white aria-pressed:text-ink aria-pressed:shadow-sm"
           >
             {label}
-          </button>
+          </Button>
         ))}
       </div>
       {mode === "grid" ? (
@@ -133,7 +133,7 @@ export function ColorPanel({ id, name, color, onChange, children }: Props) {
             }}
             onPointerMove={(event) => event.currentTarget.hasPointerCapture(event.pointerId) && pickAt(event)}
             style={{ background: `linear-gradient(to top, #000, transparent), linear-gradient(to right, #fff, hsl(${hsv.h} 100% 50%))` }}
-            className="relative h-36 cursor-crosshair touch-none rounded-md has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-[#111111]"
+            className="relative h-36 cursor-crosshair touch-none rounded-md has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ink"
           >
             {/* The area for the keyboard and assistive technology. */}
             {(
@@ -153,7 +153,7 @@ export function ColorPanel({ id, name, color, onChange, children }: Props) {
             ))}
             <span
               style={{ left: `${hsv.s}%`, top: `${100 - hsv.v}%`, background: hex }}
-              className="pointer-events-none absolute size-5 -translate-1/2 rounded-full border-2 border-white shadow-[0_0_0_1px_#111111]"
+              className="pointer-events-none absolute size-5 -translate-1/2 rounded-full border-2 border-white shadow-[0_0_0_1px_var(--ui-ink)]"
             />
           </div>
           <input
@@ -168,10 +168,9 @@ export function ColorPanel({ id, name, color, onChange, children }: Props) {
           />
         </>
       )}
-      <label className="flex items-center gap-3 text-[13px] whitespace-nowrap text-[#555555]">
+      <label className="flex items-center gap-3 text-[13px] whitespace-nowrap text-soft">
         カラーコード
-        <input
-          type="text"
+        <Input
           aria-label={`${name} カラーコード`}
           autoComplete="off"
           spellCheck={false}
@@ -189,7 +188,7 @@ export function ColorPanel({ id, name, color, onChange, children }: Props) {
             e.preventDefault();
             setDraft(null);
           }}
-          className={`${inputClass} min-w-0 tabular-nums`}
+          className="min-w-0 tabular-nums"
         />
       </label>
       {children}
