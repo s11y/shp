@@ -176,7 +176,10 @@ export async function syncBookings(env: Env, hostId: string): Promise<void> {
       // Still dirty if the booking was cancelled while this was on its way.
       await env.DB.prepare("UPDATE bookings SET google_synced = (cancelled_at IS ?) WHERE id = ?").bind(booking.cancelledAt, booking.id).run();
     } catch (error) {
-      failure = messageOf(error, "Google カレンダーに書き込めませんでした");
+      // Only a write of a live booking can end in a 404: the host deleted the calendar in Google. Connecting again makes a new one.
+      failure = error instanceof GoogleError && error.status === 404
+        ? "Google に「Slotkit」カレンダーが見つかりません。つなぎ直してください"
+        : messageOf(error, "Google カレンダーに書き込めませんでした");
       // Google refusing one booking must not hold back the rest. Any other failure would repeat for each of them.
       if (!(error instanceof GoogleError && error.status === 400 && !error.dead)) break;
     }

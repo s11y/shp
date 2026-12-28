@@ -375,6 +375,17 @@ describe("writing bookings", () => {
     expect(await writeError()).toBeNull();
   });
 
+  it("asks the host to connect again when the Slotkit calendar was deleted in Google, and refills the new one", async () => {
+    await connect();
+    google.calendars = google.calendars.filter((c) => c.summary !== "Slotkit");
+    await post("/b/soudan", guest(TEN));
+    await vi.waitFor(async () => expect((await account())!.write_error).toContain("見つかりません"));
+    expect(await page()).toContain("つなぎ直す</button>");
+    await connect();
+    await vi.waitFor(() => expect(google.shown()).toHaveLength(1));
+    expect(await page()).not.toContain("つなぎ直す</button>");
+  });
+
   it("goes on to other hosts when one of them fails", async () => {
     await connect();
     await createPage({ slug: "bob" }, "bob");
@@ -388,7 +399,7 @@ describe("writing bookings", () => {
     // Alice's calendar is gone, so every write for her fails.
     google.calendars = google.calendars.filter((c) => c.id !== "slotkit-1@group.example");
     await scheduled();
-    expect(await writeError()).toBe("Google カレンダーに書き込めませんでした(HTTP 404)");
+    expect(await writeError()).toBe("Google に「Slotkit」カレンダーが見つかりません。つなぎ直してください");
     expect(google.shown()).toHaveLength(1);
     expect((await account("bob"))!.write_error).toBeNull();
   });

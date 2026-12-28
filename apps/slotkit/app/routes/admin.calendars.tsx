@@ -94,7 +94,10 @@ function GoogleCard({ google: g, error }: { google: GoogleView; error: string | 
           <p>決まった予定は、Google カレンダーの「Slotkit」カレンダーに書き込みます。</p>
           <ErrorNote>{g.listError ?? g.readError}</ErrorNote>
           <ErrorNote>{g.writeError !== g.readError && g.writeError !== g.listError && g.writeError}</ErrorNote>
-          {g.choices ? (
+          {(g.listError ?? g.readError ?? g.writeError) && (
+            <Form method="post" reloadDocument><Button type="submit" variant="primary" name="intent" value="connect">つなぎ直す</Button></Form>
+          )}
+          {g.choices && (
             <Form method="post" className="stack" key={g.readIds.join()}>
               <fieldset className="stack">
                 <legend>予定が入っている時間を外すカレンダー</legend>
@@ -102,8 +105,6 @@ function GoogleCard({ google: g, error }: { google: GoogleView; error: string | 
               </fieldset>
               <div><Button type="submit" variant="primary" name="intent" value="choose" disabled={sending}>保存する</Button></div>
             </Form>
-          ) : (
-            <Form method="post" reloadDocument><Button type="submit" variant="primary" name="intent" value="connect">つなぎ直す</Button></Form>
           )}
           <p className="ui-hint">{formatDate(g.fetchedAt)} {formatTime(g.fetchedAt)} に予定を読み込みました{g.readError && "。この内容で空きを計算しています"}</p>
           <Form method="post" onSubmit={(e) => { if (!confirm("Google カレンダーとの接続を解除しますか？ 「Slotkit」カレンダーと書き込んだ予定は Google に残ります。")) e.preventDefault(); }}>
