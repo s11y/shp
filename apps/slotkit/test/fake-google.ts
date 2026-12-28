@@ -19,7 +19,7 @@ export function fakeGoogle() {
     ] as { id: string; summary: string; primary?: boolean; accessRole: string }[],
     events: new Map<string, Map<string, Event>>(),
     busy: {} as Record<string, { start: number; end: number }[]>,
-    /** Events the host made in Google. Only events.list tells what they are; freeBusy is set through `busy`. */
+    /** Events the host made in Google. Without them, events.list shows what `busy` has. */
     own: {} as Record<string, object[]>,
     /** Calendars that freeBusy reports an error for, inside a 200 answer. */
     unreadable: new Set<string>(),
@@ -77,7 +77,8 @@ export function fakeGoogle() {
     g.events.set(calendarId, events);
     if (request.method === "GET") {
       const written = [...events.values()].map((e) => ({ status: e.cancelled ? "cancelled" : "confirmed", start: e.start, end: e.end }));
-      const all = [...(g.own[calendarId] ?? []), ...written];
+      const plain = (g.busy[asked!] ?? []).map((b) => ({ start: { dateTime: new Date(b.start).toISOString() }, end: { dateTime: new Date(b.end).toISOString() } }));
+      const all = [...(g.own[calendarId] ?? plain), ...written];
       const at = Number(url.searchParams.get("pageToken") ?? 0);
       return json({ items: all.slice(at, at + 1), nextPageToken: at + 1 < all.length ? String(at + 1) : undefined });
     }

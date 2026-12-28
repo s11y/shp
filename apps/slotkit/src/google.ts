@@ -1,7 +1,7 @@
 // The Google Calendar API, as far as Slotkit uses it. Google's error bodies are never kept: they can quote what was sent.
 import { z } from "zod";
 import type { CalendarEvent } from "./calendar-event";
-import type { Interval } from "./time";
+import { JST, type BusyTime, type Interval } from "./time";
 
 export type GoogleClient = { id: string; secret: string };
 
@@ -122,7 +122,11 @@ export async function freeBusy(token: string, ids: string[], window: Interval): 
   });
 }
 
-const When = z.object({ date: z.string().optional(), dateTime: Instant.optional() });
+// An all-day event has a `date`, which means Japan time here.
+const When = z.union([
+  z.object({ dateTime: Instant }).transform((w) => ({ at: w.dateTime, allDay: false })),
+  z.object({ date: z.iso.date() }).transform((w) => ({ at: Date.parse(w.date) - JST, allDay: true })),
+]);
 const EventTimes = z.object({
   items: z
     .array(z.object({
@@ -136,9 +140,9 @@ const EventTimes = z.object({
   nextPageToken: z.string().optional(),
 });
 
-/** Like `freeBusy`, but without all-day events, which freeBusy cannot tell apart. Works only for an `owned` calendar. */
-export async function timedBusy(token: string, calendarId: string, window: Interval): Promise<Interval[]> {
-  const busy: Interval[] = [];
+/** Like `freeBusy`, but tells which times are all-day events. Works only for an `owned` calendar. */
+export async function busyEvents(token: string, calendarId: string, window: Interval): Promise<BusyTime[]> {
+  const busy: BusyTime[] = [];
   let pageToken: string | undefined;
   do {
     const query = new URLSearchParams({
@@ -155,8 +159,7 @@ export async function timedBusy(token: string, calendarId: string, window: Inter
     for (const { status, transparency, start, end, attendees } of page.items) {
       if (status === "cancelled" || transparency === "transparent") continue;
       if (attendees?.some((a) => a.self && a.responseStatus === "declined")) continue;
-      // An all-day event has a `date` instead.
-      if (start?.dateTime !== undefined && end?.dateTime !== undefined && start.dateTime < end.dateTime) busy.push({ start: start.dateTime, end: end.dateTime });
+      if (start && end && start.at < end.at) busy.push({ start: start.at, end: end.at, ...(start.allDay && { allDay: true }) });
     }
     pageToken = page.nextPageToken;
   } while (pageToken);

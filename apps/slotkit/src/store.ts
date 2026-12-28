@@ -2,7 +2,7 @@ import { z } from "zod";
 import { googleBusy } from "./google-sync";
 import { parseBusy } from "./ics";
 import { Rules } from "./slots";
-import { Busy, DAY, MINUTE, type Interval } from "./time";
+import { Busy, DAY, MINUTE, type BusyTime, type Interval } from "./time";
 
 export type Host = { id: string; name: string; feedToken: string };
 
@@ -20,19 +20,19 @@ export const hostByFeedToken = (db: D1Database, token: string) =>
 
 // --- External calendars -------------------------------------------------------------------------
 
-export type Calendar = { id: string; name: string; fetchedAt: number; error: string | null; skipAllDay: boolean };
+export type Calendar = { id: string; name: string; fetchedAt: number; error: string | null };
 type CalendarRow = Calendar & { url: string; busy: string };
 
 const MAX_ICS_BYTES = 10_000_000;
 
-async function fetchBusy({ url, skipAllDay }: { url: string; skipAllDay: boolean }, now: number): Promise<Interval[]> {
+async function fetchBusy(url: string, now: number): Promise<BusyTime[]> {
   const res = await fetch(url, { signal: AbortSignal.timeout(8000), headers: { accept: "text/calendar" } });
   if (!res.ok) throw new Error(`カレンダーを読み込めませんでした(HTTP ${res.status})`);
   const text = await res.text();
   if (text.length > MAX_ICS_BYTES) throw new Error("カレンダーが大きすぎます");
   try {
     // Wider than the furthest day a page or a poll can offer.
-    return parseBusy(text, { start: now - DAY, end: now + 70 * DAY }, skipAllDay);
+    return parseBusy(text, { start: now - DAY, end: now + 70 * DAY });
   } catch {
     throw new Error("iCal 形式のカレンダーではありません");
   }
@@ -44,17 +44,17 @@ const messageOf = (error: unknown) =>
 export type AddCalendarResult = { ok: true } | { ok: false; error: string };
 
 /** Reads the calendar once before saving it, so a saved calendar always has busy times. */
-export async function addCalendar(db: D1Database, hostId: string, input: { name: string; url: string; skipAllDay: boolean }): Promise<AddCalendarResult> {
+export async function addCalendar(db: D1Database, hostId: string, input: { name: string; url: string }): Promise<AddCalendarResult> {
   const now = Date.now();
-  let busy: Interval[];
+  let busy: BusyTime[];
   try {
-    busy = await fetchBusy(input, now);
+    busy = await fetchBusy(input.url, now);
   } catch (error) {
     return { ok: false, error: messageOf(error) };
   }
   await db
-    .prepare("INSERT INTO calendars (id, host_id, name, url, skip_all_day, busy, fetched_at) VALUES (?, ?, ?, ?, ?, ?, ?)")
-    .bind(crypto.randomUUID(), hostId, input.name, input.url, Number(input.skipAllDay), JSON.stringify(busy), now)
+    .prepare("INSERT INTO calendars (id, host_id, name, url, busy, fetched_at) VALUES (?, ?, ?, ?, ?, ?)")
+    .bind(crypto.randomUUID(), hostId, input.name, input.url, JSON.stringify(busy), now)
     .run();
   return { ok: true };
 }
@@ -63,15 +63,15 @@ export const removeCalendar = (db: D1Database, hostId: string, id: string) =>
   db.prepare("DELETE FROM calendars WHERE id = ? AND host_id = ?").bind(id, hostId).run();
 
 export async function listCalendars(db: D1Database, hostId: string): Promise<Calendar[]> {
-  const sql = "SELECT id, name, fetched_at AS fetchedAt, error, skip_all_day AS skipAllDay FROM calendars WHERE host_id = ? ORDER BY name";
-  return (await db.prepare(sql).bind(hostId).all<Calendar>()).results.map((row) => ({ ...row, skipAllDay: Boolean(row.skipAllDay) }));
+  const sql = "SELECT id, name, fetched_at AS fetchedAt, error FROM calendars WHERE host_id = ? ORDER BY name";
+  return (await db.prepare(sql).bind(hostId).all<Calendar>()).results;
 }
 
 /** A failed read keeps the last good busy times and records the error for the host to see. */
-async function calendarBusy(db: D1Database, row: CalendarRow, now: number, maxAge: number): Promise<Interval[]> {
+async function calendarBusy(db: D1Database, row: CalendarRow, now: number, maxAge: number): Promise<BusyTime[]> {
   if (now - row.fetchedAt <= maxAge) return Busy.parse(JSON.parse(row.busy));
   try {
-    const busy = await fetchBusy(row, now);
+    const busy = await fetchBusy(row.url, now);
     await db.prepare("UPDATE calendars SET busy = ?, fetched_at = ?, error = NULL WHERE id = ?").bind(JSON.stringify(busy), now, row.id).run();
     return busy;
   } catch (error) {
@@ -81,11 +81,11 @@ async function calendarBusy(db: D1Database, row: CalendarRow, now: number, maxAg
 }
 
 /** Confirmed bookings plus every external calendar. `maxAge` is how old a calendar read may be. */
-export async function loadBusy(env: Env, hostId: string, now: number, maxAge = 5 * MINUTE): Promise<Interval[]> {
+export async function loadBusy(env: Env, hostId: string, now: number, maxAge = 5 * MINUTE): Promise<BusyTime[]> {
   const db = env.DB;
   const [bookings, calendars, google] = await Promise.all([
     db.prepare("SELECT start_at AS start, end_at AS end FROM bookings WHERE host_id = ? AND cancelled_at IS NULL AND end_at > ?").bind(hostId, now - DAY).all<Interval>(),
-    db.prepare("SELECT id, name, url, busy, fetched_at AS fetchedAt, error, skip_all_day AS skipAllDay FROM calendars WHERE host_id = ?").bind(hostId).all<CalendarRow>(),
+    db.prepare("SELECT id, name, url, busy, fetched_at AS fetchedAt, error FROM calendars WHERE host_id = ?").bind(hostId).all<CalendarRow>(),
     googleBusy(env, hostId, now, maxAge),
   ]);
   const external = await Promise.all(calendars.results.map((row) => calendarBusy(db, row, now, maxAge)));

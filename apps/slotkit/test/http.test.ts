@@ -144,23 +144,6 @@ it("hides times that are busy in a connected calendar, and keeps them hidden whe
   expect(await (await get("/admin", alice)).text()).toContain("を読み込めていません");
 });
 
-it("ignores all-day events of a connected calendar when the host says so, also when reading again", async () => {
-  const day = (at: number) => new Date(at + 9 * HOUR).toISOString().slice(0, 10).replaceAll("-", "");
-  const calendar = `BEGIN:VCALENDAR\r\nVERSION:2.0\r\nBEGIN:VEVENT\r\nUID:1\r\nDTSTART;VALUE=DATE:${day(TEN)}\r\nEND:VEVENT\r\nEND:VCALENDAR`;
-  vi.stubGlobal("fetch", vi.fn(async () => new Response(calendar)));
-  const alice = await as("alice");
-  const offered = async () => (await (await get("/b/soudan")).text()).includes(String(TEN));
-  await createPage();
-  const connect = (more = {}) => post("/admin/calendars", { name: "仕事", url: "https://cal.example/a.ics", ...more }, alice);
-  await connect({ skipAllDay: "on" });
-  expect(await offered()).toBe(true);
-  await env.DB.prepare("UPDATE calendars SET fetched_at = fetched_at - ?").bind(HOUR).run();
-  expect(await offered()).toBe(true);
-  expect(await (await get("/admin/calendars", alice)).text()).toContain("終日の予定は無視しています");
-  await connect();
-  expect(await offered()).toBe(false);
-});
-
 it("serves the host's bookings only to someone who has the feed address", async () => {
   await createPage();
   await post("/b/soudan", guest(TEN));

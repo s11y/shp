@@ -36,6 +36,8 @@ export function startOfMonth(at: number, offset = 0) {
 }
 
 export type Interval = { start: number; end: number };
+/** `allDay` is there only on what an all-day event takes. */
+export type BusyTime = Interval & { allDay?: true };
 
 /** The end time repeats the date only when it falls on another day. */
 export function formatRange({ start, end }: Interval) {
@@ -44,4 +46,4 @@ export function formatRange({ start, end }: Interval) {
 }
 
 /** Busy times as they are kept in the database. */
-export const Busy = z.array(z.object({ start: z.number(), end: z.number() }));
+export const Busy = z.array(z.object({ start: z.number(), end: z.number(), allDay: z.literal(true).optional() }));

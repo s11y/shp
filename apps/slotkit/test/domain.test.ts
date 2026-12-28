@@ -22,6 +22,11 @@ describe("openSlots", () => {
     expect(times(rules, busy)).toEqual([630, 660]);
     expect(times({ ...rules, bufferMin: 30 }, busy)).toEqual([660]);
   });
+  it("ignores all-day events, and only those, on a page that says so", () => {
+    const busy = [{ start: monday, end: monday + DAY, allDay: true as const }, { start: monday + 10 * HOUR, end: monday + 10.5 * HOUR }];
+    expect(times(rules, busy)).toEqual([]);
+    expect(times({ ...rules, skipAllDay: true }, busy)).toEqual([630, 660]);
+  });
   it("respects the notice period", () => {
     expect(times({ ...rules, noticeHours: 1 }, [], monday + 9.5 * HOUR)).toEqual([630, 660]);
   });
@@ -60,9 +65,9 @@ describe("parseBusy", () => {
       "1/4(月) 10:00〜11:00", "1/5(火) 10:00〜11:00", "1/6(水) 10:00〜11:00", "1/7(木) 0:00〜1/8(金) 0:00",
     ]);
   });
-  it("leaves out all-day events when asked to, also in a series", () => {
-    const text = ics(...event("DTSTART;VALUE=DATE:20270104", "RRULE:FREQ=DAILY"), ...event("DTSTART:20270106T100000", "DTEND:20270106T110000"));
-    expect(show(parseBusy(text, window, true))).toEqual(["1/6(水) 10:00〜11:00"]);
+  it("marks all-day events, also in a series", () => {
+    const text = ics(...event("DTSTART;VALUE=DATE:20270130", "RRULE:FREQ=DAILY"), ...event("DTSTART:20270106T100000", "DTEND:20270106T110000"));
+    expect(parseBusy(text, window).map((b) => b.allDay)).toEqual([undefined, true, true]);
   });
   it("skips events that are free or cancelled", () => {
     const time = ["DTSTART:20270104T010000Z", "DTEND:20270104T020000Z"];

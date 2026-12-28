@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { SCOPES } from "../src/google";
 import { DAY, HOUR } from "../src/time";
 import { fakeGoogle, type FakeGoogle } from "./fake-google";
-import { as, base, clearDatabase, createPage, createPoll, get, guest, liveBookings, post, TEN } from "./helpers";
+import { as, base, clearDatabase, createPage, createPoll, get, guest, liveBookings, pageForm, post, TEN } from "./helpers";
 
 let google: FakeGoogle;
 beforeEach(async () => {
@@ -37,8 +37,8 @@ async function connect(user = "alice") {
 
 const PRIMARY = "alice@gmail.example";
 const WORK = "work@group.example";
-const chooseCalendars = async (read: string[], write = PRIMARY, more: Record<string, string> = {}) =>
-  post("/admin/calendars", new URLSearchParams([["intent", "choose"], ["write", write], ...Object.entries(more), ...read.map((id) => ["read", id])]), await as("alice"));
+const chooseCalendars = async (read: string[], write = PRIMARY) =>
+  post("/admin/calendars", new URLSearchParams([["intent", "choose"], ["write", write], ...read.map((id) => ["read", id])]), await as("alice"));
 
 describe("connecting", () => {
   it("asks Google for the three scopes, then writes to the main calendar", async () => {
@@ -159,10 +159,9 @@ describe("busy times", () => {
     expect(await account()).toEqual(before);
   });
 
-  it("can ignore all-day events, but not timed ones", async () => {
+  it("lets each link decide whether all-day events count", async () => {
     const day = (at: number) => new Date(at + 9 * HOUR).toISOString().slice(0, 10);
     const timed = (start: number, more = {}) => ({ start: { dateTime: new Date(start).toISOString() }, end: { dateTime: new Date(start + HOUR).toISOString() }, ...more });
-    google.busy.primary = [{ start: TEN - 10 * HOUR, end: TEN + 14 * HOUR }];
     google.own[PRIMARY] = [
       { start: { date: day(TEN) }, end: { date: day(TEN + DAY) } },
       timed(TEN + HOUR),
@@ -170,24 +169,25 @@ describe("busy times", () => {
       timed(TEN + 3 * HOUR, { attendees: [{ self: true, responseStatus: "declined" }] }),
       timed(TEN + 4 * HOUR, { attendees: [{ self: true, responseStatus: "needsAction" }] }),
     ];
-    await env.DB.prepare("UPDATE booking_pages SET rules = json_set(rules, '$.hours', json(?))").bind(JSON.stringify(Array(7).fill([{ from: 600, to: 900 }]))).run();
+    const hours = JSON.stringify(Array(7).fill([{ from: 600, to: 900 }]));
+    const edit = await createPage({ slug: "open", hours, skipAllDay: "on" });
+    await createPage({ slug: "closed", hours });
     await connect();
-    const hours = async () => { const html = await (await get("/b/soudan")).text(); return [0, 1, 2, 3, 4].filter((h) => html.includes(String(TEN + h * HOUR))); };
-    expect(await hours()).toEqual([]);
-    const skip = (...ids: string[]) => chooseCalendars(ids, PRIMARY, { skipAllDay: "on" });
-    expect((await skip("primary")).status).toBe(200);
-    expect(await hours()).toEqual([0, 2, 3]);
-    // Someone else's calendar cannot be listed, so it is still read as before.
-    expect((await skip("primary", "team@group.example")).status).toBe(200);
-    expect(await hours()).toEqual([0, 2, 3]);
-    expect(await offered(TEN + DAY)).toBe(false);
-    // The choice outlives a later read and connecting again.
-    await age();
-    expect(await hours()).toEqual([0, 2, 3]);
-    await connect();
-    expect(await hours()).toEqual([0, 2, 3]);
-    await choose("primary");
-    expect(await hours()).toEqual([]);
+    const offers = async (slug: string, day = TEN) => {
+      const html = await (await get(`/b/${slug}`)).text();
+      return [0, 1, 2, 3, 4].filter((h) => html.includes(String(day + h * HOUR)));
+    };
+    expect(await offers("open")).toEqual([0, 2, 3]);
+    expect(await offers("closed")).toEqual([]);
+    expect((await post("/b/closed", guest(TEN))).status).toBe(409);
+    expect((await post("/b/open", guest(TEN))).status).toBe(302);
+    expect(await (await get(edit, await as("alice"))).text()).toMatch(/<input[^>]*name="skipAllDay"[^>]*checked/);
+    // Someone else's calendar can still be read, though not which of its events are all-day.
+    expect((await choose("primary", "team@group.example")).status).toBe(200);
+    expect(await offers("open", TEN + DAY)).toEqual([1, 2, 3, 4]);
+    // Unticking it closes the days again.
+    await post(edit, { ...pageForm, slug: "open", hours }, await as("alice"));
+    expect(await offers("open")).toEqual([]);
   });
 
   it("asks nothing when no calendar is chosen", async () => {

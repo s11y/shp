@@ -1,8 +1,8 @@
 // What Slotkit keeps about a host's Google account, and when it talks to Google.
 import { z } from "zod";
 import { bookingEvent } from "./calendar-event";
-import { accessToken, deleteEvent, exchangeCode, freeBusy, GoogleError, insertEvent, listCalendars, revoke, SCOPES, timedBusy, type GoogleClient } from "./google";
-import { Busy, DAY, type Interval } from "./time";
+import { accessToken, busyEvents, deleteEvent, exchangeCode, freeBusy, GoogleError, insertEvent, listCalendars, revoke, SCOPES, type GoogleClient } from "./google";
+import { Busy, DAY, type BusyTime, type Interval } from "./time";
 
 /** Null unless the person who deployed Slotkit set both values. Without them there is no Google feature. */
 export const googleClient = (env: Env): GoogleClient | null =>
@@ -19,9 +19,7 @@ export type GoogleAccount = {
   /** Where new bookings are written. A real id, never "primary": that would mean another calendar after changing accounts. */
   calendarId: string;
   readIds: string[];
-  /** Whether all-day events leave their days open. */
-  skipAllDay: boolean;
-  busy: Interval[];
+  busy: BusyTime[];
   fetchedAt: number;
   readError: string | null;
   writeError: string | null;
@@ -31,24 +29,24 @@ export type Connected = GoogleAccount & { refreshToken: string };
 export async function googleAccount(db: D1Database, hostId: string): Promise<GoogleAccount | null> {
   const row = await db
     .prepare(
-      `SELECT refresh_token AS refreshToken, calendar_id AS calendarId, read_ids AS readIds, skip_all_day AS skipAllDay, busy, fetched_at AS fetchedAt,
+      `SELECT refresh_token AS refreshToken, calendar_id AS calendarId, read_ids AS readIds, busy, fetched_at AS fetchedAt,
          read_error AS readError, write_error AS writeError FROM google_accounts WHERE host_id = ?`,
     )
     .bind(hostId)
     .first<Omit<GoogleAccount, "readIds" | "busy"> & { readIds: string; busy: string }>();
-  return row && { ...row, skipAllDay: Boolean(row.skipAllDay), readIds: z.array(z.string()).parse(JSON.parse(row.readIds)), busy: Busy.parse(JSON.parse(row.busy)) };
+  return row && { ...row, readIds: z.array(z.string()).parse(JSON.parse(row.readIds)), busy: Busy.parse(JSON.parse(row.busy)) };
 }
 
 export const isConnected = (account: GoogleAccount | null): account is Connected => Boolean(account?.refreshToken);
 
 /** The same window as an iCal read. */
-async function readBusy(token: string, ids: string[], skipAllDay: boolean, now: number): Promise<Interval[]> {
+async function readBusy(token: string, ids: string[], now: number): Promise<BusyTime[]> {
   const window = { start: now - DAY, end: now + 70 * DAY };
-  const timed = new Set(skipAllDay ? ["primary"] : []);
-  // Slotkit may not list the events of a calendar that someone else owns, so there all-day events still count.
-  if (skipAllDay && ids.some((id) => id !== "primary")) for (const c of await listCalendars(token)) if (c.owned) timed.add(c.id);
-  const rest = ids.filter((id) => !timed.has(id));
-  const busy = await Promise.all([rest.length ? freeBusy(token, rest, window) : [], ...ids.filter((id) => timed.has(id)).map((id) => timedBusy(token, id, window))]);
+  const own = new Set(["primary"]);
+  if (ids.some((id) => id !== "primary")) for (const c of await listCalendars(token)) if (c.owned) own.add(c.id);
+  // Slotkit may not list the events of a calendar that someone else owns, so nothing there is marked as all-day.
+  const others = ids.filter((id) => !own.has(id));
+  const busy = await Promise.all([others.length ? freeBusy(token, others, window) : [], ...ids.filter((id) => own.has(id)).map((id) => busyEvents(token, id, window))]);
   return busy.flat();
 }
 
@@ -62,7 +60,7 @@ function messageOf(error: unknown, failed: string): string {
 const UNREADABLE = "Google カレンダーを読み込めませんでした";
 
 /** Busy times of the chosen calendars, with the same rules as an iCal calendar. See `calendarBusy` in store.ts. */
-export async function googleBusy(env: Env, hostId: string, now: number, maxAge: number): Promise<Interval[]> {
+export async function googleBusy(env: Env, hostId: string, now: number, maxAge: number): Promise<BusyTime[]> {
   const client = googleClient(env);
   if (!client) return [];
   const account = await googleAccount(env.DB, hostId);
@@ -70,11 +68,11 @@ export async function googleBusy(env: Env, hostId: string, now: number, maxAge: 
   if (now - account.fetchedAt <= maxAge) return account.busy;
   // A read that ends after the host reconnected or chose other calendars must not overwrite what that saved.
   const save = (set: string, ...values: (string | number)[]) =>
-    env.DB.prepare(`UPDATE google_accounts SET ${set} WHERE host_id = ? AND refresh_token = ? AND read_ids = ? AND skip_all_day = ?`)
-      .bind(...values, hostId, account.refreshToken, JSON.stringify(account.readIds), Number(account.skipAllDay))
+    env.DB.prepare(`UPDATE google_accounts SET ${set} WHERE host_id = ? AND refresh_token = ? AND read_ids = ?`)
+      .bind(...values, hostId, account.refreshToken, JSON.stringify(account.readIds))
       .run();
   try {
-    const busy = account.readIds.length ? await readBusy(await accessToken(client, account.refreshToken), account.readIds, account.skipAllDay, now) : [];
+    const busy = account.readIds.length ? await readBusy(await accessToken(client, account.refreshToken), account.readIds, now) : [];
     await save("busy = ?, fetched_at = ?, read_error = NULL", JSON.stringify(busy), now);
     return busy;
   } catch (error) {
@@ -97,18 +95,17 @@ export async function calendarChoices(client: GoogleClient, account: Connected) 
 }
 
 /** Reads the chosen calendars before saving them, so that a saved choice always has its busy times. Written bookings stay where they are. */
-export async function chooseCalendars(db: D1Database, client: GoogleClient, hostId: string, choice: Pick<GoogleAccount, "readIds" | "calendarId" | "skipAllDay">): Promise<string | null> {
-  const { readIds, calendarId, skipAllDay } = choice;
+export async function chooseCalendars(db: D1Database, client: GoogleClient, hostId: string, readIds: string[], calendarId: string): Promise<string | null> {
   const account = await googleAccount(db, hostId);
   if (!isConnected(account)) return "Google カレンダーにつないでいません";
   const now = Date.now();
   try {
     const token = await accessToken(client, account.refreshToken);
     if (!(await listCalendars(token)).some((c) => c.owned && c.id === calendarId)) return "予約を書き込むカレンダーを選び直してください";
-    const busy = readIds.length ? await readBusy(token, readIds, skipAllDay, now) : [];
+    const busy = readIds.length ? await readBusy(token, readIds, now) : [];
     await db
-      .prepare("UPDATE google_accounts SET calendar_id = ?, read_ids = ?, skip_all_day = ?, busy = ?, fetched_at = ?, read_error = NULL, write_error = NULL WHERE host_id = ? AND refresh_token = ?")
-      .bind(calendarId, JSON.stringify(readIds), Number(skipAllDay), JSON.stringify(busy), now, hostId, account.refreshToken)
+      .prepare("UPDATE google_accounts SET calendar_id = ?, read_ids = ?, busy = ?, fetched_at = ?, read_error = NULL, write_error = NULL WHERE host_id = ? AND refresh_token = ?")
+      .bind(calendarId, JSON.stringify(readIds), JSON.stringify(busy), now, hostId, account.refreshToken)
       .run();
     return null;
   } catch (error) {
@@ -128,7 +125,7 @@ export async function connect(db: D1Database, client: GoogleClient, hostId: stri
     const now = Date.now();
     // A disconnected account has no choice of calendars to keep. A kept choice may belong to another account.
     let readIds = isConnected(old) ? old.readIds : ["primary"];
-    const read = async () => (readIds.length ? readBusy(grant.accessToken, readIds, old?.skipAllDay ?? false, now) : []);
+    const read = async () => (readIds.length ? readBusy(grant.accessToken, readIds, now) : []);
     const busy = await read().catch(() => ((readIds = ["primary"]), read()));
     const owned = (await listCalendars(grant.accessToken)).filter((c) => c.owned);
     const calendar = owned.find((c) => c.id === old?.calendarId) ?? owned.find((c) => c.primary);
