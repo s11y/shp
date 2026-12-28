@@ -1,4 +1,5 @@
-import { Button, Icon, ICONS, TextField } from "@shp/ui";
+import { Button, Icon, ICONS } from "@shp/ui";
+import { DateTimeField } from "@shp/ui/date-time";
 import type { FieldErrors } from "@shp/ui/flash";
 import { useId, useRef, useState, type ReactNode } from "react";
 import { flushSync } from "react-dom";
@@ -40,16 +41,12 @@ export function scheduleSubtitle(period: Period, now: string, subtitle: ReactNod
   );
 }
 
-// A date without its time reads as an empty value, which would save as no limit and publish at once.
-export const unfinishedPeriodInput = (root: HTMLElement) =>
-  [...root.querySelectorAll<HTMLInputElement>('input[type="datetime-local"]')].find((input) => input.validity.badInput);
-
 export function ScheduleFields({
   period,
   path,
   name,
   errors,
-  zoneName,
+  clock,
   onChange,
   children,
 }: {
@@ -57,7 +54,7 @@ export function ScheduleFields({
   path: string;
   name: string;
   errors: FieldErrors;
-  zoneName: string;
+  clock: StudioClock;
   onChange: (change: Period) => void;
   // The row's other add buttons, to stand in one line with this one.
   children?: ReactNode;
@@ -73,15 +70,17 @@ export function ScheduleFields({
       setOpen(next);
       if (!next) onChange({ showFrom: undefined, showUntil: undefined });
     });
-    root.current!.querySelector<HTMLElement>(next ? "input" : "[data-add-schedule]")!.focus();
+    root.current!.querySelector<HTMLElement>(next ? "[aria-haspopup]" : "[data-add-schedule]")!.focus();
   };
-  const field = (key: keyof Period, label: string) => (
-    <TextField
+  const field = (key: keyof Period, label: string, defaultTime: string, min?: string) => (
+    <DateTimeField
       name={`${path}.${key}`}
       label={label}
-      type="datetime-local"
-      value={period[key] ?? ""}
-      onChange={(e) => onChange({ [key]: e.target.value || undefined })}
+      value={period[key]}
+      onChange={(value) => onChange({ [key]: value })}
+      now={clock.now}
+      min={min}
+      defaultTime={defaultTime}
       errors={errors[`${path}.${key}`]}
     />
   );
@@ -90,11 +89,11 @@ export function ScheduleFields({
       {open ? (
         <div role="group" aria-label={`${name}の表示期間`} aria-describedby={hint} className="flex flex-col items-start gap-2 self-stretch">
           <div className="flex flex-wrap gap-4 self-stretch *:min-w-52 *:flex-1">
-            {field("showFrom", "表示開始")}
-            {field("showUntil", "表示終了")}
+            {field("showFrom", "表示開始", "00:00")}
+            {field("showUntil", "表示終了", "23:59", period.showFrom)}
           </div>
           <p id={hint} className="ui-hint">
-            {zoneName}の時刻です
+            {clock.zoneName}の時刻です
           </p>
           {/* Pulled left by its own padding, so that its text lines up with the labels. */}
           <Button variant="text" className="-ml-2.5" onClick={() => show(false)}>
