@@ -86,9 +86,9 @@ test("an app id starting with shp- is refused (its entry Worker would collide wi
 test("custom domains still work, workers.dev hostnames are refused for them", async () => {
   const t = await ready();
   await install(t.ctx, appDir());
-  domainAdd(t.ctx, "dummy", "hana.example");
+  await domainAdd(t.ctx, "dummy", "hana.example");
   assert.deepEqual(t.cloud.workers.get("shp-gateway")!.config.routes, [{ pattern: "hana.example", custom_domain: true }]);
-  assert.throws(() => domainAdd(t.ctx, "dummy", `x.${SUB}.workers.dev`), /workers\.dev/);
+  await assert.rejects(() => domainAdd(t.ctx, "dummy", `x.${SUB}.workers.dev`), /workers\.dev/);
 });
 
 test("the generated entry and gateway configs pass `wrangler deploy --dry-run`", async () => {
