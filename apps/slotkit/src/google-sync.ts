@@ -1,7 +1,7 @@
 // What Slotkit keeps about a host's Google account, and when it talks to Google.
 import { z } from "zod";
 import { bookingEvent } from "./calendar-event";
-import { accessToken, deleteEvent, ensureCalendar, exchangeCode, freeBusy, GoogleError, insertEvent, listCalendars, revoke, SCOPES, type GoogleClient } from "./google";
+import { accessToken, deleteEvent, exchangeCode, freeBusy, GoogleError, insertEvent, listCalendars, revoke, SCOPES, type GoogleClient } from "./google";
 import { Busy, DAY, type Interval } from "./time";
 
 /** Null unless the person who deployed Slotkit set both values. Without them there is no Google feature. */
@@ -16,6 +16,7 @@ export const stateCookie = (request: Request, state: string, maxAge: number) =>
 
 export type GoogleAccount = {
   refreshToken: string | null;
+  /** Where new bookings are written. A real id, never "primary": that would mean another calendar after changing accounts. */
   calendarId: string;
   readIds: string[];
   busy: Interval[];
@@ -72,32 +73,31 @@ export async function googleBusy(env: Env, hostId: string, now: number, maxAge: 
   }
 }
 
-/** The calendars the host can count as busy, or why they cannot be listed. */
+/** The calendars the host can count as busy and those they can write to, or why they cannot be listed. */
 export async function calendarChoices(client: GoogleClient, account: Connected) {
   try {
     const all = await listCalendars(await accessToken(client, account.refreshToken));
-    // Not the Slotkit calendar: bookings already block their times, and a cancelled one would stay busy.
-    const choices = all
-      .filter((c) => c.id !== account.calendarId)
-      // "primary" means the same calendar to Google, and still does after connecting another account.
-      .map((c) => ({ id: c.primary ? "primary" : c.id, name: c.name }));
-    return { choices, listError: null };
+    // "primary" means the same calendar to Google, and still does after connecting another account.
+    const readable = all.map((c) => ({ id: c.primary ? "primary" : c.id, name: c.name }));
+    const writable = all.filter((c) => c.owned).map((c) => ({ id: c.id, name: c.name }));
+    return { choices: { readable, writable }, listError: null };
   } catch (error) {
     return { choices: null, listError: messageOf(error, "Google カレンダーの一覧を読み込めませんでした") };
   }
 }
 
-/** Reads the chosen calendars before saving them, so that a saved choice always has its busy times. */
-export async function chooseCalendars(db: D1Database, client: GoogleClient, hostId: string, ids: string[]): Promise<string | null> {
+/** Reads the chosen calendars before saving them, so that a saved choice always has its busy times. Written bookings stay where they are. */
+export async function chooseCalendars(db: D1Database, client: GoogleClient, hostId: string, readIds: string[], calendarId: string): Promise<string | null> {
   const account = await googleAccount(db, hostId);
   if (!isConnected(account)) return "Google カレンダーにつないでいません";
   const now = Date.now();
-  const readIds = ids.filter((id) => id !== account.calendarId);
   try {
-    const busy = readIds.length ? await readBusy(await accessToken(client, account.refreshToken), readIds, now) : [];
+    const token = await accessToken(client, account.refreshToken);
+    if (!(await listCalendars(token)).some((c) => c.owned && c.id === calendarId)) return "予約を書き込むカレンダーを選び直してください";
+    const busy = readIds.length ? await readBusy(token, readIds, now) : [];
     await db
-      .prepare("UPDATE google_accounts SET read_ids = ?, busy = ?, fetched_at = ?, read_error = NULL WHERE host_id = ? AND refresh_token = ?")
-      .bind(JSON.stringify(readIds), JSON.stringify(busy), now, hostId, account.refreshToken)
+      .prepare("UPDATE google_accounts SET calendar_id = ?, read_ids = ?, busy = ?, fetched_at = ?, read_error = NULL, write_error = NULL WHERE host_id = ? AND refresh_token = ?")
+      .bind(calendarId, JSON.stringify(readIds), JSON.stringify(busy), now, hostId, account.refreshToken)
       .run();
     return null;
   } catch (error) {
@@ -119,17 +119,24 @@ export async function connect(db: D1Database, client: GoogleClient, hostId: stri
     let readIds = isConnected(old) ? old.readIds : ["primary"];
     const read = async () => (readIds.length ? readBusy(grant.accessToken, readIds, now) : []);
     const busy = await read().catch(() => ((readIds = ["primary"]), read()));
-    const calendarId = await ensureCalendar(grant.accessToken, old?.calendarId ?? null);
+    const owned = (await listCalendars(grant.accessToken)).filter((c) => c.owned);
+    const calendar = owned.find((c) => c.id === old?.calendarId) ?? owned.find((c) => c.primary);
+    if (!calendar) return "failed";
     const save = db
       .prepare(
         `INSERT INTO google_accounts (host_id, refresh_token, calendar_id, read_ids, busy, fetched_at) VALUES (?, ?, ?, ?, ?, ?)
          ON CONFLICT (host_id) DO UPDATE SET refresh_token = excluded.refresh_token, calendar_id = excluded.calendar_id,
            read_ids = excluded.read_ids, busy = excluded.busy, fetched_at = excluded.fetched_at, read_error = NULL, write_error = NULL`,
       )
-      .bind(hostId, grant.refreshToken, calendarId, JSON.stringify(readIds), JSON.stringify(busy), now);
-    // A new calendar is empty: every live booking has to be written to it, and no cancelled one has to be removed.
-    const rewrite = db.prepare("UPDATE bookings SET google_synced = (cancelled_at IS NOT NULL) WHERE host_id = ?").bind(hostId);
-    await db.batch(calendarId === old?.calendarId ? [save] : [save, rewrite]);
+      .bind(hostId, grant.refreshToken, calendar.id, JSON.stringify(readIds), JSON.stringify(busy), now);
+    // What this account's calendars do not hold has to be written if it is live, and needs no removing if it is cancelled.
+    const rewrite = db
+      .prepare(
+        `UPDATE bookings SET google_calendar_id = NULL, google_synced = (cancelled_at IS NOT NULL)
+         WHERE host_id = ? AND (google_calendar_id IS NULL OR google_calendar_id NOT IN (SELECT value FROM json_each(?)))`,
+      )
+      .bind(hostId, JSON.stringify(owned.map((c) => c.id)));
+    await db.batch([save, rewrite]);
     return null;
   } catch (error) {
     // A failure of our own must reach the error log. One from Google is told to the host.
@@ -151,16 +158,17 @@ export async function disconnect(db: D1Database, hostId: string): Promise<void> 
 
 // --- Writing bookings ---------------------------------------------------------------------------
 
-type Unsynced = Interval & { id: string; title: string; location: string; guestName: string; guestEmail: string; note: string; cancelledAt: number | null };
+type Unsynced = Interval & { id: string; title: string; location: string; guestName: string; guestEmail: string; note: string; cancelledAt: number | null; calendarId: string | null };
 
-/** Makes the Slotkit calendar match the host's bookings that have changed. Safe to run at any time, and twice. */
+/** Makes Google match the host's bookings that have changed. Safe to run at any time, and twice. */
 export async function syncBookings(env: Env, hostId: string): Promise<void> {
   const client = googleClient(env);
   if (!client) return;
   const account = await googleAccount(env.DB, hostId);
   if (!isConnected(account)) return;
   const { results } = await env.DB.prepare(
-    `SELECT id, title, location, start_at AS start, end_at AS end, guest_name AS guestName, guest_email AS guestEmail, note, cancelled_at AS cancelledAt
+    `SELECT id, title, location, start_at AS start, end_at AS end, guest_name AS guestName, guest_email AS guestEmail, note, cancelled_at AS cancelledAt,
+       google_calendar_id AS calendarId
      FROM bookings WHERE host_id = ? AND google_synced = 0 AND end_at > ? ORDER BY rowid LIMIT 20`,
   )
     .bind(hostId, Date.now())
@@ -168,23 +176,30 @@ export async function syncBookings(env: Env, hostId: string): Promise<void> {
 
   let token: string | undefined;
   let failure: string | null = null;
+  let removed = false;
   for (const booking of results) {
     try {
       token ??= await accessToken(client, account.refreshToken);
-      if (booking.cancelledAt === null) await insertEvent(token, account.calendarId, bookingEvent(booking));
-      else await deleteEvent(token, account.calendarId, booking.id);
+      const calendarId = booking.calendarId ?? account.calendarId;
+      if (booking.cancelledAt === null) await insertEvent(token, calendarId, bookingEvent(booking));
+      else {
+        await deleteEvent(token, calendarId, booking.id);
+        removed = true;
+      }
       // Still dirty if the booking was cancelled while this was on its way.
-      await env.DB.prepare("UPDATE bookings SET google_synced = (cancelled_at IS ?) WHERE id = ?").bind(booking.cancelledAt, booking.id).run();
+      await env.DB.prepare("UPDATE bookings SET google_synced = (cancelled_at IS ?), google_calendar_id = ? WHERE id = ?").bind(booking.cancelledAt, calendarId, booking.id).run();
     } catch (error) {
-      // Only a write of a live booking can end in a 404: the host deleted the calendar in Google. Connecting again makes a new one.
+      // Only a write of a live booking can end in a 404: the host deleted the calendar in Google.
       failure = error instanceof GoogleError && error.status === 404
-        ? "Google に「Slotkit」カレンダーが見つかりません。つなぎ直してください"
+        ? "予約を書き込むカレンダーが Google に見つかりません。選び直してください"
         : messageOf(error, "Google カレンダーに書き込めませんでした");
       // Google refusing one booking must not hold back the rest. Any other failure would repeat for each of them.
       if (!(error instanceof GoogleError && error.status === 400 && !error.dead)) break;
     }
   }
   await env.DB.prepare("UPDATE google_accounts SET write_error = ? WHERE host_id = ? AND refresh_token = ?").bind(failure, hostId, account.refreshToken).run();
+  // The last read may still count the removed event as busy.
+  if (removed) await googleBusy(env, hostId, Date.now(), -1);
 }
 
 /** The scheduled run: delivers what an earlier run could not. */

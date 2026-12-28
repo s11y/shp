@@ -13,9 +13,10 @@ export function fakeGoogle() {
     scopes: SCOPES,
     /** What the host already has in Google. */
     calendars: [
-      { id: "alice@gmail.example", summary: "alice@gmail.example", primary: true },
-      { id: "team@group.example", summary: "チーム" },
-    ] as { id: string; summary: string; primary?: boolean }[],
+      { id: "alice@gmail.example", summary: "alice@gmail.example", primary: true, accessRole: "owner" },
+      { id: "team@group.example", summary: "チーム", accessRole: "reader" },
+      { id: "work@group.example", summary: "仕事", accessRole: "owner" },
+    ] as { id: string; summary: string; primary?: boolean; accessRole: string }[],
     events: new Map<string, Map<string, Event>>(),
     busy: {} as Record<string, { start: number; end: number }[]>,
     /** Calendars that freeBusy reports an error for, inside a 200 answer. */
@@ -24,9 +25,8 @@ export function fakeGoogle() {
     /** Runs while an insert is on its way. */
     onInsert: undefined as (() => Promise<unknown>) | undefined,
     calls: [] as string[],
-    /** The events a person sees in the Slotkit calendars. */
+    /** The events a person sees. */
     shown: () => [...g.events.values()].flatMap((m) => [...m.values()]).filter((e) => !e.cancelled),
-    created: () => g.calendars.filter((c) => c.summary === "Slotkit"),
   };
   let tokens = 0;
   const json = (body: unknown, status = 200) => Response.json(body, { status });
@@ -54,7 +54,10 @@ export function fakeGoogle() {
         const known = id === "primary" || g.calendars.some((c) => c.id === id);
         if (!known || g.unreadable.has(id)) return [id, { errors: [{ reason: "notFound" }], busy: [] }];
         const busy = (g.busy[id] ?? []).map((b) => ({ start: new Date(b.start).toISOString(), end: new Date(b.end).toISOString() }));
-        return [id, { busy }];
+        // What was written is busy too, as in Google.
+        const realId = id === "primary" ? g.calendars.find((c) => c.primary)!.id : id;
+        const written = [...(g.events.get(realId)?.values() ?? [])].filter((e) => !e.cancelled).map((e) => ({ start: e.start.dateTime, end: e.end.dateTime }));
+        return [id, { busy: [...busy, ...written] }];
       });
       return json({ calendars: Object.fromEntries(calendars) });
     }
@@ -64,13 +67,9 @@ export function fakeGoogle() {
       return json({ items: g.calendars.slice(at, at + 1), nextPageToken: at + 1 < g.calendars.length ? String(at + 1) : undefined });
     }
     const [, calendarId, collection, eventId] = path;
-    if (!calendarId) {
-      const id = `slotkit-${g.created().length + 1}@group.example`;
-      g.calendars.push({ id, summary: body.summary });
-      return json({ id });
-    }
-    if (!g.calendars.some((c) => c.id === calendarId)) return json({}, 404);
-    if (!collection) return json({ id: calendarId });
+    const calendar = g.calendars.find((c) => c.id === calendarId);
+    if (!calendarId || !calendar || collection !== "events") return json({}, 404);
+    if (calendar.accessRole !== "owner") return json({}, 403);
     const events = g.events.get(calendarId) ?? new Map<string, Event>();
     g.events.set(calendarId, events);
     if (request.method === "POST") {

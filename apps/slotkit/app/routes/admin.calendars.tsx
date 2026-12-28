@@ -1,9 +1,9 @@
-import { Button, Card, CheckField, ErrorNote, PageHead, Row, RowMain, Rows, TextField } from "@shp/ui";
+import { Button, Card, CheckField, ErrorNote, PageHead, Row, RowMain, Rows, SelectField, TextField } from "@shp/ui";
 import { data, Form, redirect, useNavigation } from "react-router";
 import { z } from "zod";
 import { notFound, parseForm, required } from "../../src/form";
 import { authUrl } from "../../src/google";
-import { calendarChoices, chooseCalendars, disconnect, googleAccount, googleClient, isConnected, redirectUri, stateCookie } from "../../src/google-sync";
+import { calendarChoices, chooseCalendars, disconnect, googleAccount, googleClient, isConnected, redirectUri, stateCookie, syncBookings } from "../../src/google-sync";
 import { requireHost } from "../../src/host";
 import { addCalendar, listCalendars, removeCalendar } from "../../src/store";
 import { formatDate, formatTime } from "../../src/time";
@@ -35,19 +35,22 @@ async function googleView(env: Env, hostId: string) {
   if (!client) return null;
   const account = await googleAccount(env.DB, hostId);
   if (!isConnected(account)) return { connected: false } as const;
-  const { readIds, fetchedAt, readError, writeError } = account;
-  return { connected: true, ...(await calendarChoices(client, account)), readIds, fetchedAt, readError, writeError } as const;
+  const { calendarId, readIds, fetchedAt, readError, writeError } = account;
+  return { connected: true, ...(await calendarChoices(client, account)), calendarId, readIds, fetchedAt, readError, writeError } as const;
 }
 
 // Google's freeBusy takes at most 50 calendars at once.
-const ReadIds = z.array(z.string().min(1).max(200)).max(50, "選べるカレンダーは 50 個までです");
+const Choice = z.object({
+  read: z.array(z.string().min(1).max(200)).max(50, "選べるカレンダーは 50 個までです"),
+  write: z.string({ error: "予約を書き込むカレンダーを選んでください" }).min(1, "予約を書き込むカレンダーを選んでください").max(200),
+});
 
 const Submission = z.object({
   name: required("名前", 40),
   url: z.string().trim().max(2000).transform((u) => u.replace(/^webcal:/, "https:")).pipe(z.url({ protocol: /^https$/, error: "https:// で始まる iCal の URL を入れてください" })),
 });
 
-export async function action({ request, context: { env } }: Route.ActionArgs) {
+export async function action({ request, context: { env, ctx } }: Route.ActionArgs) {
   const host = await requireHost(request, env);
   const body = await request.formData();
   const intent = body.get("intent");
@@ -62,8 +65,9 @@ export async function action({ request, context: { env } }: Route.ActionArgs) {
       return { ok: true } as const;
     }
     if (intent !== "choose") notFound();
-    const ids = ReadIds.safeParse(body.getAll("read"));
-    const error = ids.success ? await chooseCalendars(env.DB, client, host.id, ids.data) : ids.error.issues[0]!.message;
+    const choice = Choice.safeParse({ read: body.getAll("read"), write: body.get("write") });
+    const error = choice.success ? await chooseCalendars(env.DB, client, host.id, choice.data.read, choice.data.write) : choice.error.issues[0]!.message;
+    if (error === null) ctx.waitUntil(syncBookings(env, host.id));
     return error === null ? ({ ok: true } as const) : data({ ok: false, google: error } as const, 400);
   }
   const remove = body.get("remove");
@@ -85,29 +89,32 @@ function GoogleCard({ google: g, error }: { google: GoogleView; error: string | 
       <ErrorNote>{error}</ErrorNote>
       {!g.connected ? (
         <>
-          <p>決まった予定を Google カレンダーにすぐ書き込み、取り消した予定は消します。Google カレンダーに予定がある時間は候補に出なくなり、予定の中身は読みません。</p>
+          <p>Google カレンダーの空いている時間だけを候補に出し、決まった予約を自分のカレンダーにすぐ書き込みます。取り消した予約は消します。もとからある予定の中身は読まず、変えません。</p>
           {/* A plain form post: the answer sends the whole page on to Google. */}
           <Form method="post" reloadDocument><Button type="submit" variant="primary" name="intent" value="connect">Google カレンダーとつなぐ</Button></Form>
         </>
       ) : (
         <>
-          <p>決まった予定は、Google カレンダーの「Slotkit」カレンダーに書き込みます。</p>
           <ErrorNote>{g.listError ?? g.readError}</ErrorNote>
           <ErrorNote>{g.writeError !== g.readError && g.writeError !== g.listError && g.writeError}</ErrorNote>
           {(g.listError ?? g.readError ?? g.writeError) && (
             <Form method="post" reloadDocument><Button type="submit" variant="primary" name="intent" value="connect">つなぎ直す</Button></Form>
           )}
           {g.choices && (
-            <Form method="post" className="stack" key={g.readIds.join()}>
+            <Form method="post" className="stack" key={[g.calendarId, ...g.readIds].join()}>
               <fieldset className="stack">
                 <legend>予定が入っている時間を外すカレンダー</legend>
-                {g.choices.map((c) => <CheckField key={c.id} name="read" value={c.id} label={c.name} defaultChecked={g.readIds.includes(c.id)} />)}
+                {g.choices.readable.map((c) => <CheckField key={c.id} name="read" value={c.id} label={c.name} defaultChecked={g.readIds.includes(c.id)} />)}
               </fieldset>
+              <SelectField name="write" label="予約を書き込むカレンダー" hint="変えると、次の予約から新しいカレンダーに書き込みます。書き込み済みの予約は、もとのカレンダーに残ります" required defaultValue={g.choices.writable.some((c) => c.id === g.calendarId) ? g.calendarId : ""}>
+                <option value="" disabled>選んでください</option>
+                {g.choices.writable.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+              </SelectField>
               <div><Button type="submit" variant="primary" name="intent" value="choose" disabled={sending}>保存する</Button></div>
             </Form>
           )}
           <p className="ui-hint">{formatDate(g.fetchedAt)} {formatTime(g.fetchedAt)} に予定を読み込みました{g.readError && "。この内容で空きを計算しています"}</p>
-          <Form method="post" onSubmit={(e) => { if (!confirm("Google カレンダーとの接続を解除しますか？ 「Slotkit」カレンダーと書き込んだ予定は Google に残ります。")) e.preventDefault(); }}>
+          <Form method="post" onSubmit={(e) => { if (!confirm("Google カレンダーとの接続を解除しますか？ 書き込んだ予約は Google に残ります。")) e.preventDefault(); }}>
             <Button type="submit" variant="danger" name="intent" value="disconnect">接続を解除する</Button>
           </Form>
         </>

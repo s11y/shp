@@ -35,8 +35,13 @@ async function connect(user = "alice") {
   expect(await comeBack({ code: "good-code", state }, cookie, user)).toBe("/admin/calendars");
 }
 
+const PRIMARY = "alice@gmail.example";
+const WORK = "work@group.example";
+const chooseCalendars = async (read: string[], write = PRIMARY) =>
+  post("/admin/calendars", new URLSearchParams([["intent", "choose"], ["write", write], ...read.map((id) => ["read", id])]), await as("alice"));
+
 describe("connecting", () => {
-  it("asks Google for the three scopes, then creates the Slotkit calendar", async () => {
+  it("asks Google for the three scopes, then writes to the main calendar", async () => {
     expect(await page()).toContain("Google カレンダーとつなぐ");
     const { to, state, cookie, setCookie } = await startConnect();
     expect(to.origin + to.pathname).toBe("https://accounts.google.com/o/oauth2/v2/auth");
@@ -46,8 +51,7 @@ describe("connecting", () => {
     });
     expect(setCookie).toMatch(/Path=\/admin\/calendars; HttpOnly; SameSite=Lax; Max-Age=600/);
     expect(await comeBack({ code: "good-code", state }, cookie)).toBe("/admin/calendars");
-    expect(google.created()).toHaveLength(1);
-    expect(await account()).toMatchObject({ calendar_id: google.created()[0]!.id, read_ids: '["primary"]' });
+    expect(await account()).toMatchObject({ calendar_id: PRIMARY, read_ids: '["primary"]' });
     expect(await page()).toContain("接続を解除する");
   });
 
@@ -69,7 +73,6 @@ describe("connecting", () => {
     const second = await startConnect();
     expect(await comeBack({ code: "good-code", state: second.state }, second.cookie)).toBe("/admin/calendars?google=scope");
     expect(await account()).toBeNull();
-    expect(google.created()).toHaveLength(0);
   });
 
   it("keeps a working connection when connecting again fails", async () => {
@@ -82,23 +85,23 @@ describe("connecting", () => {
     expect(await account()).toEqual(before);
   });
 
-  it("forgets the token when disconnecting, and reuses the calendar when connecting again", async () => {
+  it("forgets the token when disconnecting, and keeps the calendar to write to when connecting again", async () => {
     await connect();
+    await chooseCalendars(["primary"], WORK);
     const token = (await account())!.refresh_token;
     await post("/admin/calendars", { intent: "disconnect" }, await as("alice"));
     expect(google.revokedTokens).toEqual([token]);
     expect(await account()).toMatchObject({ refresh_token: null, read_ids: "[]", busy: "[]" });
     await connect();
-    expect(google.created()).toHaveLength(1);
-    expect(await account()).toMatchObject({ read_ids: '["primary"]' });
+    expect(await account()).toMatchObject({ calendar_id: WORK, read_ids: '["primary"]' });
   });
 
-  it("makes a new calendar when the account no longer has the old one", async () => {
+  it("writes to the main calendar when the account does not own the chosen one", async () => {
     await connect();
-    google.calendars = google.calendars.filter((c) => c.summary !== "Slotkit");
-    google.calendars.push({ id: "other@group.example", summary: "Slotkit" });
+    await chooseCalendars(["primary"], WORK);
+    google.calendars.find((c) => c.id === WORK)!.accessRole = "reader";
     await connect();
-    expect((await account())!.calendar_id).toBe("slotkit-2@group.example");
+    expect((await account())!.calendar_id).toBe(PRIMARY);
   });
 
   it("keeps one host's connection from another", async () => {
@@ -125,8 +128,7 @@ describe("connecting", () => {
 });
 
 describe("busy times", () => {
-  const choose = async (...ids: string[]) =>
-    post("/admin/calendars", new URLSearchParams([["intent", "choose"], ...ids.map((id) => ["read", id])]), await as("alice"));
+  const choose = (...ids: string[]) => chooseCalendars(ids);
   /** Makes the saved read old enough that the next page view asks Google again. */
   const age = () => env.DB.prepare("UPDATE google_accounts SET fetched_at = fetched_at - ?").bind(HOUR).run();
   const offered = async (at: number) => (await (await get("/b/soudan")).text()).includes(String(at));
@@ -147,14 +149,14 @@ describe("busy times", () => {
     expect(await offered(TEN + DAY)).toBe(false);
   });
 
-  it("lists every calendar of the account except the one it writes to", async () => {
+  it("offers every calendar to read, and only the host's own to write to", async () => {
     await connect();
     const html = await page();
-    expect(html).toContain('value="primary"');
-    expect(html).toContain('value="team@group.example"');
-    expect(html).not.toContain(`value="${google.created()[0]!.id}"`);
-    await choose("primary", google.created()[0]!.id);
-    expect((await account())!.read_ids).toBe('["primary"]');
+    for (const id of ["primary", "team@group.example", WORK]) expect(html).toMatch(new RegExp(`<input[^>]*value="${id}"`));
+    expect([...html.matchAll(/<option value="([^"]+)"/g)].map((m) => m[1])).toEqual([PRIMARY, WORK]);
+    const before = await account();
+    for (const id of ["team@group.example", "nobody@group.example", ""]) expect((await chooseCalendars(["primary"], id)).status).toBe(400);
+    expect(await account()).toEqual(before);
   });
 
   it("asks nothing when no calendar is chosen", async () => {
@@ -260,12 +262,12 @@ describe("writing bookings", () => {
     await createPage();
   });
 
-  it("puts a confirmed booking in the Slotkit calendar, without inviting anyone", async () => {
+  it("puts a confirmed booking in the main calendar, without inviting anyone", async () => {
     await connect();
     const id = await book();
     await shown(1);
     await settled();
-    expect(google.events.get(google.created()[0]!.id)!.get(id.replaceAll("-", ""))).toMatchObject({
+    expect(google.events.get(PRIMARY)!.get(id.replaceAll("-", ""))).toMatchObject({
       summary: "相談（田中さん）", description: "tanaka@example.com", location: "https://meet.example/secret",
       start: { dateTime: new Date(TEN).toISOString() }, end: { dateTime: new Date(TEN + HOUR).toISOString() },
     });
@@ -375,9 +377,10 @@ describe("writing bookings", () => {
     expect(await writeError()).toBeNull();
   });
 
-  it("asks the host to connect again when the Slotkit calendar was deleted in Google, and refills the new one", async () => {
+  it("asks the host to connect again when the calendar was deleted in Google, and writes to the main one", async () => {
     await connect();
-    google.calendars = google.calendars.filter((c) => c.summary !== "Slotkit");
+    await chooseCalendars(["primary"], WORK);
+    google.calendars = google.calendars.filter((c) => c.id !== WORK);
     await post("/b/soudan", guest(TEN));
     await vi.waitFor(async () => expect((await account())!.write_error).toContain("見つかりません"));
     expect(await page()).toContain("つなぎ直す</button>");
@@ -397,11 +400,46 @@ describe("writing bookings", () => {
     await vi.waitFor(async () => expect((await account("bob"))!.write_error).not.toBeNull());
     google.down = false;
     // Alice's calendar is gone, so every write for her fails.
-    google.calendars = google.calendars.filter((c) => c.id !== "slotkit-1@group.example");
+    await env.DB.prepare("UPDATE google_accounts SET calendar_id = 'gone@group.example' WHERE host_id = 'alice'").run();
     await scheduled();
-    expect(await writeError()).toBe("Google に「Slotkit」カレンダーが見つかりません。つなぎ直してください");
+    expect(await writeError()).toBe("予約を書き込むカレンダーが Google に見つかりません。選び直してください");
     expect(google.shown()).toHaveLength(1);
     expect((await account("bob"))!.write_error).toBeNull();
+  });
+
+  it("offers a cancelled time again at once, though its event was read as busy", async () => {
+    const offered = async () => (await (await get("/b/soudan")).text()).includes(String(TEN));
+    await connect();
+    const id = await book();
+    await settled();
+    await chooseCalendars(["primary"]);
+    expect((await account())!.busy).toContain(String(TEN));
+    await post(`/r/${id}`, {});
+    await vi.waitFor(async () => expect(await offered()).toBe(true));
+  });
+
+  it("writes later bookings to the newly chosen calendar, and still removes earlier ones from the old", async () => {
+    const at = (id: string) => [...(google.events.get(id)?.values() ?? [])].filter((e) => !e.cancelled).length;
+    await connect();
+    const first = await book(TEN);
+    await settled();
+    expect((await chooseCalendars(["primary"], WORK)).status).toBe(200);
+    await book(TEN + HOUR);
+    await settled();
+    expect([at(PRIMARY), at(WORK)]).toEqual([1, 1]);
+    await post(`/r/${first}`, {});
+    await settled();
+    expect([at(PRIMARY), at(WORK)]).toEqual([0, 1]);
+  });
+
+  it("writes the bookings again when another Google account is connected", async () => {
+    await connect();
+    await book();
+    await settled();
+    google.calendars = [{ id: "alice2@gmail.example", summary: "alice2@gmail.example", primary: true, accessRole: "owner" }];
+    await connect();
+    await settled();
+    expect(google.events.get("alice2@gmail.example")?.size).toBe(1);
   });
 
   it("writes nothing once disconnected, and catches up on reconnecting", async () => {

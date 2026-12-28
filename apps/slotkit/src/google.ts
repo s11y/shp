@@ -6,7 +6,7 @@ import type { Interval } from "./time";
 export type GoogleClient = { id: string; secret: string };
 
 export const SCOPES = [
-  "https://www.googleapis.com/auth/calendar.app.created",
+  "https://www.googleapis.com/auth/calendar.events.owned",
   "https://www.googleapis.com/auth/calendar.freebusy",
   "https://www.googleapis.com/auth/calendar.calendarlist.readonly",
 ];
@@ -82,29 +82,21 @@ export async function revoke(refreshToken: string): Promise<void> {
 
 // --- Calendars ----------------------------------------------------------------------------------
 
-const Created = z.object({ id: z.string() });
-
-/** The kept calendar when this account still has it, else a new one. */
-export async function ensureCalendar(token: string, keptId: string | null): Promise<string> {
-  if (keptId) {
-    const res = await api(token, `/calendars/${encodeURIComponent(keptId)}`);
-    if (res.status !== 404) return (await read(res, Created)).id;
-  }
-  return (await read(await api(token, "/calendars", { summary: "Slotkit", timeZone: "Asia/Tokyo" }), Created)).id;
-}
-
 const CalendarList = z.object({
-  items: z.array(z.object({ id: z.string(), summary: z.string(), summaryOverride: z.string().optional(), primary: z.boolean().optional() })).default([]),
+  items: z.array(z.object({ id: z.string(), summary: z.string(), summaryOverride: z.string().optional(), primary: z.boolean().optional(), accessRole: z.string() })).default([]),
   nextPageToken: z.string().optional(),
 });
 
-export async function listCalendars(token: string): Promise<{ id: string; name: string; primary: boolean }[]> {
-  const found = [];
+/** Bookings can only be written to an `owned` calendar. */
+export type GoogleCalendar = { id: string; name: string; primary: boolean; owned: boolean };
+
+export async function listCalendars(token: string): Promise<GoogleCalendar[]> {
+  const found: GoogleCalendar[] = [];
   let pageToken: string | undefined;
   do {
     const query = pageToken ? `?${new URLSearchParams({ pageToken })}` : "";
     const page = await read(await api(token, `/users/me/calendarList${query}`), CalendarList);
-    found.push(...page.items.map((c) => ({ id: c.id, name: c.summaryOverride ?? c.summary, primary: c.primary ?? false })));
+    found.push(...page.items.map((c) => ({ id: c.id, name: c.summaryOverride ?? c.summary, primary: c.primary ?? false, owned: c.accessRole === "owner" })));
     pageToken = page.nextPageToken;
   } while (pageToken);
   return found;
