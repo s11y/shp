@@ -14,6 +14,7 @@ export default [
     route("polls/new", "routes/admin.poll-new.tsx"),
     route("polls/:id", "routes/admin.poll.tsx"),
     route("calendars", "routes/admin.calendars.tsx"),
+    route("calendars/google", "routes/admin.google.ts"),
     route("team", "routes/admin.team.tsx"),
   ]),
 ] satisfies RouteConfig;

@@ -16,6 +16,8 @@ export default defineConfig(async () => {
           TEST_MIGRATIONS: migrations,
           SHP_IDENTITY_PUBLIC_KEYS: JSON.stringify([publicKey]),
           TEST_IDENTITY_PRIVATE_KEY: JSON.stringify(privateKey),
+          GOOGLE_CLIENT_ID: "test-client-id",
+          GOOGLE_CLIENT_SECRET: "test-client-secret",
         } },
       }),
     ],

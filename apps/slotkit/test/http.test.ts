@@ -1,42 +1,11 @@
-import { IDENTITY_HEADER, signIdentity } from "@shp/app-sdk";
-import { env, exports } from "cloudflare:workers";
+import { env } from "cloudflare:workers";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { DEFAULT_RULES } from "../src/slots";
-import { DAY, HOUR, startOfDay } from "../src/time";
-
-const base = "http://example.com";
-const everyDay = JSON.stringify(Array(7).fill([{ from: 600, to: 720 }]));
-/** 10:00 the day after tomorrow, which the page below always offers. */
-const TEN = startOfDay(Date.now()) + 2 * DAY + 10 * HOUR;
-
-async function as(user: string, aud = "slotkit", role = "member") {
-  const claims = { sub: user, email: `${user}@example.com`, name: user, role, aud } as Parameters<typeof signIdentity>[1];
-  return { [IDENTITY_HEADER]: await signIdentity(JSON.parse(env.TEST_IDENTITY_PRIVATE_KEY), claims) };
-}
-const get = (path: string, headers: HeadersInit = {}) => exports.default.fetch(base + path, { redirect: "manual", headers });
-const post = (path: string, fields: Record<string, string>, headers: HeadersInit = {}) =>
-  exports.default.fetch(base + path, { method: "POST", redirect: "manual", headers, body: new URLSearchParams(fields) });
-
-const pageForm = {
-  title: "相談", slug: "soudan", description: "", location: "https://meet.example/secret", hours: everyDay,
-  durationMin: "60", bufferMin: "0", noticeHours: "1", horizonDays: "7", isOpen: "on",
-};
-const guest = (start: number, bookingId = crypto.randomUUID()) => ({ bookingId, start: String(start), name: "田中", email: "tanaka@example.com", note: "" });
-const liveBookings = async () => (await env.DB.prepare("SELECT COUNT(*) AS n FROM bookings WHERE cancelled_at IS NULL").first<{ n: number }>())!.n;
-
-async function createPage(fields: Partial<typeof pageForm> = {}, user = "alice") {
-  const res = await post("/admin/pages/new", { ...pageForm, ...fields }, await as(user));
-  expect(res.status).toBe(302);
-  return res.headers.get("location")!;
-}
-async function createPoll(options = [TEN, TEN + DAY]) {
-  const res = await post("/admin/polls/new", { title: "会食", description: "", location: "", durationMin: "60", options: JSON.stringify(options) }, await as("alice"));
-  expect(res.status).toBe(302);
-  return res.headers.get("location")!.split("/").at(-1)!;
-}
+import { DAY, HOUR } from "../src/time";
+import { as, clearDatabase, createPage, createPoll, get, guest, liveBookings, pageForm, post, TEN } from "./helpers";
 
 beforeEach(async () => {
-  await env.DB.batch(["poll_answers", "polls", "bookings", "booking_pages", "calendars", "hosts"].map((t) => env.DB.prepare(`DELETE FROM ${t}`)));
+  await clearDatabase();
 });
 afterEach(() => vi.unstubAllGlobals());
 

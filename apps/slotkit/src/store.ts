@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { parseBusy } from "./ics";
 import { Rules } from "./slots";
-import { DAY, MINUTE, type Interval } from "./time";
+import { Busy, DAY, MINUTE, type Interval } from "./time";
 
 export type Host = { id: string; name: string; feedToken: string };
 
@@ -18,8 +18,6 @@ export const hostByFeedToken = (db: D1Database, token: string) =>
   db.prepare("SELECT id, name, feed_token AS feedToken FROM hosts WHERE feed_token = ?").bind(token).first<Host>();
 
 // --- External calendars -------------------------------------------------------------------------
-
-const Busy = z.array(z.object({ start: z.number(), end: z.number() }));
 
 export type Calendar = { id: string; name: string; fetchedAt: number; error: string | null };
 type CalendarRow = Calendar & { url: string; busy: string };

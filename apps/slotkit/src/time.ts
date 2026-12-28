@@ -1,3 +1,5 @@
+import { z } from "zod";
+
 // Instants are epoch milliseconds. Dates and clock times are Japan time, which has no daylight saving,
 // so a fixed offset is exact.
 export const MINUTE = 60_000;
@@ -40,3 +42,6 @@ export function formatRange({ start, end }: Interval) {
   const sameDay = startOfDay(start) === startOfDay(end);
   return `${formatDate(start)} ${formatTime(start)}〜${sameDay ? "" : `${formatDate(end)} `}${formatTime(end)}`;
 }
+
+/** Busy times as they are kept in the database. */
+export const Busy = z.array(z.object({ start: z.number(), end: z.number() }));

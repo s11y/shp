@@ -1,7 +1,9 @@
 import { Button, Card, ErrorNote, PageHead, Row, RowMain, Rows, TextField } from "@shp/ui";
-import { data, Form, useNavigation } from "react-router";
+import { data, Form, redirect, useNavigation } from "react-router";
 import { z } from "zod";
-import { parseForm, required } from "../../src/form";
+import { notFound, parseForm, required } from "../../src/form";
+import { authUrl } from "../../src/google";
+import { disconnect, googleAccount, googleClient, isConnected, redirectUri, stateCookie } from "../../src/google-sync";
 import { requireHost } from "../../src/host";
 import { addCalendar, listCalendars, removeCalendar } from "../../src/store";
 import { formatDate, formatTime } from "../../src/time";
@@ -10,7 +12,31 @@ import type { Route } from "./+types/admin.calendars";
 
 export async function loader({ request, context: { env } }: Route.LoaderArgs) {
   const host = await requireHost(request, env);
-  return { calendars: await listCalendars(env.DB, host.id), feed: `/feed/${host.feedToken}.ics` };
+  const code = new URL(request.url).searchParams.get("google");
+  return {
+    calendars: await listCalendars(env.DB, host.id),
+    feed: `/feed/${host.feedToken}.ics`,
+    google: await googleView(env, host.id),
+    googleError: code === null ? null : CONNECT_ERRORS.get(code) ?? null,
+  };
+}
+
+// Fixed texts: what stands in the query is never shown.
+const CONNECT_ERRORS = new Map([
+  ["state", "接続の確認ができませんでした。もう一度つないでください"],
+  ["denied", "Google でアクセスが許可されなかったため、つなぎませんでした"],
+  ["scope", "必要な権限がそろっていません。Google の画面で、すべてのチェックを入れて許可してください"],
+  ["failed", "Google とつなげませんでした。時間をおいて、もう一度試してください"],
+]);
+
+/** What the page may know about the connection. No token is part of it. */
+async function googleView(env: Env, hostId: string) {
+  const client = googleClient(env);
+  if (!client) return null;
+  const account = await googleAccount(env.DB, hostId);
+  if (!isConnected(account)) return { connected: false } as const;
+  const { fetchedAt, readError, writeError } = account;
+  return { connected: true, fetchedAt, readError, writeError } as const;
 }
 
 const Submission = z.object({
@@ -21,6 +47,17 @@ const Submission = z.object({
 export async function action({ request, context: { env } }: Route.ActionArgs) {
   const host = await requireHost(request, env);
   const body = await request.formData();
+  const intent = body.get("intent");
+  if (typeof intent === "string") {
+    const client = googleClient(env) ?? notFound();
+    if (intent === "connect") {
+      const state = Array.from(crypto.getRandomValues(new Uint8Array(32)), (b) => b.toString(16).padStart(2, "0")).join("");
+      return redirect(authUrl(client, redirectUri(request), state), { headers: { "set-cookie": stateCookie(request, state, 600) } });
+    }
+    if (intent !== "disconnect") notFound();
+    await disconnect(env.DB, host.id);
+    return { ok: true } as const;
+  }
   const remove = body.get("remove");
   if (typeof remove === "string") {
     await removeCalendar(env.DB, host.id, remove);
@@ -31,13 +68,39 @@ export async function action({ request, context: { env } }: Route.ActionArgs) {
   return result.ok ? ({ ok: true } as const) : data({ ok: false, error: result.error } as const, 400);
 }
 
+type GoogleView = NonNullable<Awaited<ReturnType<typeof googleView>>>;
+
+function GoogleCard({ google: g, error }: { google: GoogleView; error: string | null }) {
+  return (
+    <Card title="Google カレンダー">
+      <ErrorNote>{error}</ErrorNote>
+      {!g.connected ? (
+        <>
+          <p>決まった予定を Google カレンダーにすぐ書き込み、取り消した予定は消します。Google カレンダーに予定がある時間は候補に出なくなり、予定の中身は読みません。</p>
+          {/* A plain form post: the answer sends the whole page on to Google. */}
+          <Form method="post" reloadDocument><Button type="submit" variant="primary" name="intent" value="connect">Google カレンダーとつなぐ</Button></Form>
+        </>
+      ) : (
+        <>
+          <p>決まった予定は、Google カレンダーの「Slotkit」カレンダーに書き込みます。</p>
+          <p className="ui-hint">{formatDate(g.fetchedAt)} {formatTime(g.fetchedAt)} に予定を読み込みました</p>
+          <Form method="post" onSubmit={(e) => { if (!confirm("Google カレンダーとの接続を解除しますか？ 「Slotkit」カレンダーと書き込んだ予定は Google に残ります。")) e.preventDefault(); }}>
+            <Button type="submit" variant="danger" name="intent" value="disconnect">接続を解除する</Button>
+          </Form>
+        </>
+      )}
+    </Card>
+  );
+}
+
 export default function Calendars({ loaderData: d, actionData }: Route.ComponentProps) {
   const sending = useNavigation().state !== "idle";
   return (
     <>
       <PageHead title="カレンダー連携" />
+      {d.google && <GoogleCard google={d.google} error={d.googleError} />}
       <Card title="予定が入っている時間を外す">
-        <p>普段のカレンダーの iCal の URL を登録すると、予定がある時間は候補に出なくなります。相手に予定の中身は見えません。</p>
+        <p>{d.google && "Google カレンダー以外は、iCal の URL でつなげます。"}普段のカレンダーの iCal の URL を登録すると、予定がある時間は候補に出なくなります。相手に予定の中身は見えません。</p>
         {d.calendars.length > 0 && (
           <Rows>
             {d.calendars.map((c) => (
@@ -58,6 +121,7 @@ export default function Calendars({ loaderData: d, actionData }: Route.Component
         </Form>
       </Card>
       <Card title="決まった予定を自分のカレンダーに出す">
+        {d.google?.connected && <p>Google カレンダーには直接書き込んでいるので、Google でこの URL を追加する必要はありません。</p>}
         <p>この URL をカレンダーアプリの「URL で追加」に登録すると、Slotkit で決まった予定が表示されます。相手の名前と連絡先も含むので、ほかの人には渡さないでください。</p>
         <div><CopyButton label="購読用の URL をコピー" path={d.feed} /></div>
       </Card>
