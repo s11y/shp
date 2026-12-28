@@ -1,3 +1,4 @@
+import { Button } from "@shp/ui";
 import { Form } from "react-router";
 import { notFound } from "../../src/form";
 import { bookingById, cancelBooking } from "../../src/store";
@@ -24,8 +25,8 @@ export default function Booking({ loaderData: b }: Route.ComponentProps) {
     <main className="guest narrow">
       <title>{b.title}</title>
       <p className="eyebrow">{b.hostName}さんとの予定</p>
-      <h1>{b.cancelled ? "予定を取り消しました" : "予定が決まりました"}</h1>
-      <div className="card ticket" data-cancelled={b.cancelled}>
+      <h1 className="ui-title">{b.cancelled ? "予定を取り消しました" : "予定が決まりました"}</h1>
+      <div className="ui-card ticket" data-cancelled={b.cancelled}>
         <strong>{formatRange(b)}</strong>
         <span>{b.title}</span>
         {b.location && !b.cancelled && <span><Place value={b.location} /></span>}
@@ -33,12 +34,12 @@ export default function Booking({ loaderData: b }: Route.ComponentProps) {
       {!b.cancelled && (
         <>
           <AddToCalendar event={{ ...b, title: `${b.title}（${b.hostName}）`, description: "" }} icsPath={`/r/${b.id}/event.ics`} />
-          <p className="hint">確認メールは届きません。あとで見直すときのために、このページの URL を保存してください。</p>
+          <p className="ui-hint">確認メールは届きません。あとで見直すときのために、このページの URL を保存してください。</p>
           <div className="actions">
             <CopyButton label="この URL をコピー" path={`/r/${b.id}`} />
             {!b.past && (
               <Form method="post" onSubmit={(e) => { if (!confirm("この予定を取り消しますか？")) e.preventDefault(); }}>
-                <button className="button danger">予定を取り消す</button>
+                <Button type="submit" variant="danger">予定を取り消す</Button>
               </Form>
             )}
           </div>

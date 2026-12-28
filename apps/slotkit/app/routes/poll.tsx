@@ -1,9 +1,10 @@
+import { Button, ErrorNote, TextArea, TextField } from "@shp/ui";
 import { data, Form, useNavigation } from "react-router";
 import { z } from "zod";
 import { notFound, parseForm, required, text } from "../../src/form";
 import { bookingOfPoll, listAnswers, pollById, saveAnswer, Vote } from "../../src/store";
 import { DAY, formatRange, MINUTE } from "../../src/time";
-import { AddToCalendar, ErrorNote, Field, Place } from "../ui";
+import { AddToCalendar, Place } from "../ui";
 import type { Route } from "./+types/poll";
 
 const cookieName = (pollId: string) => `slotkit_answer_${pollId}`;
@@ -65,18 +66,18 @@ export default function PollPage({ loaderData: p, actionData }: Route.ComponentP
       <title>{`${p.title} | ${p.hostName}`}</title>
       <header className="page-head">
         <p className="eyebrow">{p.hostName}さんからの日程調整</p>
-        <h1>{p.title}</h1>
+        <h1 className="ui-title">{p.title}</h1>
         {p.location && <p className="meta"><Place value={p.location} /></p>}
         {p.description && <p className="prewrap">{p.description}</p>}
       </header>
       {p.decided ? (
         <>
-          <div className="card ticket"><span>この日時に決まりました</span><strong>{formatRange(p.decided)}</strong></div>
+          <div className="ui-card ticket"><span>この日時に決まりました</span><strong>{formatRange(p.decided)}</strong></div>
           <AddToCalendar event={{ ...p.decided, title: p.title, location: p.location, description: "" }} icsPath={`/p/${p.id}/event.ics`} />
         </>
       ) : (
         <Form method="post" className="stack">
-          <ul className="card options">
+          <ul className="ui-card options">
             {p.options.map((o) => (
               <li key={o.start}>
                 <fieldset>
@@ -94,15 +95,15 @@ export default function PollPage({ loaderData: p, actionData }: Route.ComponentP
               </li>
             ))}
           </ul>
-          <p className="hint">○ 参加できる　△ 調整できる　× 参加できない（日本時間）</p>
-          <Field label="お名前"><input name="name" required maxLength={80} defaultValue={p.mine?.name} autoComplete="name" /></Field>
-          <Field label="コメント（任意）"><textarea name="comment" rows={2} maxLength={500} defaultValue={p.mine?.comment} /></Field>
+          <p className="ui-hint">○ 参加できる　△ 調整できる　× 参加できない（日本時間）</p>
+          <TextField name="name" label="お名前" required maxLength={80} defaultValue={p.mine?.name} autoComplete="name" />
+          <TextArea name="comment" label="コメント（任意）" rows={2} maxLength={500} defaultValue={p.mine?.comment} />
           <ErrorNote>{actionData?.error}</ErrorNote>
-          <button className="button primary large" disabled={sending}>{sending ? "送っています…" : p.mine ? "回答を更新する" : "回答を送る"}</button>
+          <Button type="submit" variant="primary" className="large" disabled={sending}>{sending ? "送っています…" : p.mine ? "回答を更新する" : "回答を送る"}</Button>
           {actionData?.saved && !sending && <p role="status" className="success">回答を受け取りました。決まるまでは、このページで直せます。</p>}
         </Form>
       )}
-      {p.names.length > 0 && <p className="hint">回答した人：{p.names.join("、")}</p>}
+      {p.names.length > 0 && <p className="ui-hint">回答した人：{p.names.join("、")}</p>}
     </main>
   );
 }

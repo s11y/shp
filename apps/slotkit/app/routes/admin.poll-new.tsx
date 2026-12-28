@@ -1,3 +1,4 @@
+import { Button, Card, ErrorNote, IconButton, ICONS, PageHead, SelectField, TextArea, TextField } from "@shp/ui";
 import { useState } from "react";
 import { data, Form, Link, redirect, useNavigation } from "react-router";
 import { z } from "zod";
@@ -6,7 +7,6 @@ import { requireHost } from "../../src/host";
 import { overlaps, suggestOptions } from "../../src/slots";
 import { createPoll, loadBusy } from "../../src/store";
 import { clock, DAY, dayOfMonth, formatMonth, formatRange, HOUR, MINUTE, startOfDay, WEEKDAYS, weekday, type Interval } from "../../src/time";
-import { Card, ErrorNote, Field } from "../ui";
 import type { Route } from "./+types/admin.poll-new";
 
 const MAX_OPTIONS = 20;
@@ -55,9 +55,9 @@ function WeekGrid({ now, busy, durationMin, options, onToggle }: { now: number; 
   return (
     <div className="week">
       <div className="month-head">
-        <button type="button" className="icon" aria-label="前の週" disabled={week === 0} onClick={() => setWeek(week - 1)}>‹</button>
+        <IconButton variant="text" icon={ICONS.left} label="前の週" disabled={week === 0} onClick={() => setWeek(week - 1)} />
         <strong aria-live="polite">{formatMonth(monday)}</strong>
-        <button type="button" className="icon" aria-label="次の週" disabled={week === WEEKS - 1} onClick={() => setWeek(week + 1)}>›</button>
+        <IconButton variant="text" icon={ICONS.right} label="次の週" disabled={week === WEEKS - 1} onClick={() => setWeek(week + 1)} />
       </div>
       <div className="week-grid">
         <div className="gutter" aria-hidden>
@@ -72,18 +72,18 @@ function WeekGrid({ now, busy, durationMin, options, onToggle }: { now: number; 
               <div className="week-column">
                 {Array.from({ length: ROWS }, (_, i) => {
                   const start = open + i * ROW;
-                  return <button key={start} type="button" className="cell" disabled={start < now} aria-label={`${formatRange({ start, end: start + durationMin * MINUTE })} を候補にする`} onClick={() => onToggle(start)} />;
+                  return <Button variant="bare" key={start} className="cell" disabled={start < now} aria-label={`${formatRange({ start, end: start + durationMin * MINUTE })} を候補にする`} onClick={() => onToggle(start)} />;
                 })}
                 {busy.filter((b) => overlaps(b, shown)).map((b, i) => <div key={i} className="busy" style={box(open, b)} />)}
                 {options.map((start) => ({ start, end: start + durationMin * MINUTE })).filter((o) => overlaps(o, shown)).map((o) => (
-                  <button key={o.start} type="button" className="option" style={box(open, o)} aria-label={`${formatRange(o)} を候補から外す`} onClick={() => onToggle(o.start)} />
+                  <Button variant="bare" key={o.start} className="option" style={box(open, o)} aria-label={`${formatRange(o)} を候補から外す`} onClick={() => onToggle(o.start)} />
                 ))}
               </div>
             </div>
           );
         })}
       </div>
-      <p className="hint">灰色は予定が入っている時間です。重ねて選ぶこともできます。</p>
+      <p className="ui-hint">灰色は予定が入っている時間です。重ねて選ぶこともできます。</p>
     </div>
   );
 }
@@ -98,30 +98,27 @@ export default function NewPoll({ loaderData: { now, busy }, actionData }: Route
       <Link to="/admin" className="back">← 予定に戻る</Link>
       <Form method="post" className="stack">
         <input type="hidden" name="options" value={JSON.stringify(options)} />
-        <header className="page-bar">
-          <h1>候補を出す</h1>
-          <button className="button primary" disabled={sending || options.length === 0 || options.length > MAX_OPTIONS}>
+        <PageHead title="候補を出す">
+          <Button type="submit" variant="primary" disabled={sending || options.length === 0 || options.length > MAX_OPTIONS}>
             {options.length === 0 ? "候補を選んでください" : options.length > MAX_OPTIONS ? `候補は${MAX_OPTIONS}個までです` : `${options.length}個の候補でリンクを作る`}
-          </button>
-        </header>
+          </Button>
+        </PageHead>
         <ErrorNote>{actionData?.error}</ErrorNote>
         <Card title="基本情報">
-          <Field label="タイトル" hint="相手に見えます"><input name="title" required maxLength={80} placeholder="キックオフ打ち合わせ" /></Field>
+          <TextField name="title" label="タイトル" hint="相手に見えます" required maxLength={80} placeholder="キックオフ打ち合わせ" />
           <div className="grid">
-            <Field label="長さ">
-              <select name="durationMin" value={durationMin} onChange={(e) => setDuration(Number(e.target.value))}>
+            <SelectField name="durationMin" label="長さ" value={durationMin} onChange={(e) => setDuration(Number(e.target.value))}>
                 {[30, 60, 90, 120, 180].map((m) => <option key={m} value={m}>{m}分</option>)}
-              </select>
-            </Field>
-            <Field label="場所（任意）"><input name="location" maxLength={300} placeholder="会議の URL や住所" /></Field>
+              </SelectField>
+            <TextField name="location" label="場所（任意）" maxLength={300} placeholder="会議の URL や住所" />
           </div>
-          <Field label="説明（任意）"><textarea name="description" rows={2} maxLength={1000} /></Field>
+          <TextArea name="description" label="説明（任意）" rows={2} maxLength={1000} />
         </Card>
-        <Card title="候補の時間" action={<button type="button" className="button" onClick={() => setOptions(suggestOptions(durationMin, busy, now))}>空いている時間から5つ選ぶ</button>}>
+        <Card title="候補の時間" action={<Button onClick={() => setOptions(suggestOptions(durationMin, busy, now))}>空いている時間から5つ選ぶ</Button>}>
           {options.length > 0 && (
             <ul className="chips" aria-label="選んだ候補">
               {options.map((start) => (
-                <li key={start}><button type="button" className="chip" onClick={() => toggle(start)}>{formatRange({ start, end: start + durationMin * MINUTE })}<span aria-label="外す">×</span></button></li>
+                <li key={start}><Button variant="bare" className="chip" onClick={() => toggle(start)}>{formatRange({ start, end: start + durationMin * MINUTE })}<span aria-label="外す">×</span></Button></li>
               ))}
             </ul>
           )}

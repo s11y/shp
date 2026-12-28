@@ -1,3 +1,4 @@
+import { Button, Empty, ErrorNote, IconButton, ICONS, TextArea, TextField } from "@shp/ui";
 import { useEffect, useRef, useState } from "react";
 import { data, Form, redirect, useNavigation } from "react-router";
 import { z } from "zod";
@@ -5,7 +6,6 @@ import { notFound, parseForm, required, text } from "../../src/form";
 import { openSlots } from "../../src/slots";
 import { book, bookingById, loadBusy, pageBySlug } from "../../src/store";
 import { DAY, dayOfMonth, formatDate, formatMonth, formatRange, formatTime, MINUTE, startOfDay, startOfMonth, WEEKDAYS, weekday } from "../../src/time";
-import { ErrorNote, Field } from "../ui";
 import type { Route } from "./+types/book";
 
 export async function loader({ params, context: { env } }: Route.LoaderArgs) {
@@ -58,16 +58,16 @@ function MonthPicker({ now, days, selected, onSelect }: { now: number; days: Rea
   return (
     <div className="month">
       <div className="month-head">
-        <button type="button" className="icon" aria-label="前の月" disabled={month <= now} onClick={() => setMonth(startOfMonth(month, -1))}>‹</button>
+        <IconButton variant="text" icon={ICONS.left} label="前の月" disabled={month <= now} onClick={() => setMonth(startOfMonth(month, -1))} />
         <strong aria-live="polite">{formatMonth(month)}</strong>
-        <button type="button" className="icon" aria-label="次の月" disabled={next > last} onClick={() => setMonth(next)}>›</button>
+        <IconButton variant="text" icon={ICONS.right} label="次の月" disabled={next > last} onClick={() => setMonth(next)} />
       </div>
       <div className="month-grid">
         {WEEKDAYS.map((w) => <span key={w} className="weekday" aria-hidden>{w}</span>)}
         {cells.map((day, i) => (
-          <button
+          <Button
+            variant="bare"
             key={day}
-            type="button"
             className="day"
             style={i === 0 ? { gridColumnStart: weekday(day) + 1 } : undefined}
             disabled={!days.has(day)}
@@ -76,7 +76,7 @@ function MonthPicker({ now, days, selected, onSelect }: { now: number; days: Rea
             onClick={() => onSelect(day)}
           >
             {dayOfMonth(day)}
-          </button>
+          </Button>
         ))}
       </div>
     </div>
@@ -107,36 +107,36 @@ export default function Book({ loaderData: p, actionData }: Route.ComponentProps
       <title>{`${p.title} | ${p.hostName}`}</title>
       <header className="page-head">
         <p className="eyebrow">{p.hostName}</p>
-        <h1>{p.title}</h1>
+        <h1 className="ui-title">{p.title}</h1>
         <p className="meta">{p.durationMin}分{p.place && `・${p.place}`}</p>
         {p.description && <p className="prewrap">{p.description}</p>}
       </header>
       {day === undefined ? (
-        <p className="empty">{p.isOpen ? "いま選べる時間がありません。" : "この予約ページは受付を止めています。"}{p.hostName}さんに直接ご連絡ください。</p>
+        <Empty>{p.isOpen ? "いま選べる時間がありません。" : "この予約ページは受付を止めています。"}{p.hostName}さんに直接ご連絡ください。</Empty>
       ) : (
         <>
           <div ref={errorRef}><ErrorNote>{actionData?.error}</ErrorNote></div>
-          <div className="card picker">
+          <div className="ui-card picker">
             <MonthPicker now={p.now} days={days} selected={day} onSelect={(d) => { setPickedDay(d); setPickedSlot(undefined); }} />
             <section aria-label="時間">
-              <h2>{formatDate(day)}</h2>
+              <h2 className="ui-card-title">{formatDate(day)}</h2>
               <div className="times">
                 {p.slots.filter((s) => startOfDay(s) === day).map((s) => (
-                  <button key={s} type="button" className="time" aria-pressed={s === slot} onClick={() => setPickedSlot(s)}>{formatTime(s)}</button>
+                  <Button variant="bare" key={s} className="time" aria-pressed={s === slot} onClick={() => setPickedSlot(s)}>{formatTime(s)}</Button>
                 ))}
               </div>
-              <p className="hint">時刻は日本時間です</p>
+              <p className="ui-hint">時刻は日本時間です</p>
             </section>
           </div>
           {slot !== undefined && (
-            <Form method="post" className="card stack" ref={formRef}>
-              <h2>{formatRange({ start: slot, end: slot + p.durationMin * MINUTE })}</h2>
+            <Form method="post" className="ui-card" ref={formRef}>
+              <h2 className="ui-card-title">{formatRange({ start: slot, end: slot + p.durationMin * MINUTE })}</h2>
               <input type="hidden" name="start" value={slot} />
               <input type="hidden" name="bookingId" value={p.bookingId} />
-              <Field label="お名前"><input name="name" required maxLength={80} autoComplete="name" /></Field>
-              <Field label="メールアドレス" hint={`${p.hostName}さんからの連絡に使います`}><input name="email" type="email" required maxLength={200} autoComplete="email" /></Field>
-              <Field label="伝えておきたいこと（任意）"><textarea name="note" rows={3} maxLength={1000} /></Field>
-              <button className="button primary large" disabled={sending}>{sending ? "確定しています…" : "この時間で確定する"}</button>
+              <TextField name="name" label="お名前" required maxLength={80} autoComplete="name" />
+              <TextField name="email" label="メールアドレス" hint={`${p.hostName}さんからの連絡に使います`} type="email" required maxLength={200} autoComplete="email" />
+              <TextArea name="note" label="伝えておきたいこと（任意）" rows={3} maxLength={1000} />
+              <Button type="submit" variant="primary" className="large" disabled={sending}>{sending ? "確定しています…" : "この時間で確定する"}</Button>
             </Form>
           )}
         </>
