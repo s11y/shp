@@ -24,7 +24,7 @@ const Stub = createRoutesStub([
     path: "/admin",
     Component: (props) => <AdminPage {...(props as any)} />,
     HydrateFallback: () => null,
-    loader: () => ({ avatarKey: null, images: { a: { key: key(1) }, b: { key: key(2) } }, initial, theme: DEFAULT_THEME }),
+    loader: () => ({ clock: { now: "2027-01-01T00:00", zoneName: "日本標準時" }, avatarKey: null, images: { a: { key: key(1) }, b: { key: key(2) } }, initial, theme: DEFAULT_THEME }),
   },
 ]);
 

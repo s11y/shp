@@ -21,7 +21,7 @@ const Stub = createRoutesStub([
       </FlashProvider>
     ),
     HydrateFallback: () => null,
-    loader: () => ({ avatarKey: null, images: {}, initial: { displayName: "Hana", bio: "", blocks: [], sns: [], removeAvatar: false }, theme: DEFAULT_THEME }),
+    loader: () => ({ clock: { now: "2027-01-01T00:00", zoneName: "日本標準時" }, avatarKey: null, images: {}, initial: { displayName: "Hana", bio: "", blocks: [], sns: [], removeAvatar: false }, theme: DEFAULT_THEME }),
     action: async ({ request }) => {
       posted = await request.formData();
       return result;
