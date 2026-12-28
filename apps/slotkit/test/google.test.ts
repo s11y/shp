@@ -331,9 +331,13 @@ describe("writing bookings", () => {
     const id = await book();
     await shown(1);
     await settled();
+    const readAt = async () => Number((await account())!.fetched_at);
+    const before = await readAt();
     await cancel(id);
     await shown(0);
     await settled();
+    // The busy times are read again last. A read still running would reach into the next test.
+    await vi.waitFor(async () => expect(await readAt()).toBeGreaterThan(before));
   });
 
   it("tells the host on the home page what is failing", async () => {
