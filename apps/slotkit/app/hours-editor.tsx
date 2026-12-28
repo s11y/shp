@@ -1,4 +1,4 @@
-import { Button, CheckField, IconButton, ICONS, Select } from "@shp/ui";
+import { CheckField, IconButton, ICONS, Select } from "@shp/ui";
 import { useState } from "react";
 import type { Range } from "../src/slots";
 import { clock, WEEKDAYS } from "../src/time";
@@ -14,7 +14,7 @@ export function HoursEditor({ initial }: { initial: Range[][] }) {
 
   return (
     <fieldset className="hours">
-      <legend className="ui-sr-only">受け付ける時間帯</legend>
+      <legend className="ui-sr-only">受付時間帯</legend>
       <input type="hidden" name="hours" value={JSON.stringify(hours)} />
       {MONDAY_FIRST.map((day) => {
         const ranges = hours[day]!;
@@ -28,7 +28,6 @@ export function HoursEditor({ initial }: { initial: Range[][] }) {
           <div key={day} className="hours-day">
             <CheckField label={WEEKDAYS[day]} checked={ranges.length > 0} onChange={(e) => setDay(day, e.target.checked ? [{ from: 600, to: 1080 }] : [])} />
             <div className="ranges">
-              {ranges.length === 0 && <span className="ui-hint">受け付けない</span>}
               {ranges.map((r, i) => (
                 <span key={i} className="range">
                   <Select aria-label={`${WEEKDAYS[day]}曜の開始`} value={r.from} onChange={(e) => change(i, { from: Number(e.target.value) })}>
@@ -45,7 +44,7 @@ export function HoursEditor({ initial }: { initial: Range[][] }) {
             {ranges.length > 0 && (
               <div className="hours-tools">
                 {ranges.length < 6 && lastEnd < 23 * 60 && (
-                  <Button variant="text" onClick={() => setDay(day, [...ranges, { from: lastEnd + 60, to: Math.min(lastEnd + 120, 24 * 60) }])}>時間帯を足す</Button>
+                  <IconButton variant="text" icon={ICONS.plus} label={`${WEEKDAYS[day]}曜に時間帯を足す`} title="時間帯を足す" onClick={() => setDay(day, [...ranges, { from: lastEnd + 60, to: Math.min(lastEnd + 120, 24 * 60) }])} />
                 )}
               </div>
             )}
