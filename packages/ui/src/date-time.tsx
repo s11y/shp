@@ -1,7 +1,8 @@
-// A month calendar. Dates are "YYYY-MM-DD" wall-clock strings; the arithmetic is done in UTC, so the
-// browser's time zone never comes into it.
-import { useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
-import { Button, IconButton, ICONS } from "./index";
+// A month calendar, and a field for a date and time. Dates are "YYYY-MM-DD" and date-times
+// "YYYY-MM-DDTHH:mm" wall-clock strings; the arithmetic is done in UTC, so the browser's time zone never
+// comes into it.
+import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
+import { Button, Field, Icon, IconButton, ICONS, Select } from "./index";
 
 const WEEKDAYS = ["日", "月", "火", "水", "木", "金", "土"];
 const DAY = 86_400_000;
@@ -87,12 +88,178 @@ export function MonthGrid({ selected, initial, min, max, today, selectable, unse
             aria-current={day === today ? "date" : undefined}
             aria-label={`${monthNumber}/${i + 1}(${weekday(day)})${can(day) ? "" : ` ${unselectableNote}`}`}
             onFocus={() => setCursor(day)}
-            onClick={() => can(day) && onSelect(day)}
+            onClick={() => {
+              // Safari does not focus a clicked button.
+              setCursor(day);
+              if (can(day)) onSelect(day);
+            }}
           >
             {i + 1}
           </Button>
         ))}
       </div>
+    </div>
+  );
+}
+
+const two = (n: number) => String(n).padStart(2, "0");
+const options = (length: number) => Array.from({ length }, (_, i) => <option key={i}>{two(i)}</option>);
+const HOURS = options(24);
+const MINUTES = options(60);
+
+// "2027-01-10T20:00" -> "2027/1/10（日）20:00"
+function written(at: string) {
+  const [date, time] = at.split("T") as [string, string];
+  const [year, month, day] = date.split("-").map(Number);
+  return `${year}/${month}/${day}（${weekday(date)}）${time}`;
+}
+
+type DateTimeFieldProps = {
+  id?: string;
+  // Names the field as its error key does.
+  name: string;
+  label: string;
+  value?: string;
+  onChange: (value: string | undefined) => void;
+  now: string;
+  // Days before its day cannot be picked. The time of day is left to whoever checks the value.
+  min?: string;
+  // "HH:mm", the time a day gets when it is picked first.
+  defaultTime: string;
+  placeholder?: string;
+  errors?: string[];
+};
+
+export function DateTimeField({ id, name, label, value, onChange, now, min, defaultTime, placeholder = "指定なし", errors }: DateTimeFieldProps) {
+  const inputId = id ?? name;
+  const [open, setOpen] = useState(false);
+  const root = useRef<HTMLDivElement>(null);
+  const control = useRef<HTMLButtonElement>(null);
+  const panel = useRef<HTMLDivElement>(null);
+  const day = value?.slice(0, 10);
+  const time = value?.slice(11) ?? defaultTime;
+  const tabStop = () => panel.current!.querySelector<HTMLElement>('[data-day][tabindex="0"]');
+  const close = () => {
+    setOpen(false);
+    control.current!.focus();
+  };
+
+  useLayoutEffect(() => {
+    if (!open) return;
+    const box = panel.current!;
+    // Moved left as far as it takes to stay inside the card it is in, and on the screen.
+    const place = () => {
+      box.style.left = "0px";
+      const card = root.current!.closest(".ui-card")?.getBoundingClientRect().right ?? Infinity;
+      const edge = Math.min(card, document.documentElement.clientWidth) - 8;
+      box.style.left = `${Math.min(0, edge - box.getBoundingClientRect().right)}px`;
+    };
+    place();
+    window.addEventListener("resize", place);
+    box.scrollIntoView({ block: "nearest" });
+    // A month with no day to pick has only its arrows.
+    (tabStop() ?? box.querySelector<HTMLElement>("button:not(:disabled)"))!.focus({ preventScroll: true });
+    return () => window.removeEventListener("resize", place);
+  }, [open]);
+
+  useEffect(() => {
+    if (!open) return;
+    const outside = (target: EventTarget | null) => !root.current!.contains(target as Node);
+    // A drag that starts in the panel and ends outside it also ends in a click out there.
+    let pressedOutside = true;
+    const onPointerDown = (event: PointerEvent) => {
+      pressedOutside = outside(event.target);
+    };
+    // On click, not on press, and without stopping it: it still does what it was aimed at.
+    const onClick = (event: MouseEvent) => {
+      if (pressedOutside && outside(event.target)) setOpen(false);
+      pressedOutside = true;
+    };
+    const onKeyDown = (event: globalThis.KeyboardEvent) => {
+      // Pressing a blank part of the panel leaves the focus on the body.
+      if (event.key !== "Escape" || event.isComposing || (outside(event.target) && event.target !== document.body)) return;
+      close();
+    };
+    // Captured, so the target is still in the page when it is checked.
+    document.addEventListener("pointerdown", onPointerDown, true);
+    document.addEventListener("click", onClick, true);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("pointerdown", onPointerDown, true);
+      document.removeEventListener("click", onClick, true);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [open]);
+
+  return (
+    <div
+      ref={root}
+      // Tabbing on leaves the panel, which would cover what comes next.
+      onBlur={(event) => {
+        if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) setOpen(false);
+      }}
+    >
+      <Field
+        id={inputId}
+        label={label}
+        errors={errors}
+        control={(tie) => (
+          <div className="ui-date">
+            <Button
+              variant="bare"
+              ref={control}
+              {...tie}
+              // The label names the button, so what it shows has to be said as its description.
+              aria-describedby={[`${inputId}-value`, tie["aria-describedby"]].filter(Boolean).join(" ")}
+              className="ui-input ui-date-control"
+              aria-haspopup="dialog"
+              aria-expanded={open}
+              onClick={() => setOpen(!open)}
+            >
+              <span id={`${inputId}-value`} className={value ? "ui-truncate" : "ui-date-empty"}>
+                {value ? written(value) : placeholder}
+              </span>
+              <Icon d={ICONS.calendar} />
+            </Button>
+            {open ? (
+              <div ref={panel} role="dialog" aria-label={`${label}を選ぶ`} className="ui-date-panel">
+                <MonthGrid
+                  selected={day}
+                  initial={(value ?? min ?? now).slice(0, 10)}
+                  min={min?.slice(0, 10)}
+                  today={now.slice(0, 10)}
+                  onSelect={(next) => onChange(`${next}T${time}`)}
+                />
+                <div className="ui-date-time">
+                  <Select aria-label="時" value={time.slice(0, 2)} disabled={!day} onChange={(e) => onChange(`${day}T${e.target.value}:${time.slice(3)}`)}>
+                    {HOURS}
+                  </Select>
+                  <span aria-hidden="true">時</span>
+                  <Select aria-label="分" value={time.slice(3)} disabled={!day} onChange={(e) => onChange(`${day}T${time.slice(0, 2)}:${e.target.value}`)}>
+                    {MINUTES}
+                  </Select>
+                  <span aria-hidden="true">分</span>
+                </div>
+                <div className="ui-date-foot">
+                  {value ? (
+                    <Button
+                      variant="text"
+                      onClick={() => {
+                        // This button goes away with the value.
+                        tabStop()?.focus();
+                        onChange(undefined);
+                      }}
+                    >
+                      指定なしにする
+                    </Button>
+                  ) : null}
+                  <Button onClick={close}>完了</Button>
+                </div>
+              </div>
+            ) : null}
+          </div>
+        )}
+      />
     </div>
   );
 }
