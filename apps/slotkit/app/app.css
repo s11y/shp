@@ -97,7 +97,9 @@ td.no { color: #8a8a8a; }
   .options legend { font-size: 13px; }
   .votes { gap: 4px; }
   .vote span { width: 40px; }
-  .hours-tools { margin-left: 54px; }
+  .hours-day { column-gap: 8px; }
+  .hours-day .ui-check { width: 38px; }
+  .range select { width: 88px; }
   .week { --row: 26px; margin: 0 -10px; }
   .week-grid { grid-template-columns: 36px repeat(7, minmax(0, 1fr)); }
 }

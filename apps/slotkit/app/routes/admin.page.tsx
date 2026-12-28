@@ -84,7 +84,7 @@ export default function EditPage({ loaderData: { page, freeText }, actionData, p
           <TextArea name="description" label="説明（任意）" rows={3} maxLength={1000} defaultValue={page.description} />
           <TextField name="slug" label="リンク" prefix="/b/" maxLength={40} defaultValue={page.slug} placeholder="自動で決まります" autoCapitalize="none" />
         </Card>
-        <Card title="受け付ける時間" action={<CheckField label="予約を受け付ける" name="isOpen" defaultChecked={page.isOpen} />}>
+        <Card title="受付時間" action={<CheckField label="予約を受け付ける" name="isOpen" defaultChecked={page.isOpen} />}>
           <HoursEditor initial={page.rules.hours} />
           <div className="grid">
             <SelectField name="durationMin" label="1回の長さ" defaultValue={page.rules.durationMin}>{options([[15, "15分"], [30, "30分"], [45, "45分"], [60, "60分"], [90, "90分"], [120, "120分"]])}</SelectField>
