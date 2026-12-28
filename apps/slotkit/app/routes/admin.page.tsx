@@ -57,7 +57,7 @@ const options = (values: readonly (readonly [number, string])[]) => values.map((
 export default function EditPage({ loaderData: { page, freeText }, actionData, params }: Route.ComponentProps) {
   const sending = useNavigation().state !== "idle";
   const isNew = params.id === "new";
-  const title = isNew ? "予約ページを作る" : page.title;
+  const title = isNew ? "予約ページ作成" : page.title;
   return (
     <>
       <Breadcrumb current={title}><Link to="/admin">予定</Link></Breadcrumb>
