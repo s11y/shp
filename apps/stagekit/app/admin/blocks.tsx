@@ -26,7 +26,7 @@ import type { FieldErrors } from "./flash";
 import { AddImagesTile, BlockImagePicker, type ImageSlot } from "./image-picker";
 import { Icon, iconButton, ListRow, PLUS, useFocusAfterRender } from "./list-row";
 import { OpenInBrowserField, rowSubtitle } from "./open-in-browser";
-import { errorText, focusRing, secondaryButton } from "./ui";
+import { errorText, focusRing, secondaryButton, textButton } from "./ui";
 
 // What the editor holds of an image, and all the form says about it: its presence keeps the stored file or
 // takes an uploaded one, its absence removes it. The key stays with the server.
@@ -191,14 +191,15 @@ function LinkFields({ block, path, name, errors, theme, linkLook, image, onChang
             {shareColors ? (
               <button
                 type="button"
-                className={`${secondaryButton} self-start`}
+                // Pulled left by its own padding, so that its text lines up with the labels.
+                className={`${textButton} -ml-2.5 self-start`}
                 onClick={() => {
                   shareColors();
                   // This button goes away once every link has the colors.
                   options.current!.querySelector<HTMLElement>('[data-option="colors"] button')!.focus();
                 }}
               >
-                この色をすべてのボタンに使う
+                全ボタンに適用
               </button>
             ) : null}
           </div>
