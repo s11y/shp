@@ -4,9 +4,9 @@ import { drizzle } from "drizzle-orm/d1";
 import { Hono } from "hono";
 import { createAuth } from "./auth/auth.ts";
 import { consumeHandoff, issueHandoff } from "./auth/handoff.ts";
-import { getSession } from "./auth/session.ts";
-import { appHosts, apps, members } from "./db/schema.ts";
-import { canAccess, isMemberRole } from "./domain/member.ts";
+import { getSession, loadMembership } from "./auth/session.ts";
+import { appHosts, apps } from "./db/schema.ts";
+import { appRole } from "./domain/member.ts";
 import type { GatewayEnv } from "./env.ts";
 import { hostOf, isGatewayHost } from "./host.ts";
 
@@ -26,7 +26,7 @@ ssoRoutes.get("/open/:appId", async (c) => {
   if (!session) return c.redirect(`/_gateway/login?next=${encodeURIComponent(`${url.pathname}${url.search}`)}`);
   const app = await loadApp(c.env.DB, c.req.param("appId"));
   if (!app || !app.manifest.admin) return c.text("Not found", 404);
-  if (!session.role || !canAccess(app.manifest.access, session.role)) return c.text("Forbidden", 403);
+  if (!session.membership || !appRole(app.manifest, session.membership)) return c.text("Forbidden", 403);
 
   // Custom domains first, then subdomains; hostname breaks ties so the choice is stable.
   const host = await drizzle(c.env.DB)
@@ -71,8 +71,8 @@ ssoRoutes.get("/sso", async (c) => {
   if (!handoff || handoff.appId !== host.appId) return toLogin();
 
   const auth = createAuth(c.env, url.origin);
-  const role = await db.select({ role: members.role }).from(members).where(eq(members.userId, handoff.userId)).get();
-  if (!role || !isMemberRole(role.role) || !canAccess(manifest.access, role.role)) return done(c.text("Forbidden", 403));
+  const membership = await loadMembership(c.env.DB, handoff.userId);
+  if (!membership || !appRole(manifest, membership)) return done(c.text("Forbidden", 403));
 
   const existing = await getSession(auth, c.env.DB, c.req.raw.headers);
   const headers = new Headers({ location: admin });

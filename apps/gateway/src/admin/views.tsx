@@ -1,6 +1,7 @@
-import type { Member } from "../auth/members.ts";
+import type { AppManifest } from "@shp/app-sdk";
+import type { Member, MemberInput } from "../auth/members.ts";
 import type { Operator } from "../auth/session.ts";
-import { MEMBER_ROLES, ROLE_LABELS, type MemberRole } from "../domain/member.ts";
+import { appRole, MANAGES, ROLE_LABELS, type MemberRole } from "../domain/member.ts";
 import { PasswordInput } from "../password-input.tsx";
 import { AdminLayout } from "./layout.tsx";
 
@@ -14,7 +15,11 @@ export function DashboardPage(props: { operator: Operator; apps: InstalledApp[] 
         <section class="card" aria-labelledby="apps-heading">
           <h2 id="apps-heading">インストール済みのアプリ（{props.apps.length}）</h2>
           {props.apps.length === 0 ? (
-            <p class="muted">アプリはまだありません。<code>shp install</code> で追加できます。</p>
+            props.operator.membership.role === "member" ? (
+              <p class="muted">使えるアプリはまだありません。管理者に追加してもらってください。</p>
+            ) : (
+              <p class="muted">アプリはまだありません。<code>shp install</code> で追加できます。</p>
+            )
           ) : (
             <ul class="list">
               {props.apps.map((app) => (
@@ -42,17 +47,21 @@ export function DashboardPage(props: { operator: Operator; apps: InstalledApp[] 
   );
 }
 
+export type GrantableApp = Pick<AppManifest, "id" | "name" | "access">;
+/** What was typed when a change was refused. `target` is the member being edited; without it, a new one. */
+export type MemberDraft = MemberInput & { target?: string };
+
 export type MembersResult =
   | { kind: "notice"; text: string }
   | { kind: "error"; text: string }
   | { kind: "issued"; text: string; name: string; email: string; password: string };
 
-function RoleSelect(props: { id: string; value: MemberRole }) {
+function RoleSelect(props: { id: string; value: MemberRole; choices: readonly MemberRole[] }) {
   return (
     <div>
       <label for={props.id}>役割</label>
       <select id={props.id} name="role">
-        {MEMBER_ROLES.map((role) => (
+        {props.choices.map((role) => (
           <option value={role} selected={role === props.value}>{ROLE_LABELS[role]}</option>
         ))}
       </select>
@@ -60,8 +69,31 @@ function RoleSelect(props: { id: string; value: MemberRole }) {
   );
 }
 
-function MemberFields(props: { prefix: string; member?: Member; draft?: { name: string; email: string; role: MemberRole } }) {
-  const v = props.draft ?? props.member ?? { name: "", email: "", role: "member" as MemberRole };
+function AppGrants(props: { prefix: string; apps: GrantableApp[]; value: MemberInput["apps"] }) {
+  return (
+    <fieldset class="only-member">
+      <legend>使えるアプリ</legend>
+      <div class="grants">
+        {props.apps.map((app) => {
+          const id = `${props.prefix}-app-${app.id}`;
+          return (
+            <div class="grant">
+              <label for={id}>{app.name}</label>
+              <select id={id} name={`app-${app.id}`}>
+                <option value="">権限なし</option>
+                {app.access === "members" ? <option value="member" selected={props.value[app.id] === "member"}>{ROLE_LABELS.member}</option> : null}
+                <option value="admin" selected={props.value[app.id] === "admin"}>{ROLE_LABELS.admin}</option>
+              </select>
+            </div>
+          );
+        })}
+      </div>
+    </fieldset>
+  );
+}
+
+function MemberFields(props: { prefix: string; choices: readonly MemberRole[]; apps: GrantableApp[]; member?: Member; draft?: MemberInput }) {
+  const v: MemberInput = props.draft ?? props.member ?? { name: "", email: "", role: "member", apps: {} };
   return (
     <>
       <div>
@@ -72,15 +104,31 @@ function MemberFields(props: { prefix: string; member?: Member; draft?: { name: 
         <label for={`${props.prefix}-email`}>メールアドレス</label>
         <input id={`${props.prefix}-email`} name="email" type="email" value={v.email} autocomplete="off" required />
       </div>
-      <RoleSelect id={`${props.prefix}-role`} value={v.role} />
+      <RoleSelect id={`${props.prefix}-role`} value={v.role} choices={props.choices} />
+      <AppGrants prefix={props.prefix} apps={props.apps} value={v.apps} />
+      <p class="small muted only-managers">オーナーと管理者は、すべてのアプリを管理できます。</p>
     </>
   );
 }
 
-function Confirm(props: { action: string; label: string; title: string; body: string; submit: string; danger?: boolean }) {
+// Stagekit's list icons, at the same size.
+function Icon(props: { d: string }) {
+  return (
+    <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+      <path d={props.d} />
+    </svg>
+  );
+}
+const PENCIL = "M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z";
+const PLUS = "M12 5v14M5 12h14";
+const TRASH = "M5 7h14M10 7V4.5h4V7M7 7l.8 12.5h8.4L17 7M10.5 11v5M13.5 11v5";
+
+function Confirm(props: { action: string; label: string; icon?: string; title: string; body: string; submit: string; danger?: boolean }) {
   return (
     <details>
-      <summary class={props.danger ? "danger" : undefined}>{props.label}</summary>
+      <summary class={`btn sub${props.icon ? " icon" : ""}${props.danger ? " warn" : ""}`} aria-label={props.label} title={props.icon && props.label}>
+        {props.icon ? <Icon d={props.icon} /> : props.label}
+      </summary>
       <form class="panel" method="post" action={props.action}>
         <strong>{props.title}</strong>
         <p>{props.body}</p>
@@ -109,14 +157,23 @@ function IssuedPanel(props: { result: Extract<MembersResult, { kind: "issued" }>
   );
 }
 
+function appSummary(member: Member, apps: GrantableApp[]): string {
+  const names = apps.flatMap((app) => {
+    const role = appRole(app, member);
+    return role ? [`${app.name}（${ROLE_LABELS[role]}）`] : [];
+  });
+  return names.join("、") || "使えるアプリなし";
+}
+
 export function MembersPage(props: {
   operator: Operator;
   members: Member[];
-  canManage: boolean;
+  apps: GrantableApp[];
   result?: MembersResult;
-  draft?: { name: string; email: string; role: MemberRole; target?: string };
+  draft?: MemberDraft;
 }) {
-  const { result, draft } = props;
+  const { result, draft, apps } = props;
+  const choices = MANAGES[props.operator.membership.role];
   return (
     <AdminLayout title="メンバー" section="members" operator={props.operator}>
       <div class="page">
@@ -125,50 +182,66 @@ export function MembersPage(props: {
         {result?.kind === "notice" ? <p class="notice" role="status">{result.text}</p> : null}
         {result?.kind === "error" ? <p class="error" role="alert">{result.text}</p> : null}
 
-        {props.canManage ? (
-          <section class="card" aria-labelledby="add-heading">
-            <h2 id="add-heading">メンバーを追加</h2>
-            <form class="stack" method="post" action="/_gateway/members" novalidate>
-              <MemberFields prefix="add" draft={draft && !draft.target ? draft : undefined} />
+        <section class="card" aria-labelledby="list-heading">
+          <details class="edit" open={draft && !draft.target ? true : undefined}>
+            <summary class="member">
+              <h2 id="list-heading" class="grow">メンバー一覧（{props.members.length}）</h2>
+              <span class="btn sub icon when-closed" role="img" aria-label="メンバーを追加" title="メンバーを追加"><Icon d={PLUS} /></span>
+              <span class="btn sub when-open">閉じる</span>
+            </summary>
+            <form class="stack adding" method="post" action="/_gateway/members" novalidate>
+              <strong>メンバーを追加</strong>
+              <MemberFields prefix="add" choices={choices} apps={apps} draft={draft && !draft.target ? draft : undefined} />
+              {choices.includes("admin") ? null : <p class="small muted">オーナーと管理者の追加・変更・削除は、オーナーだけが行えます。</p>}
               <p class="small muted">初期パスワードは自動で作られ、追加後に 1 度だけ表示されます。</p>
               <div class="row">
                 <button type="submit" class="btn">追加する</button>
               </div>
             </form>
-          </section>
-        ) : (
-          <p class="muted">メンバーの追加・変更・削除はオーナーだけが行えます。</p>
-        )}
-
-        <section class="card" aria-labelledby="list-heading">
-          <h2 id="list-heading">メンバー一覧（{props.members.length}）</h2>
+          </details>
           <ul class="list">
             {props.members.map((member) => {
               const self = member.id === props.operator.id;
               const base = `/_gateway/members/${encodeURIComponent(member.id)}`;
-              return (
-                <li class="item">
-                  <div class="grow">
+              const about = (
+                <>
+                  <span class="grow">
                     <span class="title">
                       {member.name}
                       {self ? <span class="badge dark">自分</span> : null}
                     </span>
                     <span class="small muted break">{member.email}</span>
-                  </div>
+                    {member.role === "member" ? <span class="small muted">{appSummary(member, apps)}</span> : null}
+                  </span>
                   <span class="badge">{ROLE_LABELS[member.role]}</span>
-                  {props.canManage ? (
-                    <div class="acts">
-                      <details open={draft?.target === member.id ? true : undefined}>
-                        <summary aria-label={`${member.name}を編集`}>編集</summary>
-                        <form class="panel" method="post" action={`${base}/update`} novalidate>
-                          <MemberFields prefix={`edit-${member.id}`} member={member} draft={draft?.target === member.id ? draft : undefined} />
-                          <div class="row">
-                            <button type="submit" class="btn">保存する</button>
-                          </div>
-                        </form>
-                      </details>
+                </>
+              );
+              return (
+                <li class="item">
+                  {choices.includes(member.role) ? (
+                    <details class="edit" open={draft?.target === member.id ? true : undefined}>
+                      <summary class="member">
+                        {about}
+                        <span class="btn sub icon when-closed" role="img" aria-label="編集" title="編集"><Icon d={PENCIL} /></span>
+                        <span class="btn sub when-open">閉じる</span>
+                      </summary>
+                      <form class="stack" method="post" action={`${base}/update`} novalidate>
+                        <MemberFields prefix={`edit-${member.id}`} choices={choices} apps={apps} member={member} draft={draft?.target === member.id ? draft : undefined} />
+                        <div class="row">
+                          <button type="submit" class="btn">保存する</button>
+                        </div>
+                      </form>
                       {self ? null : (
-                        <>
+                        <div class="acts">
+                          <Confirm
+                            action={`${base}/delete`}
+                            label="削除"
+                            icon={TRASH}
+                            title="メンバーを削除しますか？"
+                            body="すべてのアプリにログインできなくなり、元に戻せません。このメンバーがアプリで作ったもの（公開中のページなど）は残ります。"
+                            submit="削除する"
+                            danger
+                          />
                           <Confirm
                             action={`${base}/reset`}
                             label="パスワード再発行"
@@ -176,18 +249,12 @@ export function MembersPage(props: {
                             body="今のパスワードと、このメンバーのログイン中の端末はすべて無効になります。"
                             submit="再発行する"
                           />
-                          <Confirm
-                            action={`${base}/delete`}
-                            label="削除"
-                            title="メンバーを削除しますか？"
-                            body="ログインできなくなり、元に戻せません。"
-                            submit="削除する"
-                            danger
-                          />
-                        </>
+                        </div>
                       )}
-                    </div>
-                  ) : null}
+                    </details>
+                  ) : (
+                    <div class="member">{about}</div>
+                  )}
                 </li>
               );
             })}

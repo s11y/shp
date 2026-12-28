@@ -95,10 +95,17 @@ describe("ダッシュボードから管理画面へ", () => {
   });
 
   it("admin 権限が要るアプリを member が開こうとすると 403（トークンは作らない）", async () => {
-    const r = await issueMember(env, `https://${GATEWAY}`, { name: "m", email: "m@example.com", role: "member" });
+    const r = await issueMember(env, `https://${GATEWAY}`, { name: "m", email: "m@example.com", role: "member", apps: { alpha: "member" } });
     const cookie = (await login("m@example.com", r.password!, GATEWAY))!;
     expect((await get("/_gateway/open/alpha", cookie, GATEWAY)).status).toBe(403);
     expect(await count("handoff_tokens")).toBe(0);
+  });
+
+  it("トークンを作ったあとで権限を外された人は、sso を開いてもログインできない", async () => {
+    const r = await issueMember(env, `https://${GATEWAY}`, { name: "m", email: "m3@example.com", role: "member", apps: { alpha: "admin" } });
+    const url = await open("alpha", (await login("m3@example.com", r.password!, GATEWAY))!);
+    await env.DB.prepare("DELETE FROM member_apps").run();
+    expect((await follow(url)).headers.get("set-cookie")).toBeNull();
   });
 
   it("admin を持たないアプリと未知のアプリは 404", async () => {
@@ -132,7 +139,7 @@ describe("ダッシュボードのボタン", () => {
   });
 
   it("access を満たさない運営者にはボタンを出さない", async () => {
-    const r = await issueMember(env, `https://${GATEWAY}`, { name: "m", email: "m2@example.com", role: "member" });
+    const r = await issueMember(env, `https://${GATEWAY}`, { name: "m", email: "m2@example.com", role: "member", apps: {} });
     const cookie = (await login("m2@example.com", r.password!, GATEWAY))!;
     const res = await get("/_gateway/", cookie, GATEWAY);
     expect(res.status).toBe(200);
