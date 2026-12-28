@@ -4,6 +4,8 @@
   "main": "./src/index.ts",
   "compatibility_date": "2026-11-01",
   "compatibility_flags": ["nodejs_compat"],
+  // Stylesheets are imported as strings and sent inside the page.
+  "rules": [{ "type": "Text", "globs": ["**/*.css"], "fallthrough": true }],
   "observability": { "enabled": true },
   "d1_databases": [
     {

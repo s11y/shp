@@ -1,8 +1,7 @@
+import { Button, FieldError, Icon, IconButton, ICONS } from "@shp/ui";
 import { useEffect, useRef, useState } from "react";
 import type { StoredImage } from "../../src/domain/section";
 import { mediaPath } from "../storefront/media";
-import { deleteButton, Icon, iconButton, PENCIL, PLUS, TRASH } from "./list-row";
-import { errorText, focusRing, secondaryButton } from "./ui";
 
 const ACCEPT = ["image/png", "image/jpeg", "image/webp", "image/gif"];
 
@@ -132,7 +131,7 @@ export function BlockImagePicker({
         src ? (
           <img src={src} alt="" width={96} height={96} className="block size-24 object-cover" />
         ) : (
-          <span className="flex size-24 items-center justify-center bg-[#eeeeee] text-[#888888]">
+          <span className="flex size-24 items-center justify-center bg-fill text-muted">
             <Icon d="M4 5h16v14H4zM4 16l5-5 4 4 3-3 4 4M15.5 9h.01" />
           </span>
         )
@@ -240,26 +239,26 @@ export function ImagePicker({
   const thumb = useDrop(take);
   const area = useDrop(take);
   const round = shape === "circle" ? "rounded-full" : "rounded-lg";
-  const dashed = "outline-2 outline-offset-2 outline-dashed outline-[#111111]";
+  const dashed = "outline-2 outline-offset-2 outline-dashed outline-ink";
   return (
     <div className="flex flex-col items-start gap-1.5">
       <div className="flex flex-wrap items-center gap-3">
-        <button
-          type="button"
+        <Button
+          variant="bare"
           aria-label={`${label}を編集`}
           aria-haspopup="dialog"
           title="編集"
           onClick={() => dialog.current?.showModal()}
           {...thumb.handlers}
-          className={`group relative block size-24 cursor-pointer overflow-hidden ${round} ${focusRing} ${thumb.over ? dashed : ""}`}
+          className={`group relative block size-24 overflow-hidden ${round} ${thumb.over ? dashed : ""}`}
         >
           {preview}
           <span
             className={`absolute inset-0 flex items-center justify-center bg-black/45 text-white transition-opacity ${thumb.over ? "opacity-100" : "opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100"}`}
           >
-            <Icon d={filled ? PENCIL : PLUS} />
+            <Icon d={filled ? ICONS.pencil : ICONS.plus} />
           </span>
-        </button>
+        </Button>
         {beside}
       </div>
       <input
@@ -277,50 +276,44 @@ export function ImagePicker({
         }}
         className="sr-only"
       />
-      {errors ? (
-        <p id={`${id}-error`} className={`m-0 ${errorText}`}>
-          {errors.join(" ")}
-        </p>
-      ) : null}
+      <FieldError id={`${id}-error`} errors={errors} />
       <dialog
         ref={dialog}
         aria-label={label}
         onClick={(e) => e.target === e.currentTarget && close()}
         {...area.handlers}
-        className="m-auto w-[min(420px,calc(100vw-32px))] rounded-xl border border-[#e5e5e5] bg-white p-0 text-[#111111] shadow-xl backdrop:bg-black/40"
+        className="m-auto w-[min(420px,calc(100vw-32px))] rounded-xl border border-line bg-white p-0 text-ink shadow-xl backdrop:bg-black/40"
       >
         <div className="flex flex-col gap-4 p-5">
           <div className="flex items-center justify-between">
             <h2 className="m-0 text-base font-bold">{label}</h2>
-            <button type="button" aria-label="閉じる" title="閉じる" onClick={close} className={`${iconButton} border-0 text-[#333333]`}>
-              <Icon d="M7 7l10 10M17 7L7 17" />
-            </button>
+            <IconButton icon={ICONS.close} label="閉じる" onClick={close} className="border-0" />
           </div>
-          <button
-            type="button"
+          <Button
+            variant="bare"
             onClick={() => inputRef.current?.click()}
-            className={`flex min-h-44 cursor-pointer flex-col items-center justify-center gap-3 rounded-lg border-2 border-dashed text-sm text-[#555555] ${area.over ? "border-[#111111] bg-[#f5f5f5]" : "border-[#d4d4d4] hover:bg-[#fafafa]"} ${focusRing}`}
+            className={`flex min-h-44 flex-col items-center justify-center gap-3 rounded-lg border-2 border-dashed text-sm text-soft ${area.over ? "border-ink bg-ground" : "border-edge hover:bg-panel"}`}
           >
-            <span className="flex size-10 items-center justify-center rounded-full bg-[#f0f0f0] text-[#333333]">
-              <Icon d="M12 16V4M7 9l5-5 5 5M5 20h14" />
+            <span className="flex size-10 items-center justify-center rounded-full bg-fill text-strong">
+              <Icon d={ICONS.upload} />
             </span>
             <span>
-              画像をドロップ、または<span className="font-semibold text-[#111111] underline">選ぶ</span>
+              画像をドロップ、または<span className="font-semibold text-ink underline">選ぶ</span>
             </span>
-          </button>
+          </Button>
           {action ? (
-            <button
-              type="button"
+            <Button
+              variant={action.kind === "remove" ? "danger" : "secondary"}
               aria-label={`${label}を${ACTION_LABEL[action.kind]}`}
               title={ACTION_LABEL[action.kind]}
               onClick={() => {
                 action.onClick();
                 close();
               }}
-              className={`self-start ${action.kind === "remove" ? deleteButton : secondaryButton}`}
+              className={`self-start ${action.kind === "remove" ? "ui-button-icon" : ""}`}
             >
-              {action.kind === "remove" ? <Icon d={TRASH} /> : ACTION_LABEL[action.kind]}
-            </button>
+              {action.kind === "remove" ? <Icon d={ICONS.trash} /> : ACTION_LABEL[action.kind]}
+            </Button>
           ) : null}
         </div>
       </dialog>
@@ -334,18 +327,18 @@ export function AddImagesTile({ label, hint, onAdd }: { label: string; hint: str
   const drop = useDrop(onAdd);
   return (
     <>
-      <button
-        type="button"
+      <Button
+        variant="bare"
         data-first
         aria-label={label}
         title={label}
         onClick={() => inputRef.current?.click()}
         {...drop.handlers}
-        className={`flex min-h-20 w-full cursor-pointer flex-col items-center justify-center gap-1.5 rounded-lg border-2 border-dashed text-[#555555] ${drop.over ? "border-[#111111] bg-[#f0f0f0]" : "border-[#d4d4d4] bg-white hover:bg-[#f5f5f5]"} ${focusRing}`}
+        className={`flex min-h-20 w-full flex-col items-center justify-center gap-1.5 rounded-lg border-2 border-dashed text-soft ${drop.over ? "border-ink bg-fill" : "border-edge bg-white hover:bg-ground"}`}
       >
-        <Icon d={PLUS} />
+        <Icon d={ICONS.plus} />
         <span className="text-[11px]">{hint}</span>
-      </button>
+      </Button>
       <input
         ref={inputRef}
         type="file"

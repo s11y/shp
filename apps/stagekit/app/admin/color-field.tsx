@@ -1,9 +1,6 @@
+import { Button, FieldError, Icon, ICONS } from "@shp/ui";
 import { useEffect, useId, useRef, useState } from "react";
 import { ColorPanel } from "./color-panel";
-import { Icon } from "./list-row";
-import { errorText, focusRing, textButton } from "./ui";
-
-const ALERT = "M12 4L2.5 20h19ZM12 10v4.5M12 17.2v.1";
 
 type Props = {
   label: string;
@@ -57,8 +54,8 @@ export function ColorField({ label, name, color, defaultColor, warning, errors, 
   }, [open]);
 
   const notice = warning ? (
-    <p role="status" className="m-0 flex items-start gap-1.5 text-xs text-[#8A5300]">
-      <Icon d={ALERT} />
+    <p role="status" className="m-0 flex items-start gap-1.5 text-xs text-warn">
+      <Icon d={ICONS.alert} />
       {warning}
     </p>
   ) : null;
@@ -75,42 +72,38 @@ export function ColorField({ label, name, color, defaultColor, warning, errors, 
       <span aria-hidden="true" className="text-[13px] font-semibold">
         {label}
       </span>
-      <button
+      <Button
+        variant="bare"
         ref={swatch}
-        type="button"
         aria-label={`${name} ${shown}`}
         aria-expanded={open}
         aria-controls={open ? panelId : undefined}
         onClick={() => setOpen(!open)}
         style={{ background: shown }}
-        className={`size-9 cursor-pointer rounded-full border border-[#e5e5e5] ring-2 ring-[#111111] ring-offset-2 ${focusRing}`}
+        className="size-9 rounded-full border border-line ring-2 ring-ink ring-offset-2"
       />
       {open ? (
         <ColorPanel id={panelId} name={name} color={shown} onChange={(next) => onChange(next === defaultColor.toLowerCase() ? undefined : next)}>
           {notice}
           {color === undefined ? null : (
-            <button
-              type="button"
+            <Button
+              variant="text"
               aria-label={`${name} 標準に戻す`}
               onClick={() => {
                 onChange(undefined);
                 // This button goes away with the color.
                 swatch.current!.focus();
               }}
-              className={`${textButton} self-start`}
+              className="self-start"
             >
               標準に戻す
-            </button>
+            </Button>
           )}
         </ColorPanel>
       ) : (
         notice
       )}
-      {errors ? (
-        <p id={errorId} className={`m-0 ${errorText}`}>
-          {errors.join(" ")}
-        </p>
-      ) : null}
+      <FieldError id={errorId} errors={errors} />
     </div>
   );
 }

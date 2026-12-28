@@ -74,7 +74,7 @@ describe("メンバー管理の権限", () => {
     const c = await signedIn("ad@example.com", "admin");
     const res = await post("/_gateway/members", { name: "新人", email: "shinjin@example.com", role: "member", "app-gamma": "member", "app-alpha": "" }, c);
     expect(res.status).toBe(200);
-    const password = (await res.text()).match(/<code>([A-Za-z0-9]{16})<\/code>/)![1]!;
+    const password = (await res.text()).match(/<code[^>]*>([A-Za-z0-9]{16})<\/code>/)![1]!;
     const cookie = (await login("shinjin@example.com", password))!;
     expect((await get("/members/x", cookie, "c.apps.test")).status).toBe(200);
     const id = await userId("shinjin@example.com");
@@ -137,7 +137,7 @@ describe("オーナーの操作", () => {
     const res = await add(owner, "new@example.com", "admin", "新人さん");
     expect(res.status).toBe(200);
     const html = await res.text();
-    const password = html.match(/<code>([A-Za-z0-9]{16})<\/code>/)?.[1];
+    const password = html.match(/<code[^>]*>([A-Za-z0-9]{16})<\/code>/)?.[1];
     expect(password).toBeDefined();
     expect(html).toContain("新人さん さんのパスワード");
 
@@ -168,7 +168,7 @@ describe("オーナーの操作", () => {
   it("パスワード再発行は新しいパスワードを 1 度だけ表示し、古いログインを無効にする", async () => {
     const r = await issueMember(env, base, { name: "M", email: "m@example.com", role: "member", apps: {} });
     const html = await (await post(`/_gateway/members/${await userId("m@example.com")}/reset`, {}, owner)).text();
-    const fresh = html.match(/<code>([A-Za-z0-9]{16})<\/code>/)?.[1];
+    const fresh = html.match(/<code[^>]*>([A-Za-z0-9]{16})<\/code>/)?.[1];
     expect(fresh).toBeDefined();
     expect(await login("m@example.com", r.password!)).toBeNull();
     expect(await login("m@example.com", fresh!)).not.toBeNull();

@@ -1,8 +1,9 @@
+import { Button, Card, Empty, ErrorNote, Notice, PageHead, Row, RowMain, Rows, buttonClass } from "@shp/ui";
 import { Form, Link } from "react-router";
 import { requireHost } from "../../src/host";
 import { cancelBookingAsHost, listCalendars, listPages, listPolls, upcomingBookings } from "../../src/store";
 import { formatRange, formatDate, formatTime } from "../../src/time";
-import { Card, CopyButton, Place } from "../ui";
+import { CopyButton, Place } from "../ui";
 import type { Route } from "./+types/admin.home";
 
 export async function loader({ request, context: { env } }: Route.LoaderArgs) {
@@ -22,57 +23,55 @@ export async function action({ request, context: { env } }: Route.ActionArgs) {
 export default function AdminHome({ loaderData: d }: Route.ComponentProps) {
   return (
     <>
-      <h1>予定</h1>
+      <PageHead title="予定" />
       {d.brokenCalendars.length > 0 && (
-        <p className="notice error">「{d.brokenCalendars.join("」「")}」を読み込めていません。前回読み込めた予定で空きを計算しています。<Link to="/admin/calendars">確認する</Link></p>
+        <ErrorNote>「{d.brokenCalendars.join("」「")}」を読み込めていません。前回読み込めた予定で空きを計算しています。<Link to="/admin/calendars">確認する</Link></ErrorNote>
       )}
       {!d.hasCalendar && (
-        <p className="notice">普段のカレンダーをつなぐと、予定が入っている時間を自動で外せます。<Link to="/admin/calendars">カレンダーをつなぐ</Link></p>
+        <Notice>普段のカレンダーをつなぐと、予定が入っている時間を自動で外せます。<Link to="/admin/calendars">カレンダーをつなぐ</Link></Notice>
       )}
-      <Card title="予約ページ" hint="空いている時間から、相手が選んでその場で決まります" action={<Link className="button" to="/admin/pages/new">予約ページを作る</Link>}>
-        {d.pages.length === 0 ? <p className="empty">1つ作ると、同じリンクを何度でも送れます。</p> : (
-          <ul className="rows">
+      <Card title="予約ページ" hint="空いている時間から、相手が選んでその場で決まります" action={<Link className={buttonClass()} to="/admin/pages/new">予約ページを作る</Link>}>
+        {d.pages.length === 0 ? <Empty>1つ作ると、同じリンクを何度でも送れます。</Empty> : (
+          <Rows>
             {d.pages.map((p) => (
-              <li key={p.id}>
-                <Link to={`/admin/pages/${p.id}`} className="row-main"><strong>{p.title}</strong><span className="hint">{p.rules.durationMin}分・{p.isOpen ? "受付中" : "受付停止中"}</span></Link>
+              <Row wrap key={p.id}>
+                <Link to={`/admin/pages/${p.id}`} className="row-link"><RowMain title={p.title} sub={`${p.rules.durationMin}分・${p.isOpen ? "受付中" : "受付停止中"}`} /></Link>
                 <CopyButton label="リンクをコピー" path={`/b/${p.slug}`} />
-              </li>
+              </Row>
             ))}
-          </ul>
+          </Rows>
         )}
       </Card>
-      <Card title="候補を出して聞く" hint="複数人の都合を ○ △ × で集めて、あなたが決めます" action={<Link className="button" to="/admin/polls/new">候補を出す</Link>}>
-        {d.polls.length === 0 ? <p className="empty">3人以上の打ち合わせや、飲み会の日程に向いています。</p> : (
-          <ul className="rows">
+      <Card title="候補を出して聞く" hint="複数人の都合を ○ △ × で集めて、あなたが決めます" action={<Link className={buttonClass()} to="/admin/polls/new">候補を出す</Link>}>
+        {d.polls.length === 0 ? <Empty>3人以上の打ち合わせや、飲み会の日程に向いています。</Empty> : (
+          <Rows>
             {d.polls.map((p) => (
-              <li key={p.id}>
-                <Link to={`/admin/polls/${p.id}`} className="row-main">
-                  <strong>{p.title}</strong>
-                  <span className="hint">{p.decidedStart === null ? `回答 ${p.answers}件` : `${formatDate(p.decidedStart)} ${formatTime(p.decidedStart)} に決定`}</span>
+              <Row wrap key={p.id}>
+                <Link to={`/admin/polls/${p.id}`} className="row-link">
+                  <RowMain title={p.title} sub={p.decidedStart === null ? `回答 ${p.answers}件` : `${formatDate(p.decidedStart)} ${formatTime(p.decidedStart)} に決定`} />
                 </Link>
                 <CopyButton label="リンクをコピー" path={`/p/${p.id}`} />
-              </li>
+              </Row>
             ))}
-          </ul>
+          </Rows>
         )}
       </Card>
       <Card title="これからの予定">
-        {d.bookings.length === 0 ? <p className="empty">決まった予定がここに並びます。</p> : (
-          <ul className="rows">
+        {d.bookings.length === 0 ? <Empty>決まった予定がここに並びます。</Empty> : (
+          <Rows>
             {d.bookings.map((b) => (
-              <li key={b.id}>
-                <div className="row-main">
-                  <strong>{formatRange(b)}</strong>
+              <Row wrap key={b.id}>
+                <RowMain title={formatRange(b)}>
                   <span>{b.title}{b.guestName && <>・{b.guestName}さん（<a href={`mailto:${b.guestEmail}`}>{b.guestEmail}</a>）</>}</span>
-                  {b.location && <span className="hint"><Place value={b.location} /></span>}
-                  {b.note && <span className="hint prewrap">{b.note}</span>}
-                </div>
+                  {b.location && <span className="ui-row-sub"><Place value={b.location} /></span>}
+                  {b.note && <span className="ui-row-sub prewrap">{b.note}</span>}
+                </RowMain>
                 <Form method="post" onSubmit={(e) => { if (!confirm("この予定を取り消しますか？ 相手には通知されないので、別に連絡してください。")) e.preventDefault(); }}>
-                  <button className="button danger" name="cancel" value={b.id}>取り消す</button>
+                  <Button type="submit" variant="danger" name="cancel" value={b.id}>取り消す</Button>
                 </Form>
-              </li>
+              </Row>
             ))}
-          </ul>
+          </Rows>
         )}
       </Card>
     </>

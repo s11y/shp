@@ -1,3 +1,4 @@
+import { Card, Page, PageHead } from "@shp/ui";
 import { eq } from "drizzle-orm";
 import { Link } from "react-router";
 import { requireOperator } from "../../src/auth/operator";
@@ -5,7 +6,6 @@ import { createDb, getHomePage, getHourlyCounts } from "../../src/db/repo";
 import { studios } from "../../src/db/schema";
 import { clickRows, firstHour, summarize } from "../../src/domain/stats";
 import { LineChart } from "../admin/line-chart";
-import { Card, focusRing } from "../admin/ui";
 import { snsLabel } from "../storefront/icons";
 import type { Route } from "./+types/admin.stats";
 
@@ -28,8 +28,8 @@ export async function loader({ request, context }: Route.LoaderArgs) {
 
 function Total({ label, value }: { label: string; value: number }) {
   return (
-    <div className="flex flex-col gap-1 rounded-xl border border-[#e5e5e5] bg-white p-5">
-      <dt className="text-[13px] text-[#555555]">{label}</dt>
+    <div className="flex flex-col gap-1 rounded-xl border border-line bg-white p-5">
+      <dt className="text-[13px] text-soft">{label}</dt>
       <dd className="m-0 text-[28px] leading-tight font-bold">{value.toLocaleString("ja-JP")}</dd>
     </div>
   );
@@ -41,22 +41,21 @@ const shortDate = (date: string) => date.slice(5).split("-").map(Number).join("/
 export default function AdminStats({ loaderData }: Route.ComponentProps) {
   const { days, daily, views, clicks, links } = loaderData;
   return (
-    <div className="flex max-w-180 flex-col gap-4">
-      <header className="mb-2 flex flex-wrap items-center justify-between gap-3">
-        <h1 className="m-0 text-[22px] font-bold">アクセス</h1>
-        <nav aria-label="期間" className="flex gap-0.5 rounded-lg border border-[#d4d4d4] bg-white p-0.5 text-[13px] font-semibold">
+    <Page>
+      <PageHead title="アクセス">
+        <nav aria-label="期間" className="flex gap-0.5 rounded-lg border border-edge bg-white p-0.5 text-[13px] font-semibold">
           {PERIODS.map((period) => (
             <Link
               key={period}
               to={`?days=${period}`}
               aria-current={period === days ? "page" : undefined}
-              className={`flex min-h-8 items-center rounded-md px-3.5 ${period === days ? "bg-[#111111] text-white" : "text-[#555555] hover:bg-[#f5f5f5]"} ${focusRing}`}
+              className={`ui-focus flex min-h-8 items-center rounded-md px-3.5 ${period === days ? "bg-ink text-white" : "text-soft hover:bg-ground"}`}
             >
               {period}日
             </Link>
           ))}
         </nav>
-      </header>
+      </PageHead>
 
       <dl className="m-0 grid grid-cols-2 gap-4">
         <Total label="閲覧数" value={views} />
@@ -67,12 +66,12 @@ export default function AdminStats({ loaderData }: Route.ComponentProps) {
         {/* Today is still being counted, so its point is named rather than dated. */}
         <LineChart key={days} points={daily.map((d, i) => ({ label: i === daily.length - 1 ? "今日" : shortDate(d.date), value: d.views }))} />
         <details className="text-[13px]">
-          <summary className={`w-fit cursor-pointer rounded text-[#555555] ${focusRing}`}>数字で見る</summary>
+          <summary className="ui-focus w-fit cursor-pointer rounded text-soft">数字で見る</summary>
           {/* Newest first, so that today needs no scrolling. */}
           <ol className="m-0 mt-2 flex list-none flex-col p-0 tabular-nums">
             {[...daily].reverse().map((day) => (
-              <li key={day.date} className="flex justify-between border-t border-[#eeeeee] py-1.5 first:border-t-0">
-                <time dateTime={day.date} className="text-[#555555]">
+              <li key={day.date} className="flex justify-between border-t border-fill py-1.5 first:border-t-0">
+                <time dateTime={day.date} className="text-soft">
                   {shortDate(day.date)}
                 </time>
                 <span>{day.views.toLocaleString("ja-JP")}</span>
@@ -94,7 +93,7 @@ export default function AdminStats({ loaderData }: Route.ComponentProps) {
           </thead>
           <tbody>
             {links.map((row) => (
-              <tr key={row.target} className="border-t border-[#eeeeee] first:border-t-0">
+              <tr key={row.target} className="border-t border-fill first:border-t-0">
                 <th scope="row" className="truncate py-2.5 pr-3 text-left font-normal">
                   {row.label}
                 </th>
@@ -104,6 +103,6 @@ export default function AdminStats({ loaderData }: Route.ComponentProps) {
           </tbody>
         </table>
       </Card>
-    </div>
+    </Page>
   );
 }

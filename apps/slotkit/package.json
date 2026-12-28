@@ -13,6 +13,7 @@
   },
   "dependencies": {
     "@shp/app-sdk": "workspace:*",
+    "@shp/ui": "workspace:*",
     "ical.js": "^2.2.1",
     "isbot": "^5.2.5",
     "react": "^19.3.1",

@@ -1,10 +1,11 @@
+import { Badge, Button, Card, ErrorNote, Notice, PageHead, buttonClass } from "@shp/ui";
 import { data, Form, Link, redirect, useNavigation } from "react-router";
 import { notFound } from "../../src/form";
 import { requireHost } from "../../src/host";
 import { overlaps } from "../../src/slots";
 import { book, bookingOfPoll, deletePoll, listAnswers, loadBusy, pollById } from "../../src/store";
 import { formatRange, MINUTE } from "../../src/time";
-import { Card, CopyButton, ErrorNote } from "../ui";
+import { CopyButton } from "../ui";
 import type { Route } from "./+types/admin.poll";
 
 async function ownPoll(env: Env, hostId: string, id: string) {
@@ -59,27 +60,27 @@ export default function PollResult({ loaderData: p, actionData }: Route.Componen
   return (
     <>
       <Link to="/admin" className="back">← 予定に戻る</Link>
-      <h1>{p.title}</h1>
+      <PageHead title={p.title} />
       <Card title="相手に送る">
         <div className="actions">
           <CopyButton label="リンクをコピー" path={`/p/${p.id}`} />
           <CopyButton label="候補を文章でコピー" text={p.message} />
-          <a className="button" href={`/p/${p.id}`} target="_blank" rel="noreferrer">相手の画面を見る</a>
+          <a className={buttonClass()} href={`/p/${p.id}`} target="_blank" rel="noreferrer">相手の画面を見る</a>
         </div>
       </Card>
-      {p.decided && <div className="card ticket"><span>この日時に決まりました</span><strong>{formatRange(p.decided)}</strong><span>同じリンクを開くと、決まった日時が見えます。通知は届かないので、相手に伝えてください。</span></div>}
+      {p.decided && <div className="ui-card ticket"><span>この日時に決まりました</span><strong>{formatRange(p.decided)}</strong><span>同じリンクを開くと、決まった日時が見えます。通知は届かないので、相手に伝えてください。</span></div>}
       <ErrorNote>{actionData?.error}</ErrorNote>
-      {p.answers.length === 0 && !p.decided && <p className="notice">まだ回答がありません。リンクを相手に送ってください。</p>}
+      {p.answers.length === 0 && !p.decided && <Notice>まだ回答がありません。リンクを相手に送ってください。</Notice>}
       <Card title="回答">
       <Form method="post" className="table-wrap">
         <table>
-          <thead><tr><th scope="col">候補</th>{p.answers.map((a) => <th key={a.id} scope="col">{a.name}</th>)}{!p.decided && <th scope="col"><span className="visually-hidden">決定</span></th>}</tr></thead>
+          <thead><tr><th scope="col">候補</th>{p.answers.map((a) => <th key={a.id} scope="col">{a.name}</th>)}{!p.decided && <th scope="col"><span className="ui-sr-only">決定</span></th>}</tr></thead>
           <tbody>
             {p.options.map((o) => (
               <tr key={o.start} data-best={o.best}>
-                <th scope="row">{formatRange(o)}{o.best && <span className="tag">有力</span>}{o.conflict && <span className="tag warn">あなたの予定と重複</span>}</th>
+                <th scope="row">{formatRange(o)}{o.best && <Badge tone="dark">有力</Badge>}{o.conflict && <Badge tone="warn">あなたの予定と重複</Badge>}</th>
                 {p.answers.map((a) => <td key={a.id} className={a.votes[o.start]}>{MARK[a.votes[o.start] ?? "no"]}</td>)}
-                {!p.decided && <td><button className={o.best ? "button primary" : "button"} name="decide" value={o.start} disabled={sending} aria-label={`${formatRange(o)} に決める`}>決める</button></td>}
+                {!p.decided && <td><Button type="submit" variant={o.best ? "primary" : "secondary"} name="decide" value={o.start} disabled={sending} aria-label={`${formatRange(o)} に決める`}>決める</Button></td>}
               </tr>
             ))}
           </tbody>
@@ -88,7 +89,7 @@ export default function PollResult({ loaderData: p, actionData }: Route.Componen
       {comments.length > 0 && <ul className="comments">{comments.map((a) => <li key={a.id}><strong>{a.name}</strong><span className="prewrap">{a.comment}</span></li>)}</ul>}
       </Card>
       <Form method="post" onSubmit={(e) => { if (!confirm("この日程調整を削除しますか？ 回答も消え、リンクは開けなくなります。")) e.preventDefault(); }}>
-        <button className="button danger" name="intent" value="delete">日程調整を削除する</button>
+        <Button type="submit" variant="danger" name="intent" value="delete">日程調整を削除する</Button>
       </Form>
     </>
   );

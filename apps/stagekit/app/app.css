@@ -1,1 +1,19 @@
 @import "tailwindcss";
+
+/* The colors of @shp/ui as utilities: bg-ink, text-soft. Only the admin loads their values. */
+@theme inline {
+  --color-ink: var(--ui-ink);
+  --color-strong: var(--ui-strong);
+  --color-soft: var(--ui-soft);
+  --color-muted: var(--ui-muted);
+  --color-faint: var(--ui-faint);
+  --color-edge: var(--ui-edge);
+  --color-line: var(--ui-line);
+  --color-fill: var(--ui-fill);
+  --color-ground: var(--ui-ground);
+  --color-panel: var(--ui-panel);
+  --color-bad: var(--ui-bad);
+  --color-bad-edge: var(--ui-bad-edge);
+  --color-bad-fill: var(--ui-bad-fill);
+  --color-warn: var(--ui-warn);
+}

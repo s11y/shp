@@ -1,15 +1,9 @@
+import { fontLinks } from "@shp/ui";
 import { isRouteErrorResponse, Links, Meta, Outlet, Scripts, ScrollRestoration } from "react-router";
 import type { Route } from "./+types/root";
 import "./app.css";
 
-export const links: Route.LinksFunction = () => [
-  { rel: "preconnect", href: "https://fonts.googleapis.com" },
-  { rel: "preconnect", href: "https://fonts.gstatic.com", crossOrigin: "anonymous" },
-  {
-    rel: "stylesheet",
-    href: "https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+JP:wght@400;500;700&display=swap",
-  },
-];
+export const links: Route.LinksFunction = () => fontLinks;
 
 export function Layout({ children }: { children: React.ReactNode }) {
   return (
@@ -21,7 +15,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
         <Meta />
         <Links />
       </head>
-      <body>
+      <body className="ui-root">
         {children}
         <ScrollRestoration />
         <Scripts />
@@ -39,7 +33,7 @@ export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
   return (
     <main className="guest narrow">
       <title>Slotkit</title>
-      <h1>{missing ? "ページが見つかりません" : "うまく表示できませんでした"}</h1>
+      <h1 className="ui-title">{missing ? "ページが見つかりません" : "うまく表示できませんでした"}</h1>
       <p>{missing ? "URL が正しいか、送ってくれた人に確認してください。" : "時間をおいて、もう一度開いてください。"}</p>
     </main>
   );

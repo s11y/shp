@@ -1,3 +1,4 @@
+import { Button, FieldError, Icon, IconButton, ICONS, TextArea, TextField } from "@shp/ui";
 import { useEffect, useId, useRef, useState, type ComponentType, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 import { z } from "zod";
@@ -16,17 +17,15 @@ import {
   type BlockKind,
   type BlockOf,
 } from "../../src/domain/section";
-import { Field } from "../components/form";
 import { mediaPath } from "../storefront/media";
 import { contrast, readableOn } from "../themes/color";
 import type { LinkLook } from "../themes/page-vars";
 import type { ThemeDefinition } from "../themes/types";
 import { ColorField } from "./color-field";
-import type { FieldErrors } from "./flash";
+import type { FieldErrors } from "@shp/ui/flash";
 import { AddImagesTile, BlockImagePicker, type ImageSlot } from "./image-picker";
-import { Icon, iconButton, ListRow, PLUS, useFocusAfterRender } from "./list-row";
+import { ListRow, useFocusAfterRender } from "./list-row";
 import { OpenInBrowserField, rowSubtitle } from "./open-in-browser";
-import { errorText, focusRing, secondaryButton, textButton } from "./ui";
 
 // What the editor holds of an image, and all the form says about it: its presence keeps the stored file or
 // takes an uploaded one, its absence removes it. The key stays with the server.
@@ -100,11 +99,11 @@ function LayoutChoice({ label, value, onChange }: { label: string; value: ImageL
   // Not the row's index path: rows move, and radios that pass through a shared name uncheck each other.
   const group = useId();
   return (
-    <div role="radiogroup" aria-label={label} className="flex gap-1 rounded-lg bg-[#eeeeee] p-1">
+    <div role="radiogroup" aria-label={label} className="flex gap-1 rounded-lg bg-fill p-1">
       {IMAGE_LAYOUTS.map((layout) => (
         <label
           key={layout}
-          className="relative flex min-h-8 cursor-pointer items-center gap-1.5 rounded-md px-3 text-[13px] font-semibold text-[#555555] has-checked:bg-white has-checked:text-[#111111] has-checked:shadow-sm has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-[#111111]"
+          className="relative flex min-h-8 cursor-pointer items-center gap-1.5 rounded-md px-3 text-[13px] font-semibold text-soft has-checked:bg-white has-checked:text-ink has-checked:shadow-sm has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ink"
         >
           <input type="radio" name={group} value={layout} checked={value === layout} onChange={() => onChange(layout)} className="sr-only" />
           <Icon d={LAYOUTS[layout].icon} />
@@ -150,8 +149,8 @@ function LinkFields({ block, path, name, errors, theme, linkLook, image, onChang
   const hardToRead = block.textColor !== undefined && contrast(block.textColor, look.behind) < 3;
   return (
     <>
-      <Field name={`${path}.label`} label="ラベル" value={block.label} onChange={(e) => onChange({ label: e.target.value })} errors={errors[`${path}.label`]} />
-      <Field name={`${path}.url`} label="URL" type="url" placeholder="https://" value={block.url} onChange={(e) => onChange({ url: e.target.value })} errors={errors[`${path}.url`]} />
+      <TextField name={`${path}.label`} label="ラベル" value={block.label} onChange={(e) => onChange({ label: e.target.value })} errors={errors[`${path}.label`]} />
+      <TextField name={`${path}.url`} label="URL" type="url" placeholder="https://" value={block.url} onChange={(e) => onChange({ url: e.target.value })} errors={errors[`${path}.url`]} />
       <div ref={options} className="contents">
         {shown("image") ? (
           <div data-option="image" className="flex flex-col gap-1.5">
@@ -189,10 +188,10 @@ function LinkFields({ block, path, name, errors, theme, linkLook, image, onChang
               onChange={(textColor) => onChange({ textColor })}
             />
             {shareColors ? (
-              <button
-                type="button"
+              <Button
+                variant="text"
                 // Pulled left by its own padding, so that its text lines up with the labels.
-                className={`${textButton} -ml-2.5 self-start`}
+                className="-ml-2.5 self-start"
                 onClick={() => {
                   shareColors();
                   // This button goes away once every link has the colors.
@@ -200,7 +199,7 @@ function LinkFields({ block, path, name, errors, theme, linkLook, image, onChang
                 }}
               >
                 全ボタンに適用
-              </button>
+              </Button>
             ) : null}
           </div>
         ) : null}
@@ -212,10 +211,10 @@ function LinkFields({ block, path, name, errors, theme, linkLook, image, onChang
       </div>
       <div role="group" aria-label={`${name}に追加`} className="flex flex-wrap gap-2 empty:hidden">
         {LINK_OPTIONS.filter(({ option }) => !shown(option)).map(({ option, label }) => (
-          <button key={option} type="button" data-add-option={option} className={`${secondaryButton} gap-1`} onClick={() => add(option)}>
-            <Icon d={PLUS} />
+          <Button key={option} data-add-option={option} onClick={() => add(option)}>
+            <Icon d={ICONS.plus} />
             {label}
-          </button>
+          </Button>
         ))}
       </div>
     </>
@@ -223,11 +222,11 @@ function LinkFields({ block, path, name, errors, theme, linkLook, image, onChang
 }
 
 function HeadingFields({ block, path, errors, onChange }: BlockFieldsProps<"heading">) {
-  return <Field name={`${path}.text`} label="見出し" value={block.text} onChange={(e) => onChange({ text: e.target.value })} errors={errors[`${path}.text`]} />;
+  return <TextField name={`${path}.text`} label="見出し" value={block.text} onChange={(e) => onChange({ text: e.target.value })} errors={errors[`${path}.text`]} />;
 }
 
 function TextFields({ block, path, errors, onChange }: BlockFieldsProps<"text">) {
-  return <Field name={`${path}.text`} label="テキスト" multiline value={block.text} onChange={(e) => onChange({ text: e.target.value })} errors={errors[`${path}.text`]} />;
+  return <TextArea name={`${path}.text`} label="テキスト" value={block.text} onChange={(e) => onChange({ text: e.target.value })} errors={errors[`${path}.text`]} />;
 }
 
 // Simple marks in the icons' stroke style, to tell embed rows apart.
@@ -240,11 +239,11 @@ const PROVIDER_ICONS: Record<EmbedProviderId, string> = {
 
 function EmbedFields({ block, path, errors, onChange }: BlockFieldsProps<"embed">) {
   return (
-    <Field name={`${path}.url`} label="URL" type="url" placeholder="YouTube や音楽サービスの URL" value={block.url} onChange={(e) => onChange({ url: e.target.value })} errors={errors[`${path}.url`]} />
+    <TextField name={`${path}.url`} label="URL" type="url" placeholder="YouTube や音楽サービスの URL" value={block.url} onChange={(e) => onChange({ url: e.target.value })} errors={errors[`${path}.url`]} />
   );
 }
 
-const slideArrow = `size-8 cursor-pointer rounded text-[#555555] disabled:cursor-not-allowed disabled:text-[#b3b3b3] ${focusRing}`;
+const slideArrow = "size-8 rounded text-soft disabled:text-faint";
 
 function SlidesFields({ block, path, errors, image, onChange }: BlockFieldsProps<"slides">) {
   const { slides } = block;
@@ -273,15 +272,15 @@ function SlidesFields({ block, path, errors, image, onChange }: BlockFieldsProps
       {/* relative: the hidden file inputs are absolute, and would otherwise widen the page from off-screen slides. */}
       <ol aria-label="スライド" className="relative m-0 flex list-none gap-3 overflow-x-auto p-1 empty:hidden">
         {slides.map((slide, i) => (
-          <li key={slide.id} data-slide={slide.id} className="flex w-52 shrink-0 flex-col gap-3 rounded-lg border border-[#e5e5e5] bg-white p-3">
+          <li key={slide.id} data-slide={slide.id} className="flex w-52 shrink-0 flex-col gap-3 rounded-lg border border-line bg-white p-3">
             <div className="flex items-center justify-between">
-              <button type="button" data-move="left" className={slideArrow} disabled={i === 0} onClick={() => move(i, i - 1)} aria-label={`スライド ${i + 1}を左へ`}>
+              <Button variant="bare" data-move="left" className={slideArrow} disabled={i === 0} onClick={() => move(i, i - 1)} aria-label={`スライド ${i + 1}を左へ`}>
                 ◀
-              </button>
+              </Button>
               <span className="text-[13px] font-semibold tabular-nums">{i + 1}</span>
-              <button type="button" data-move="right" className={slideArrow} disabled={i === slides.length - 1} onClick={() => move(i, i + 1)} aria-label={`スライド ${i + 1}を右へ`}>
+              <Button variant="bare" data-move="right" className={slideArrow} disabled={i === slides.length - 1} onClick={() => move(i, i + 1)} aria-label={`スライド ${i + 1}を右へ`}>
                 ▶
-              </button>
+              </Button>
             </div>
             <div className="self-center">
               <BlockImagePicker
@@ -298,7 +297,7 @@ function SlidesFields({ block, path, errors, image, onChange }: BlockFieldsProps
                 }}
               />
             </div>
-            <Field
+            <TextField
               name={`${path}.slides.${i}.url`}
               label="URL（任意）"
               type="url"
@@ -314,7 +313,7 @@ function SlidesFields({ block, path, errors, image, onChange }: BlockFieldsProps
         ))}
       </ol>
       {slides.length < MAX_SLIDES ? <AddImagesTile label="スライドの画像を追加" hint={`${MAX_SLIDES} 枚まで`} onAdd={add} /> : null}
-      {errors[`${path}.slides`] ? <p className={`m-0 ${errorText}`}>{errors[`${path}.slides`]!.join(" ")}</p> : null}
+      <FieldError errors={errors[`${path}.slides`]} />
     </div>
   );
 }
@@ -446,7 +445,7 @@ function BlockMark({ spec, icon = spec.icon, color, textColor, image }: { spec: 
       aria-label={label}
       title={label}
       style={color ? { background: color, color: readableOn(color) } : undefined}
-      className={`relative flex size-8 shrink-0 items-center justify-center rounded-lg border border-black/15 ${color ? "" : "bg-[#eeeeee]"}`}
+      className={`relative flex size-8 shrink-0 items-center justify-center rounded-lg border border-black/15 ${color ? "" : "bg-fill"}`}
     >
       <Icon d={icon} />
       {textColor ? <span style={{ background: textColor }} className="absolute -right-1 -bottom-1 size-3 rounded-full border border-black/25 ring-2 ring-white" /> : null}
@@ -547,28 +546,17 @@ export function AddBlockMenu({ onAdd }: { onAdd: (block: EditorBlock) => void })
         if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) setOpen(false);
       }}
     >
-      <button
-        ref={trigger}
-        type="button"
-        data-add="blocks"
-        aria-label="コンテンツを追加"
-        aria-expanded={open}
-        title="追加"
-        className={`${iconButton} text-[#333333]`}
-        onClick={() => setOpen(!open)}
-      >
-        <Icon d={PLUS} />
-      </button>
+      <IconButton icon={ICONS.plus} ref={trigger} data-add="blocks" label="コンテンツを追加" aria-expanded={open} title="追加" onClick={() => setOpen(!open)} />
       {open ? (
-        <div className="absolute top-full right-0 z-10 mt-1.5 grid w-max grid-cols-3 gap-1 rounded-xl border border-[#d4d4d4] bg-white p-1.5 shadow-lg">
+        <div className="absolute top-full right-0 z-10 mt-1.5 grid w-max grid-cols-3 gap-1 rounded-xl border border-edge bg-white p-1.5 shadow-lg">
           {(Object.keys(BLOCKS) as BlockKind[]).map((kind) => {
             const spec = specOf(kind);
             return (
-              <button
+              <Button
+                variant="bare"
                 key={kind}
-                type="button"
                 data-kind={kind}
-                className={`flex w-18 cursor-pointer flex-col items-center gap-1 rounded-lg py-2 text-[11px] font-semibold whitespace-nowrap text-[#333333] hover:bg-[#f5f5f5] ${focusRing}`}
+                className="flex w-18 flex-col items-center gap-1 rounded-lg py-2 text-[11px] font-semibold whitespace-nowrap text-strong hover:bg-ground"
                 onClick={() => {
                   setOpen(false);
                   onAdd(spec.empty(crypto.randomUUID()));
@@ -576,7 +564,7 @@ export function AddBlockMenu({ onAdd }: { onAdd: (block: EditorBlock) => void })
               >
                 <Icon d={spec.icon} />
                 {spec.label}
-              </button>
+              </Button>
             );
           })}
         </div>

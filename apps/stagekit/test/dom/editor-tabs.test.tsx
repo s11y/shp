@@ -2,7 +2,7 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { createRoutesStub, Link } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { FlashProvider, rejected, saved } from "../../app/admin/flash";
+import { FlashProvider, rejected, saved } from "@shp/ui/flash";
 import AdminPage from "../../app/routes/admin._index";
 import { DEFAULT_THEME } from "../../src/domain/theme";
 

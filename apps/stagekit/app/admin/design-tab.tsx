@@ -1,3 +1,4 @@
+import { Button, FieldError, Icon, ICONS } from "@shp/ui";
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import type { Section } from "../../src/domain/section";
 import {
@@ -19,10 +20,8 @@ import { mediaPath } from "../storefront/media";
 import { THEMES } from "../themes";
 import { FONTS, sampleFontsHref, sampleFontStyle } from "../themes/fonts";
 import { rootProps, ThemedPage } from "../themes/themed-page";
-import type { FieldErrors } from "./flash";
+import type { FieldErrors } from "@shp/ui/flash";
 import { ImagePicker, useImagePick } from "./image-picker";
-import { Icon } from "./list-row";
-import { focusRing, textButton } from "./ui";
 
 const PAGE_WIDTH = 390;
 const THUMB_HEIGHT = 460;
@@ -50,7 +49,7 @@ function Thumbnail({ children }: { children: ReactNode }) {
       ref={box}
       aria-hidden="true"
       inert
-      className="w-full overflow-hidden rounded-lg border border-[#e5e5e5]"
+      className="w-full overflow-hidden rounded-lg border border-line"
       style={{ aspectRatio: `${PAGE_WIDTH} / ${THUMB_HEIGHT}` }}
     >
       <div
@@ -72,7 +71,7 @@ function Thumbnail({ children }: { children: ReactNode }) {
 function ButtonSample({ themeKey, settings }: { themeKey: ThemeKey; settings: ThemeSettings }) {
   const { Page, Sections } = THEMES[themeKey];
   return (
-    <div aria-hidden="true" inert className="sk-sample w-full overflow-hidden rounded-lg border border-[#e5e5e5]">
+    <div aria-hidden="true" inert className="sk-sample w-full overflow-hidden rounded-lg border border-line">
       <Page embedded rootProps={rootProps(settings)}>
         <Sections.blocks section={SAMPLE_LINK} />
       </Page>
@@ -105,14 +104,14 @@ function ButtonChoice<T extends ButtonShape | ButtonFill>({
       <legend className="text-[13px] font-semibold">{title}</legend>
       <div className="mt-1.5 grid grid-cols-[repeat(auto-fill,minmax(130px,1fr))] gap-3">
         {[undefined, ...options].map((option) => (
-          <label key={option ?? ""} className={`${choice} gap-2 bg-[#f5f5f5] text-center`}>
+          <label key={option ?? ""} className={`${choice} gap-2 bg-ground text-center`}>
             <input type="radio" name={name} value={option ?? ""} checked={value === option} onChange={() => onChange(option)} className="sr-only" />
             {sample(option)}
             <span className="text-sm">{option ? labels[option] : THEME_OWN}</span>
           </label>
         ))}
       </div>
-      {errors ? <p className="mt-2 text-sm text-red-700">{errors.join(" ")}</p> : null}
+      <FieldError errors={errors} />
     </fieldset>
   );
 }
@@ -120,12 +119,12 @@ function ButtonChoice<T extends ButtonShape | ButtonFill>({
 // An optional setting, closed to its name and current value. One opens at a time. A closed one still posts its fields.
 function Tuning({ title, value, invalid, children }: { title: string; value: string; invalid: boolean; children: ReactNode }) {
   return (
-    <details name="tuning" open={invalid} className="group rounded-xl border border-[#e5e5e5] bg-white open:border-[#111111]">
-      <summary className={`flex min-h-14 cursor-pointer list-none items-center gap-3 rounded-xl px-5 [&::-webkit-details-marker]:hidden ${focusRing}`}>
+    <details name="tuning" open={invalid} className="group rounded-xl border border-line bg-white open:border-ink">
+      <summary className="ui-focus flex min-h-14 cursor-pointer list-none items-center gap-3 rounded-xl px-5 [&::-webkit-details-marker]:hidden">
         <span className="flex-1 text-[15px] font-bold">{title}</span>
-        <span className="min-w-0 truncate text-[13px] text-[#666666]">{value}</span>
-        <span className="text-[#666666] group-open:rotate-180">
-          <Icon d="M6 9l6 6 6-6" />
+        <span className="min-w-0 truncate text-[13px] text-muted">{value}</span>
+        <span className="text-muted group-open:rotate-180">
+          <Icon d={ICONS.chevron} />
         </span>
       </summary>
       <div className="px-5 pt-1 pb-5">{children}</div>
@@ -135,7 +134,7 @@ function Tuning({ title, value, invalid, children }: { title: string; value: str
 
 // relative: the hidden radios are absolute, and would otherwise escape a scrolling row.
 const choice =
-  "relative flex min-w-0 cursor-pointer flex-col items-center rounded-xl border border-[#e5e5e5] p-3 has-[:checked]:border-[#111111] has-[:checked]:ring-1 has-[:checked]:ring-[#111111] has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-[#111111]";
+  "relative flex min-w-0 cursor-pointer flex-col items-center rounded-xl border border-line p-3 has-[:checked]:border-ink has-[:checked]:ring-1 has-[:checked]:ring-ink has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ink";
 
 // The theme as it is being chosen. The editor holds it, so that the preview and the content tab follow it.
 export function useDesign(saved: ThemeChoice) {
@@ -244,15 +243,15 @@ export function DesignTab({
             </label>
           ))}
         </div>
-        {errors.themeKey ? <p className="mt-2 text-sm text-red-700">{errors.themeKey.join(" ")}</p> : null}
+        <FieldError errors={errors.themeKey} />
       </fieldset>
 
       <div className="mt-3 flex min-h-8 flex-wrap items-center justify-between gap-x-3">
-        <h2 className="text-[13px] font-semibold text-[#555555]">カスタマイズ</h2>
+        <h2 className="text-[13px] font-semibold text-soft">カスタマイズ</h2>
         {font || buttonShape || buttonFill || background ? (
-          <button type="button" className={textButton} onClick={design.resetTuning}>
+          <Button variant="text" onClick={design.resetTuning}>
             初期設定に戻す
-          </button>
+          </Button>
         ) : null}
       </div>
       <Tuning title="フォント" value={font ? FONTS[font].label : THEME_OWN} invalid={Boolean(errors.font)}>
@@ -260,12 +259,12 @@ export function DesignTab({
           <legend className="sr-only">フォント</legend>
           <link rel="stylesheet" href={sampleFontsHref(FONT_SAMPLE)} precedence="default" />
           <div className="grid grid-cols-[repeat(auto-fill,minmax(130px,1fr))] gap-3">
-            <label className={`${choice} min-h-24 bg-[#f5f5f5] justify-center text-center`}>
+            <label className={`${choice} min-h-24 bg-ground justify-center text-center`}>
               <input type="radio" name="font" value="" checked={font === undefined} onChange={() => design.setFont(undefined)} className="sr-only" />
               <span className="text-sm font-medium">{THEME_OWN}</span>
             </label>
             {FONT_KEYS.map((key) => (
-              <label key={key} className={`${choice} min-h-24 bg-[#f5f5f5] justify-center gap-1 text-center`}>
+              <label key={key} className={`${choice} min-h-24 bg-ground justify-center gap-1 text-center`}>
                 <input type="radio" name="font" value={key} checked={font === key} onChange={() => design.setFont(key)} className="sr-only" />
                 <span aria-hidden="true" className="text-2xl whitespace-nowrap" style={sampleFontStyle(FONTS[key])}>
                   {FONT_SAMPLE}
@@ -274,7 +273,7 @@ export function DesignTab({
               </label>
             ))}
           </div>
-          {errors.font ? <p className="mt-2 text-sm text-red-700">{errors.font.join(" ")}</p> : null}
+          <FieldError errors={errors.font} />
         </fieldset>
       </Tuning>
       <Tuning
@@ -311,7 +310,7 @@ export function DesignTab({
             label="背景画像"
             shape="square"
             filled={Boolean(background)}
-            preview={background ? <img src={background.src} alt="" width={96} height={96} className="block size-24 object-cover" /> : <span className="block size-24 bg-[#eeeeee]" />}
+            preview={background ? <img src={background.src} alt="" width={96} height={96} className="block size-24 object-cover" /> : <span className="block size-24 bg-fill" />}
             action={
               background
                 ? {
@@ -340,12 +339,12 @@ export function DesignTab({
               value={background.dim}
               aria-valuetext={`${background.dim}%`}
               onChange={(e) => design.setDim(Number(e.target.value))}
-              className="min-w-0 flex-1 accent-[#111111]"
+              className="min-w-0 flex-1 accent-ink"
             />
-            <code className="w-10 text-right text-[#666666]">{background.dim}%</code>
+            <span className="w-10 text-right text-muted tabular-nums">{background.dim}%</span>
           </label>
         ) : null}
-        {errors.dim ? <p className="mt-2 text-sm text-red-700">{errors.dim.join(" ")}</p> : null}
+        <FieldError errors={errors.dim} />
       </Tuning>
     </div>
   );

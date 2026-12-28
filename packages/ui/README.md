@@ -1,0 +1,28 @@
+# @shp/ui
+
+ゲートウェイと各アプリの管理画面で使う、共通の見た目と部品です。新しい画面は、ここにある部品を組み合わせて作ります。
+
+- [src/index.tsx](src/index.tsx)：ボタン、入力欄、カード、一覧、サイドバーなどの React 部品
+- [src/flash.tsx](src/flash.tsx)：「保存しました」のような、画面の下に出る通知
+- [src/ui.css](src/ui.css)：色、文字、余白。色は `--ui-ink` のような変数で使います
+
+## 使い方
+
+```tsx
+import { Button, Card, TextField } from "@shp/ui";
+
+<Card title="基本情報">
+  <TextField name="title" label="タイトル" hint="相手に見えます" required />
+  <Button type="submit" variant="primary">保存する</Button>
+</Card>
+```
+
+スタイルは、アプリの CSS の先頭で `@import "@shp/ui/ui.css";` と読み込みます。全ページを共通の見た目にするアプリでは、`<body>` に `ui-root` クラスを付けます。
+
+カレンダーの日付のように、ボタンに見えない操作部品は `<Button variant="bare">` で作り、見た目はアプリの CSS に書きます。
+
+## 独自の部品を作ると、テストが失敗します
+
+`pnpm --filter @shp/ui test` は、全アプリのコードを調べます。生の `<button>` や `<select>`、色の直書き、独自のフォント指定を見つけると、場所と直し方を表示して失敗します。
+
+必要な部品がないときは、アプリ側ではなくここに足してください。Stagekit の公開ページは、テーマごとに見た目が変わるので対象外です。

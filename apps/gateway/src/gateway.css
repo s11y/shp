@@ -1,0 +1,44 @@
+/* What only the gateway has. The rest is @shp/ui. */
+.notes { display: flex; flex-direction: column; gap: 4px; }
+.actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.stack { display: flex; flex-direction: column; gap: 16px; }
+.links { display: flex; flex-wrap: wrap; gap: 4px 12px; overflow-wrap: anywhere; }
+.name { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.secret { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 12px; overflow-wrap: anywhere; }
+.secret dt { color: var(--ui-muted); }
+.literal { padding: 2px 8px; border-radius: 4px; background: var(--ui-ground); font: inherit; overflow-wrap: anywhere; user-select: all; }
+
+/* The login and setup pages: one card in the middle. */
+.gate { display: grid; place-items: center; min-height: 100vh; padding: 16px; }
+.gate main { display: flex; flex-direction: column; gap: 20px; width: 100%; max-width: 400px; padding: 32px; border: 1px solid var(--ui-line); border-radius: 12px; background: #fff; }
+
+/* A member's row opens into its form without a script. */
+summary { list-style: none; cursor: pointer; }
+summary::-webkit-details-marker { display: none; }
+.member { display: flex; align-items: center; gap: 12px; width: 100%; }
+.member > .ui-card-title { flex: 1; min-width: 0; }
+.edit { width: 100%; }
+.edit[open] > * + * { margin-top: 16px; }
+.edit[open] > .member .when-closed, .edit:not([open]) > .member .when-open { display: none; }
+.edit > .member:hover .ui-button { background: var(--ui-ground); }
+.ui-row:has(> .edit[open]) { padding: 16px; border: 1.5px solid var(--ui-ink); background: var(--ui-panel); }
+.adding { padding: 16px; border: 1.5px solid var(--ui-ink); border-radius: 10px; background: var(--ui-panel); }
+.acts { display: flex; flex-wrap: wrap; gap: 8px; padding-top: 12px; border-top: 1px solid var(--ui-line); }
+.acts details[open] { flex-basis: 100%; }
+.confirm { display: flex; flex-direction: column; gap: 12px; margin-top: 8px; padding: 12px; border: 1px solid var(--ui-line); border-radius: 10px; background: #fff; }
+
+.grants { display: flex; flex-direction: column; gap: 8px; }
+.grants legend { margin-bottom: 6px; }
+.grant { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 13px; }
+.grant select { width: auto; min-width: 132px; }
+/* Owners and admins have every app, so the choice only shows for a member. */
+form:not(:has([name=role] option[value=member]:checked)) .only-member { display: none; }
+form:has([name=role] option[value=member]:checked) .only-managers { display: none; }
+
+.pw { position: relative; }
+.pw input { padding-right: 44px; }
+.pw-toggle { position: absolute; top: 0; right: 0; display: flex; align-items: center; justify-content: center; width: 40px; height: 40px; border-radius: 8px; color: var(--ui-muted); }
+.pw-toggle[hidden] { display: none; }
+.pw-toggle:hover { color: var(--ui-ink); }
+.pw-toggle .eye-off, .pw-toggle[aria-pressed="true"] .eye { display: none; }
+.pw-toggle[aria-pressed="true"] .eye-off { display: block; }

@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { Background, DEFAULT_BACKGROUND_DIM, ThemeKey, ThemeSettings, type ThemeChoice } from "../../src/domain/theme";
-import type { FieldErrors } from "./flash";
+import type { FieldErrors } from "@shp/ui/flash";
 
 // The theme's fields as the editor posts them, the background image aside.
 const ThemeForm = z.object({
