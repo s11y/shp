@@ -6,7 +6,7 @@ import { googleAccount, googleClient, isConnected, syncBookings } from "../../sr
 import { requireHost } from "../../src/host";
 import { cancelBookingAsHost, listCalendars, listPages, listPolls, upcomingBookings } from "../../src/store";
 import { formatRange, formatDate, formatTime } from "../../src/time";
-import { CopyButton, Place } from "../ui";
+import { CopyIconButton, Place } from "../ui";
 import type { Route } from "./+types/admin.home";
 
 export async function loader({ request, context: { env } }: Route.LoaderArgs) {
@@ -60,9 +60,9 @@ export default function AdminHome({ loaderData: d }: Route.ComponentProps) {
         {d.pages.length === 0 ? <Empty>まだありません</Empty> : (
           <Rows>
             {d.pages.map((p) => (
-              <Row wrap key={p.id}>
+              <Row key={p.id}>
                 <Link to={`/admin/pages/${p.id}`} className="row-link"><RowMain title={p.title} sub={`${p.rules.durationMin}分・${p.isOpen ? "受付中" : "受付停止中"}`} /></Link>
-                <CopyButton label="リンクをコピー" path={`/b/${p.slug}`} />
+                <CopyIconButton label={`「${p.title}」のリンクをコピー`} title="リンクをコピー" path={`/b/${p.slug}`} />
               </Row>
             ))}
           </Rows>
@@ -72,11 +72,11 @@ export default function AdminHome({ loaderData: d }: Route.ComponentProps) {
         {d.polls.length === 0 ? <Empty>まだありません</Empty> : (
           <Rows>
             {d.polls.map((p) => (
-              <Row wrap key={p.id}>
+              <Row key={p.id}>
                 <Link to={`/admin/polls/${p.id}`} className="row-link">
                   <RowMain title={p.title} sub={p.decidedStart === null ? `回答 ${p.answers}件` : `${formatDate(p.decidedStart)} ${formatTime(p.decidedStart)} に決定`} />
                 </Link>
-                <CopyButton label="リンクをコピー" path={`/p/${p.id}`} />
+                <CopyIconButton label={`「${p.title}」のリンクをコピー`} title="リンクをコピー" path={`/p/${p.id}`} />
               </Row>
             ))}
           </Rows>
@@ -86,7 +86,7 @@ export default function AdminHome({ loaderData: d }: Route.ComponentProps) {
         {d.bookings.length === 0 ? <Empty>まだありません</Empty> : (
           <Rows>
             {d.bookings.map((b) => (
-              <Row wrap key={b.id}>
+              <Row key={b.id}>
                 <RowMain title={formatRange(b)}>
                   <span>{b.title}{b.guestName && <>・{b.guestName}さん（<a href={`mailto:${b.guestEmail}`}>{b.guestEmail}</a>）</>}</span>
                   {b.location && <span className="ui-row-sub"><Place value={b.location} /></span>}

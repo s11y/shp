@@ -1,9 +1,11 @@
-import { Button, buttonClass } from "@shp/ui";
+import { Button, buttonClass, ICONS, IconButton } from "@shp/ui";
 import { useState } from "react";
 import { googleCalendarUrl, type CalendarEvent } from "../src/calendar-event";
 
+type CopySource = { text: string } | { path: string };
+
 /** Copies `text`, or the full URL of `path`. */
-export function CopyButton({ label, ...source }: { label: string } & ({ text: string } | { path: string })) {
+function useCopy(source: CopySource) {
   const [state, setState] = useState<"idle" | "done" | "failed">("idle");
   const copy = async () => {
     try {
@@ -14,10 +16,26 @@ export function CopyButton({ label, ...source }: { label: string } & ({ text: st
     }
     setTimeout(() => setState("idle"), 2000);
   };
+  return { state, copy, result: { idle: null, done: "コピーしました", failed: "コピーできませんでした" }[state] };
+}
+
+export function CopyButton({ label, ...source }: { label: string } & CopySource) {
+  const { copy, result } = useCopy(source);
   return (
     <Button onClick={copy}>
-      <span aria-live="polite">{{ idle: label, done: "コピーしました", failed: "コピーできませんでした" }[state]}</span>
+      <span aria-live="polite">{result ?? label}</span>
     </Button>
+  );
+}
+
+/** For a list, where `label` also names the row. */
+export function CopyIconButton({ label, title, ...source }: { label: string; title: string } & CopySource) {
+  const { state, copy, result } = useCopy(source);
+  return (
+    <>
+      <IconButton icon={{ idle: ICONS.copy, done: ICONS.check, failed: ICONS.alert }[state]} label={label} title={result ?? title} onClick={copy} />
+      <span role="status" className="ui-sr-only">{result}</span>
+    </>
   );
 }
 
