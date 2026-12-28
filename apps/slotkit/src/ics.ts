@@ -12,8 +12,8 @@ function instant(t: ICAL.Time): number {
 
 const MAX_OCCURRENCES = 50_000;
 
-/** The times inside `window` when the calendar's owner is busy. Throws when `text` is not a calendar. */
-export function parseBusy(text: string, window: Interval): Interval[] {
+/** The times inside `window` when the calendar's owner is busy. `skipAllDay` leaves out all-day events. Throws when `text` is not a calendar. */
+export function parseBusy(text: string, window: Interval, skipAllDay = false): Interval[] {
   const calendar = new ICAL.Component(ICAL.parse(text));
   if (calendar.name !== "vcalendar") throw new Error("not a calendar");
   const events = calendar.getAllSubcomponents("vevent").map((c) => new ICAL.Event(c));
@@ -29,7 +29,7 @@ export function parseBusy(text: string, window: Interval): Interval[] {
     const { component } = event;
     if (component.getFirstPropertyValue("transp") === "TRANSPARENT") continue;
     if (component.getFirstPropertyValue("status") === "CANCELLED") continue;
-    if (!event.startDate) continue;
+    if (!event.startDate || (skipAllDay && event.startDate.isDate)) continue;
     const first = instant(event.startDate);
     // Without an end, an all-day event lasts one day and a timed one takes no time.
     const hasEnd = component.hasProperty("dtend") || component.hasProperty("duration");

@@ -35,18 +35,23 @@ async function googleView(env: Env, hostId: string) {
   if (!client) return null;
   const account = await googleAccount(env.DB, hostId);
   if (!isConnected(account)) return { connected: false } as const;
-  const { calendarId, readIds, fetchedAt, readError, writeError } = account;
-  return { connected: true, ...(await calendarChoices(client, account)), calendarId, readIds, fetchedAt, readError, writeError } as const;
+  const { calendarId, readIds, skipAllDay, fetchedAt, readError, writeError } = account;
+  return { connected: true, ...(await calendarChoices(client, account)), calendarId, readIds, skipAllDay, fetchedAt, readError, writeError } as const;
 }
 
 // Google's freeBusy takes at most 50 calendars at once.
+// An unticked checkbox sends nothing.
+const Ticked = z.string().nullish().transform(Boolean);
+
 const Choice = z.object({
-  read: z.array(z.string().min(1).max(200)).max(50, "選べるカレンダーは 50 個までです"),
-  write: z.string({ error: "予約を書き込むカレンダーを選んでください" }).min(1, "予約を書き込むカレンダーを選んでください").max(200),
+  readIds: z.array(z.string().min(1).max(200)).max(50, "選べるカレンダーは 50 個までです"),
+  calendarId: z.string({ error: "予約を書き込むカレンダーを選んでください" }).min(1, "予約を書き込むカレンダーを選んでください").max(200),
+  skipAllDay: Ticked,
 });
 
 const Submission = z.object({
   name: required("名前", 40),
+  skipAllDay: Ticked,
   url: z.string().trim().max(2000).transform((u) => u.replace(/^webcal:/, "https:")).pipe(z.url({ protocol: /^https$/, error: "https:// で始まる iCal の URL を入れてください" })),
 });
 
@@ -65,8 +70,8 @@ export async function action({ request, context: { env, ctx } }: Route.ActionArg
       return { ok: true } as const;
     }
     if (intent !== "choose") notFound();
-    const choice = Choice.safeParse({ read: body.getAll("read"), write: body.get("write") });
-    const error = choice.success ? await chooseCalendars(env.DB, client, host.id, choice.data.read, choice.data.write) : choice.error.issues[0]!.message;
+    const choice = Choice.safeParse({ readIds: body.getAll("read"), calendarId: body.get("write"), skipAllDay: body.get("skipAllDay") });
+    const error = choice.success ? await chooseCalendars(env.DB, client, host.id, choice.data) : choice.error.issues[0]!.message;
     if (error === null) ctx.waitUntil(syncBookings(env, host.id));
     return error === null ? ({ ok: true } as const) : data({ ok: false, google: error } as const, 400);
   }
@@ -101,11 +106,15 @@ function GoogleCard({ google: g, error }: { google: GoogleView; error: string | 
             <Form method="post" reloadDocument><Button type="submit" variant="primary" name="intent" value="connect">つなぎ直す</Button></Form>
           )}
           {g.choices && (
-            <Form method="post" className="stack" key={[g.calendarId, ...g.readIds].join()}>
+            <Form method="post" className="stack" key={[g.calendarId, g.skipAllDay, ...g.readIds].join()}>
               <fieldset className="stack">
                 <legend>予定が入っている時間を外すカレンダー</legend>
                 {g.choices.readable.map((c) => <CheckField key={c.id} name="read" value={c.id} label={c.name} defaultChecked={g.readIds.includes(c.id)} />)}
               </fieldset>
+              <div>
+                <CheckField name="skipAllDay" label="終日の予定は無視する" defaultChecked={g.skipAllDay} />
+                <p className="ui-hint">展覧会の会期のような予定があっても、その日の時間を候補に出します。終日で入れた休みの日も候補に出ます。ほかの人のカレンダーには効きません</p>
+              </div>
               <SelectField name="write" label="予約を書き込むカレンダー" hint="変えると、次の予約から新しいカレンダーに書き込みます。書き込み済みの予約は、もとのカレンダーに残ります" required defaultValue={g.choices.writable.some((c) => c.id === g.calendarId) ? g.calendarId : ""}>
                 <option value="" disabled>選んでください</option>
                 {g.choices.writable.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
@@ -137,7 +146,7 @@ export default function Calendars({ loaderData: d, actionData }: Route.Component
             {d.calendars.map((c) => (
               <Row wrap key={c.id}>
                 <RowMain title={c.name}>
-                  <span className={c.error ? "ui-error-text" : "ui-row-sub"}>{c.error ? `${c.error}。${formatDate(c.fetchedAt)} ${formatTime(c.fetchedAt)} に読み込んだ予定を使っています` : `${formatDate(c.fetchedAt)} ${formatTime(c.fetchedAt)} に読み込みました`}</span>
+                  <span className={c.error ? "ui-error-text" : "ui-row-sub"}>{c.error ? `${c.error}。${formatDate(c.fetchedAt)} ${formatTime(c.fetchedAt)} に読み込んだ予定を使っています` : `${formatDate(c.fetchedAt)} ${formatTime(c.fetchedAt)} に読み込みました`}{c.skipAllDay && "。終日の予定は無視しています"}</span>
                 </RowMain>
                 <Form method="post" onSubmit={(e) => { if (!confirm("このカレンダーを外しますか？")) e.preventDefault(); }}><Button type="submit" variant="danger" name="remove" value={c.id}>外す</Button></Form>
               </Row>
@@ -147,6 +156,7 @@ export default function Calendars({ loaderData: d, actionData }: Route.Component
         <Form method="post" className="stack" key={d.calendars.length}>
           <TextField name="name" label="名前" required maxLength={40} placeholder="仕事用" />
           <TextField name="url" label="iCal の URL" hint="Google カレンダーでは、パソコンの「設定」で左のカレンダー名を選び、「iCal 形式の非公開 URL」をコピーします" required maxLength={2000} placeholder="https://calendar.google.com/calendar/ical/…/basic.ics" autoCapitalize="none" />
+          <CheckField name="skipAllDay" label="終日の予定は無視する" />
           <ErrorNote>{failed && "error" in failed && failed.error}</ErrorNote>
           <div><Button type="submit" variant="primary" disabled={sending}>{sending ? "読み込んでいます…" : "つなぐ"}</Button></div>
         </Form>

@@ -19,6 +19,8 @@ export function fakeGoogle() {
     ] as { id: string; summary: string; primary?: boolean; accessRole: string }[],
     events: new Map<string, Map<string, Event>>(),
     busy: {} as Record<string, { start: number; end: number }[]>,
+    /** Events the host made in Google. Only events.list tells what they are; freeBusy is set through `busy`. */
+    own: {} as Record<string, object[]>,
     /** Calendars that freeBusy reports an error for, inside a 200 answer. */
     unreadable: new Set<string>(),
     revokedTokens: [] as string[],
@@ -66,12 +68,19 @@ export function fakeGoogle() {
       const at = Number(url.searchParams.get("pageToken") ?? 0);
       return json({ items: g.calendars.slice(at, at + 1), nextPageToken: at + 1 < g.calendars.length ? String(at + 1) : undefined });
     }
-    const [, calendarId, collection, eventId] = path;
-    const calendar = g.calendars.find((c) => c.id === calendarId);
-    if (!calendarId || !calendar || collection !== "events") return json({}, 404);
+    const [, asked, collection, eventId] = path;
+    const calendar = g.calendars.find((c) => (asked === "primary" ? c.primary : c.id === asked));
+    if (!calendar || collection !== "events") return json({}, 404);
     if (calendar.accessRole !== "owner") return json({}, 403);
+    const calendarId = calendar.id;
     const events = g.events.get(calendarId) ?? new Map<string, Event>();
     g.events.set(calendarId, events);
+    if (request.method === "GET") {
+      const written = [...events.values()].map((e) => ({ status: e.cancelled ? "cancelled" : "confirmed", start: e.start, end: e.end }));
+      const all = [...(g.own[calendarId] ?? []), ...written];
+      const at = Number(url.searchParams.get("pageToken") ?? 0);
+      return json({ items: all.slice(at, at + 1), nextPageToken: at + 1 < all.length ? String(at + 1) : undefined });
+    }
     if (request.method === "POST") {
       await g.onInsert?.();
       // Google keeps the id of a deleted event.

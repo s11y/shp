@@ -122,6 +122,47 @@ export async function freeBusy(token: string, ids: string[], window: Interval): 
   });
 }
 
+const When = z.object({ date: z.string().optional(), dateTime: Instant.optional() });
+const EventTimes = z.object({
+  items: z
+    .array(z.object({
+      status: z.string().optional(),
+      transparency: z.string().optional(),
+      start: When.optional(),
+      end: When.optional(),
+      attendees: z.array(z.object({ self: z.boolean().optional(), responseStatus: z.string().optional() })).optional(),
+    }))
+    .default([]),
+  nextPageToken: z.string().optional(),
+});
+
+/** Like `freeBusy`, but without all-day events, which freeBusy cannot tell apart. Works only for an `owned` calendar. */
+export async function timedBusy(token: string, calendarId: string, window: Interval): Promise<Interval[]> {
+  const busy: Interval[] = [];
+  let pageToken: string | undefined;
+  do {
+    const query = new URLSearchParams({
+      timeMin: new Date(window.start).toISOString(),
+      timeMax: new Date(window.end).toISOString(),
+      singleEvents: "true",
+      maxResults: "2500",
+      // Only the host's own answer to an invitation, and never what an event is about.
+      maxAttendees: "1",
+      fields: "nextPageToken,items(status,transparency,start,end,attendees(self,responseStatus))",
+      ...(pageToken ? { pageToken } : {}),
+    });
+    const page = await read(await api(token, `${events(calendarId)}?${query}`), EventTimes);
+    for (const { status, transparency, start, end, attendees } of page.items) {
+      if (status === "cancelled" || transparency === "transparent") continue;
+      if (attendees?.some((a) => a.self && a.responseStatus === "declined")) continue;
+      // An all-day event has a `date` instead.
+      if (start?.dateTime !== undefined && end?.dateTime !== undefined && start.dateTime < end.dateTime) busy.push({ start: start.dateTime, end: end.dateTime });
+    }
+    pageToken = page.nextPageToken;
+  } while (pageToken);
+  return busy;
+}
+
 // --- Events -------------------------------------------------------------------------------------
 
 /** A booking id without its hyphens is a valid event id, so writing the same booking twice makes one event. */
