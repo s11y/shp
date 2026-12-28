@@ -1,4 +1,4 @@
-import { Card, Empty, ErrorNote, ICONS, IconButton, Notice, PageHead, Row, RowMain, Rows, buttonClass } from "@shp/ui";
+import { Card, Empty, ErrorNote, ICONS, Icon, IconButton, Notice, PageHead, Row, RowMain, Rows, buttonClass } from "@shp/ui";
 import { saved, useFlash } from "@shp/ui/flash";
 import { useEffect, useState } from "react";
 import { Form, Link, useSearchParams } from "react-router";
@@ -38,6 +38,10 @@ function useSavedFlash() {
   }, []);
 }
 
+const AddLink = ({ to, label }: { to: string; label: string }) => (
+  <Link to={to} aria-label={label} title={label} className={buttonClass("secondary", true)}><Icon d={ICONS.plus} /></Link>
+);
+
 export default function AdminHome({ loaderData: d }: Route.ComponentProps) {
   useSavedFlash();
   return (
@@ -52,7 +56,7 @@ export default function AdminHome({ loaderData: d }: Route.ComponentProps) {
       {!d.hasCalendar && (
         <Notice>カレンダーがつながっていません。<Link to="/admin/calendars">つなぐ</Link></Notice>
       )}
-      <Card title="予約ページ" action={<Link className={buttonClass()} to="/admin/pages/new">予約ページを作る</Link>}>
+      <Card title="予約ページ" action={<AddLink to="/admin/pages/new" label="予約ページを作る" />}>
         {d.pages.length === 0 ? <Empty>まだありません</Empty> : (
           <Rows>
             {d.pages.map((p) => (
@@ -64,7 +68,7 @@ export default function AdminHome({ loaderData: d }: Route.ComponentProps) {
           </Rows>
         )}
       </Card>
-      <Card title="複数人の日程調整" action={<Link className={buttonClass()} to="/admin/polls/new">候補を出す</Link>}>
+      <Card title="複数人の日程調整" action={<AddLink to="/admin/polls/new" label="候補を出す" />}>
         {d.polls.length === 0 ? <Empty>まだありません</Empty> : (
           <Rows>
             {d.polls.map((p) => (
