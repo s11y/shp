@@ -3,6 +3,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync
 import path from "node:path";
 import { AppId, generateKeyPair, parseManifest, resourceName, workerName, type AppManifest } from "@shp/app-sdk";
 import { adoptD1, adoptKv, adoptR2, ensureD1, ensureKv, ensureR2, GATEWAY_DB, GATEWAY_WORKER, listD1, listKv, listR2, putSecret, secretNames } from "./cloud.ts";
+import type { DomainConflict, FindDomainConflict } from "./custom-domain.ts";
 import { deleteEntryWorker, deployEntryWorker } from "./entry-worker.ts";
 import { addCustomHost, appHostname, findHost, gatewayConfigPath, listCustomHosts, removeCustomHost, gatewayHostname, listApps, registerApp, syncGateway, unregisterApp, UNKNOWN_SUBDOMAIN, writeDbConfig, writeGatewayConfig, type GatewayPaths } from "./gateway.ts";
 import { parseJsonc } from "./jsonc.ts";
@@ -11,7 +12,7 @@ import { fromDir, PACKAGE_NAME, resolveSource, toTarGz, type Source } from "./so
 import { forgetAdoptions, readAdoptions, readSettings, requireState, saveAdoption, writeSettings, type Adoption, type State } from "./state.ts";
 import { safeRelPath } from "./tar.ts";
 
-export type Ctx = GatewayPaths & { runner: Runner; log: (message: string) => void; fetch: typeof fetch };
+export type Ctx = GatewayPaths & { runner: Runner; log: (message: string) => void; fetch: typeof fetch; findDomainConflict: FindDomainConflict };
 
 const HOSTNAME = /^(?=.{1,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,}$/;
 
@@ -312,8 +313,13 @@ export function validateCustomHostname(raw: string, state: State): string {
   return raw;
 }
 
+const conflictMessage = (hostname: string, conflict: DomainConflict): string =>
+  conflict.kind === "worker"
+    ? `${hostname} is already a Custom Domain of the Worker "${conflict.service}". Nothing was changed. Remove it from that Worker in the Cloudflare dashboard, or choose another hostname.`
+    : `${hostname} already has a DNS record, and adding it here would replace that record. Nothing was changed. If nothing uses the record, delete it in the Cloudflare dashboard (DNS > Records) and run this again. Otherwise choose another hostname.`;
+
 /** Deploys the gateway with the route first, then records the host, so a failed deploy (zone not on this account) leaves no row. */
-export function domainAdd(ctx: Ctx, rawId: string, rawHost: string): void {
+export async function domainAdd(ctx: Ctx, rawId: string, rawHost: string): Promise<void> {
   const id = AppId.parse(rawId);
   const { runner, log } = ctx;
   must(runner, ["whoami"]);
@@ -323,9 +329,11 @@ export function domainAdd(ctx: Ctx, rawId: string, rawHost: string): void {
   if (!listApps(runner, config).some((a) => a.id === id)) throw new Error(`App "${id}" is not installed`);
   const owner = findHost(runner, config, hostname);
   if (owner && owner.app_id !== id) throw new Error(`${hostname} already belongs to app "${owner.app_id}"`);
+  const conflict = await ctx.findDomainConflict(hostname);
+  if (conflict) throw new Error(conflictMessage(hostname, conflict));
   syncGateway(runner, ctx, state, log, [hostname]);
   addCustomHost(runner, config, hostname, id);
-  log(`${hostname} -> ${id}. The hostname must have no CNAME record and its zone must be on this Cloudflare account (wrangler deploy checks both).`);
+  log(`${hostname} -> ${id}`);
 }
 
 export function domainRemove(ctx: Ctx, rawHost: string): void {

@@ -10,7 +10,7 @@
 | `shp deploy [dir]` | `install` from a built app directory. `apps/stagekit` works as is after `pnpm --filter @stagekit/web build` (`build/server` becomes `worker/`, `build/client` becomes `worker/client/`) |
 | `shp delete <id> [--purge]` | (workers.dev: delete the entry Worker,) unregister, redeploy gateway, delete the Worker; `--purge` also deletes D1/R2/KV named `shp-<id>--<binding>`, never adopted ones |
 | `shp reset-password <email>` | new one-time password for an operator (printed once); ends their sessions |
-| `shp domain add <app-id> <hostname>` | Custom Domain for an app: validates the hostname, refuses one owned by another app, deploys the gateway with route `{ pattern, custom_domain: true }`, then inserts the `app_hosts` row (kind `custom`). Repeating converges |
+| `shp domain add <app-id> <hostname>` | Custom Domain for an app: validates the hostname, refuses one owned by another app, refuses one that already has a DNS record or belongs to another Worker (see "Routing and DNS"), deploys the gateway with route `{ pattern, custom_domain: true }`, then inserts the `app_hosts` row (kind `custom`). Repeating converges |
 | `shp domain remove <hostname>` / `shp domain list [app-id]` | drop the row and route, redeploy / list custom hosts |
 | `shp release [dir] [--version v] [--out file]` | write `shp-app.tar.gz` |
 
@@ -51,7 +51,7 @@ Everything the CLI remembers is in the gateway's own D1 `shp-gateway`, so anothe
 ## Routing and DNS
 
 The gateway is attached with the route `*.<domain>/*` (zone `--zone`, default the last two labels of the domain). Custom Domains do not accept wildcards, and wrangler cannot create DNS records, so the zone needs a proxied wildcard record (for example `AAAA *.apps 100::`). 
-Custom domains (`shp domain add`) are routes `{ pattern: "<hostname>", custom_domain: true }` rebuilt from `app_hosts` (kind `custom`) on every gateway deploy, so `install`, `delete` and `domain remove` keep them in step. wrangler has no zone-list command, so the CLI does not check the zone itself: `wrangler deploy` fails when the hostname's zone is not on the account or the hostname has a CNAME, and because the deploy runs before the row is inserted a failure leaves no row. The hostname must be lowercase, bare, and outside the apps domain.
+Custom domains (`shp domain add`) are routes `{ pattern: "<hostname>", custom_domain: true }` rebuilt from `app_hosts` (kind `custom`) on every gateway deploy, so `install`, `delete` and `domain remove` keep them in step. Without a terminal, `wrangler deploy` replaces an existing DNS record, or takes the hostname from another Worker, without asking. So `domain add` first calls the preview endpoint that wrangler reads before its own prompt (`POST .../workers/scripts/shp-gateway/domains/changeset`) with the credentials from `wrangler auth token`, and stops when it reports a conflict or fails, for example because the zone is not on the account. With several accounts, set `CLOUDFLARE_ACCOUNT_ID`. The deploy runs before the row is inserted, so a failed deploy leaves no row. The hostname must be lowercase, bare, and outside the apps domain.
 
 ## Deploying on push (GitHub Actions)
 

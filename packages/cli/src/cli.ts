@@ -4,6 +4,7 @@ import path from "node:path";
 import { parseArgs } from "node:util";
 import { fileURLToPath } from "node:url";
 import { domainAdd, domainList, domainRemove, install, release, remove, setup, type Ctx } from "./commands.ts";
+import { domainConflictFinder } from "./custom-domain.ts";
 import { FakeCloud } from "./fake-cloud.ts";
 import { resetPassword } from "./reset-password.ts";
 import { seedDryRun } from "./dry-run.ts";
@@ -66,6 +67,8 @@ async function main(argv: string[]): Promise<void> {
   const log = (m: string) => console.log(m);
 
   let runner = wranglerRunner();
+  // Only reads, so a dry run also asks the real account.
+  const findDomainConflict = domainConflictFinder(runner, fetch);
   if (values["dry-run"]) {
     const fake = new FakeCloud();
     seedDryRun(fake, runner, { home, gatewaySrcDir }, log);
@@ -73,7 +76,7 @@ async function main(argv: string[]): Promise<void> {
     log(`[dry-run] nothing is written to Cloudflare; commands run against an in-memory account seeded from the real settings. Generated files: ${home}`);
   }
   mkdirSync(home, { recursive: true });
-  const ctx = { runner, home, gatewaySrcDir, log, fetch } satisfies Ctx;
+  const ctx = { runner, home, gatewaySrcDir, log, fetch, findDomainConflict } satisfies Ctx;
   const adopt: Adoption = { d1: bindings(values["use-d1"], "--use-d1"), r2: bindings(values["use-r2"], "--use-r2"), kv: bindings(values["use-kv"], "--use-kv") };
   const adoption = adopt.d1 || adopt.r2 || adopt.kv ? adopt : undefined;
 

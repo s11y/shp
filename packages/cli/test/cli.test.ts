@@ -254,8 +254,8 @@ const hostRows = (t: Awaited<ReturnType<typeof ready>>) => registry(t).hosts.fil
 test("domain add twice converges to one row and one route", async () => {
   const t = await ready();
   await install(t.ctx, appDir());
-  domainAdd(t.ctx, "dummy", "hana.example");
-  domainAdd(t.ctx, "dummy", "hana.example");
+  await domainAdd(t.ctx, "dummy", "hana.example");
+  await domainAdd(t.ctx, "dummy", "hana.example");
   assert.deepEqual(hostRows(t), [{ hostname: "hana.example", app_id: "dummy", kind: "custom" }]);
   assert.deepEqual(customRoutes(t), [{ pattern: "hana.example", custom_domain: true }]);
 });
@@ -264,9 +264,9 @@ test("a hostname owned by another app is refused with no writes", async () => {
   const t = await ready();
   await install(t.ctx, appDir());
   await install(t.ctx, appDir("other"));
-  domainAdd(t.ctx, "dummy", "hana.example");
+  await domainAdd(t.ctx, "dummy", "hana.example");
   t.cloud.calls.length = 0;
-  assert.throws(() => domainAdd(t.ctx, "other", "hana.example"), /already belongs to app "dummy"/);
+  await assert.rejects(() => domainAdd(t.ctx, "other", "hana.example"), /already belongs to app "dummy"/);
   assert.deepEqual(t.cloud.writes, []);
   assert.deepEqual(hostRows(t), [{ hostname: "hana.example", app_id: "dummy", kind: "custom" }]);
 });
@@ -275,9 +275,9 @@ test("an unknown app and invalid hostnames are refused with no writes", async ()
   const t = await ready();
   await install(t.ctx, appDir());
   t.cloud.calls.length = 0;
-  assert.throws(() => domainAdd(t.ctx, "nope", "hana.example"), /not installed/);
+  await assert.rejects(() => domainAdd(t.ctx, "nope", "hana.example"), /not installed/);
   for (const bad of ["Hana.example", "https://hana.example", "hana.example/x", "hana.example:8080", "*.hana.example", "localhost", `x.${DOMAIN}`, DOMAIN, `gateway.${DOMAIN}`]) {
-    assert.throws(() => domainAdd(t.ctx, "dummy", bad), /hostname|lowercase|apps domain/, bad);
+    await assert.rejects(() => domainAdd(t.ctx, "dummy", bad), /hostname|lowercase|apps domain/, bad);
   }
   assert.deepEqual(t.cloud.writes, []);
 });
@@ -287,14 +287,25 @@ test("a deploy that fails (zone not on the account) leaves no registry row", asy
   await install(t.ctx, appDir());
   const real = t.cloud.wrangler.bind(t.cloud);
   t.cloud.wrangler = (args, opts) => (args[0] === "deploy" ? { ok: false, out: "zone not found" } : real(args, opts));
-  assert.throws(() => domainAdd(t.ctx, "dummy", "hana.example"), /zone not found/);
+  await assert.rejects(() => domainAdd(t.ctx, "dummy", "hana.example"), /zone not found/);
   assert.deepEqual(hostRows(t), []);
+});
+
+test("a hostname that something else uses is refused before anything is written", async () => {
+  const t = await ready();
+  await install(t.ctx, appDir());
+  for (const [conflict, message] of [[{ kind: "dns" }, /already has a DNS record/], [{ kind: "worker", service: "blog" }, /Worker "blog"/]] as const) {
+    t.cloud.calls.length = 0;
+    await assert.rejects(domainAdd({ ...t.ctx, findDomainConflict: async () => conflict }, "dummy", "hana.example"), message);
+    assert.deepEqual(t.cloud.writes, []);
+    assert.deepEqual(hostRows(t), []);
+  }
 });
 
 test("domain remove drops the row and the route, and redeploys; repeating is harmless", async () => {
   const t = await ready();
   await install(t.ctx, appDir());
-  domainAdd(t.ctx, "dummy", "hana.example");
+  await domainAdd(t.ctx, "dummy", "hana.example");
   t.cloud.calls.length = 0;
   domainRemove(t.ctx, "hana.example");
   assert.deepEqual(hostRows(t), []);
@@ -309,8 +320,8 @@ test("delete drops the app's custom domains from the gateway routes", async () =
   const t = await ready();
   await install(t.ctx, appDir());
   await install(t.ctx, appDir("other"));
-  domainAdd(t.ctx, "dummy", "hana.example");
-  domainAdd(t.ctx, "other", "kept.example");
+  await domainAdd(t.ctx, "dummy", "hana.example");
+  await domainAdd(t.ctx, "other", "kept.example");
   remove(t.ctx, "dummy", {});
   assert.deepEqual(hostRows(t), [{ hostname: "kept.example", app_id: "other", kind: "custom" }]);
   assert.deepEqual(customRoutes(t), [{ pattern: "kept.example", custom_domain: true }]);
@@ -319,7 +330,7 @@ test("delete drops the app's custom domains from the gateway routes", async () =
 test("install after domain add keeps the custom routes", async () => {
   const t = await ready();
   await install(t.ctx, appDir());
-  domainAdd(t.ctx, "dummy", "hana.example");
+  await domainAdd(t.ctx, "dummy", "hana.example");
   await install(t.ctx, appDir());
   assert.deepEqual(customRoutes(t), [{ pattern: "hana.example", custom_domain: true }]);
 });
@@ -327,7 +338,7 @@ test("install after domain add keeps the custom routes", async () => {
 test("the generated gateway config with custom domains passes `wrangler deploy --dry-run`", async () => {
   const t = await ready();
   await install(t.ctx, appDir());
-  domainAdd(t.ctx, "dummy", "hana.example");
+  await domainAdd(t.ctx, "dummy", "hana.example");
   const config = path.join(t.home, "gateway", "wrangler.json");
   const res = wranglerRunner().wrangler(["deploy", "--dry-run", "--outdir", path.join(tempDir(), "out"), "-c", config]);
   assert.ok(res.ok, res.out);

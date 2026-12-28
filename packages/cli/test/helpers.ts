@@ -29,7 +29,7 @@ export function makeCtx(fetchFn: typeof fetch = fetch): { ctx: Ctx; cloud: FakeC
   const cloud = new FakeCloud();
   const logs: string[] = [];
   const home = path.join(tempDir(), ".shp");
-  return { ctx: { runner: cloud, home, gatewaySrcDir: GATEWAY_SRC, log: (m) => logs.push(m), fetch: fetchFn }, cloud, home, logs };
+  return { ctx: { runner: cloud, home, gatewaySrcDir: GATEWAY_SRC, log: (m) => logs.push(m), fetch: fetchFn, findDomainConflict: async () => undefined }, cloud, home, logs };
 }
 
 export const creates = (cloud: FakeCloud) => cloud.calls.filter((a) => (a[0] === "d1" && a[1] === "create") || (a[1] === "bucket" && a[2] === "create") || (a[0] === "kv" && a[2] === "create"));
