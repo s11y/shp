@@ -1,4 +1,4 @@
-import { Button, Card, Empty, ErrorNote, Notice, PageHead, Row, RowMain, Rows, buttonClass } from "@shp/ui";
+import { Card, Empty, ErrorNote, ICONS, IconButton, Notice, PageHead, Row, RowMain, Rows, buttonClass } from "@shp/ui";
 import { saved, useFlash } from "@shp/ui/flash";
 import { useEffect, useState } from "react";
 import { Form, Link, useSearchParams } from "react-router";
@@ -44,16 +44,16 @@ export default function AdminHome({ loaderData: d }: Route.ComponentProps) {
     <>
       <PageHead title="予定" />
       {d.brokenCalendars.length > 0 && (
-        <ErrorNote>「{d.brokenCalendars.join("」「")}」を読み込めていません。前回読み込めた予定で空きを計算しています。<Link to="/admin/calendars">確認する</Link></ErrorNote>
+        <ErrorNote>「{d.brokenCalendars.join("」「")}」を読み込めていません。<Link to="/admin/calendars">確認する</Link></ErrorNote>
       )}
       {d.unwritten && (
         <ErrorNote>Google カレンダーに、決まった予定を反映できていません。<Link to="/admin/calendars">確認する</Link></ErrorNote>
       )}
       {!d.hasCalendar && (
-        <Notice>普段のカレンダーをつなぐと、予定が入っている時間を自動で外せます。<Link to="/admin/calendars">カレンダーをつなぐ</Link></Notice>
+        <Notice>カレンダーがつながっていません。<Link to="/admin/calendars">つなぐ</Link></Notice>
       )}
-      <Card title="予約ページ" hint="空いている時間から、相手が選んでその場で決まります" action={<Link className={buttonClass()} to="/admin/pages/new">予約ページを作る</Link>}>
-        {d.pages.length === 0 ? <Empty>1つ作ると、同じリンクを何度でも送れます。</Empty> : (
+      <Card title="予約ページ" action={<Link className={buttonClass()} to="/admin/pages/new">予約ページを作る</Link>}>
+        {d.pages.length === 0 ? <Empty>まだありません</Empty> : (
           <Rows>
             {d.pages.map((p) => (
               <Row wrap key={p.id}>
@@ -64,8 +64,8 @@ export default function AdminHome({ loaderData: d }: Route.ComponentProps) {
           </Rows>
         )}
       </Card>
-      <Card title="候補を出して聞く" hint="複数人の都合を ○ △ × で集めて、あなたが決めます" action={<Link className={buttonClass()} to="/admin/polls/new">候補を出す</Link>}>
-        {d.polls.length === 0 ? <Empty>3人以上の打ち合わせや、飲み会の日程に向いています。</Empty> : (
+      <Card title="複数人の日程調整" action={<Link className={buttonClass()} to="/admin/polls/new">候補を出す</Link>}>
+        {d.polls.length === 0 ? <Empty>まだありません</Empty> : (
           <Rows>
             {d.polls.map((p) => (
               <Row wrap key={p.id}>
@@ -79,7 +79,7 @@ export default function AdminHome({ loaderData: d }: Route.ComponentProps) {
         )}
       </Card>
       <Card title="これからの予定">
-        {d.bookings.length === 0 ? <Empty>決まった予定がここに並びます。</Empty> : (
+        {d.bookings.length === 0 ? <Empty>まだありません</Empty> : (
           <Rows>
             {d.bookings.map((b) => (
               <Row wrap key={b.id}>
@@ -89,7 +89,7 @@ export default function AdminHome({ loaderData: d }: Route.ComponentProps) {
                   {b.note && <span className="ui-row-sub prewrap">{b.note}</span>}
                 </RowMain>
                 <Form method="post" onSubmit={(e) => { if (!confirm("この予定を取り消しますか？ 相手には通知されないので、別に連絡してください。")) e.preventDefault(); }}>
-                  <Button type="submit" variant="danger" name="cancel" value={b.id}>取り消す</Button>
+                  <IconButton type="submit" variant="danger" icon={ICONS.trash} label={`${formatRange(b)} の予定を取り消す`} title="予定を取り消す" name="cancel" value={b.id} />
                 </Form>
               </Row>
             ))}

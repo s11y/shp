@@ -344,9 +344,9 @@ describe("writing bookings", () => {
     const home = async () => (await get("/admin", await as("alice"))).text();
     const unread = "を読み込めていません";
     const unwritten = "決まった予定を反映できていません";
-    expect(await home()).toContain("普段のカレンダーをつなぐと");
+    expect(await home()).toContain("カレンダーがつながっていません");
     await connect();
-    for (const text of ["普段のカレンダーをつなぐと", unread, unwritten]) expect(await home()).not.toContain(text);
+    for (const text of ["カレンダーがつながっていません", unread, unwritten]) expect(await home()).not.toContain(text);
     google.down = true;
     await book();
     await failedWrite();
