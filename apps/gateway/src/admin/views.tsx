@@ -80,7 +80,7 @@ function AppGrants(props: { prefix: string; apps: GrantableApp[]; value: MemberI
             <div class="grant">
               <label for={id}>{app.name}</label>
               <select id={id} name={`app-${app.id}`}>
-                <option value="">使えない</option>
+                <option value="">権限なし</option>
                 {app.access === "members" ? <option value="member" selected={props.value[app.id] === "member"}>{ROLE_LABELS.member}</option> : null}
                 <option value="admin" selected={props.value[app.id] === "admin"}>{ROLE_LABELS.admin}</option>
               </select>
@@ -111,10 +111,24 @@ function MemberFields(props: { prefix: string; choices: readonly MemberRole[]; a
   );
 }
 
-function Confirm(props: { action: string; label: string; title: string; body: string; submit: string; danger?: boolean }) {
+// Stagekit's list icons, at the same size.
+function Icon(props: { d: string }) {
+  return (
+    <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+      <path d={props.d} />
+    </svg>
+  );
+}
+const PENCIL = "M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z";
+const PLUS = "M12 5v14M5 12h14";
+const TRASH = "M5 7h14M10 7V4.5h4V7M7 7l.8 12.5h8.4L17 7M10.5 11v5M13.5 11v5";
+
+function Confirm(props: { action: string; label: string; icon?: string; title: string; body: string; submit: string; danger?: boolean }) {
   return (
     <details>
-      <summary class={props.danger ? "danger" : undefined}>{props.label}</summary>
+      <summary class={`btn sub${props.icon ? " icon" : ""}${props.danger ? " warn" : ""}`} aria-label={props.label} title={props.icon && props.label}>
+        {props.icon ? <Icon d={props.icon} /> : props.label}
+      </summary>
       <form class="panel" method="post" action={props.action}>
         <strong>{props.title}</strong>
         <p>{props.body}</p>
@@ -168,48 +182,66 @@ export function MembersPage(props: {
         {result?.kind === "notice" ? <p class="notice" role="status">{result.text}</p> : null}
         {result?.kind === "error" ? <p class="error" role="alert">{result.text}</p> : null}
 
-        <section class="card" aria-labelledby="add-heading">
-          <h2 id="add-heading">メンバーを追加</h2>
-          <form class="stack" method="post" action="/_gateway/members" novalidate>
-            <MemberFields prefix="add" choices={choices} apps={apps} draft={draft && !draft.target ? draft : undefined} />
-            <p class="small muted">初期パスワードは自動で作られ、追加後に 1 度だけ表示されます。</p>
-            <div class="row">
-              <button type="submit" class="btn">追加する</button>
-            </div>
-          </form>
-        </section>
-        {choices.includes("admin") ? null : <p class="muted">オーナーと管理者の追加・変更・削除は、オーナーだけが行えます。</p>}
-
         <section class="card" aria-labelledby="list-heading">
-          <h2 id="list-heading">メンバー一覧（{props.members.length}）</h2>
+          <details class="edit" open={draft && !draft.target ? true : undefined}>
+            <summary class="member">
+              <h2 id="list-heading" class="grow">メンバー一覧（{props.members.length}）</h2>
+              <span class="btn sub icon when-closed" role="img" aria-label="メンバーを追加" title="メンバーを追加"><Icon d={PLUS} /></span>
+              <span class="btn sub when-open">閉じる</span>
+            </summary>
+            <form class="stack adding" method="post" action="/_gateway/members" novalidate>
+              <strong>メンバーを追加</strong>
+              <MemberFields prefix="add" choices={choices} apps={apps} draft={draft && !draft.target ? draft : undefined} />
+              {choices.includes("admin") ? null : <p class="small muted">オーナーと管理者の追加・変更・削除は、オーナーだけが行えます。</p>}
+              <p class="small muted">初期パスワードは自動で作られ、追加後に 1 度だけ表示されます。</p>
+              <div class="row">
+                <button type="submit" class="btn">追加する</button>
+              </div>
+            </form>
+          </details>
           <ul class="list">
             {props.members.map((member) => {
               const self = member.id === props.operator.id;
               const base = `/_gateway/members/${encodeURIComponent(member.id)}`;
-              return (
-                <li class="item">
-                  <div class="grow">
+              const about = (
+                <>
+                  <span class="grow">
                     <span class="title">
                       {member.name}
                       {self ? <span class="badge dark">自分</span> : null}
                     </span>
                     <span class="small muted break">{member.email}</span>
                     {member.role === "member" ? <span class="small muted">{appSummary(member, apps)}</span> : null}
-                  </div>
+                  </span>
                   <span class="badge">{ROLE_LABELS[member.role]}</span>
+                </>
+              );
+              return (
+                <li class="item">
                   {choices.includes(member.role) ? (
-                    <div class="acts">
-                      <details open={draft?.target === member.id ? true : undefined}>
-                        <summary aria-label={`${member.name}を編集`}>編集</summary>
-                        <form class="panel" method="post" action={`${base}/update`} novalidate>
-                          <MemberFields prefix={`edit-${member.id}`} choices={choices} apps={apps} member={member} draft={draft?.target === member.id ? draft : undefined} />
-                          <div class="row">
-                            <button type="submit" class="btn">保存する</button>
-                          </div>
-                        </form>
-                      </details>
+                    <details class="edit" open={draft?.target === member.id ? true : undefined}>
+                      <summary class="member">
+                        {about}
+                        <span class="btn sub icon when-closed" role="img" aria-label="編集" title="編集"><Icon d={PENCIL} /></span>
+                        <span class="btn sub when-open">閉じる</span>
+                      </summary>
+                      <form class="stack" method="post" action={`${base}/update`} novalidate>
+                        <MemberFields prefix={`edit-${member.id}`} choices={choices} apps={apps} member={member} draft={draft?.target === member.id ? draft : undefined} />
+                        <div class="row">
+                          <button type="submit" class="btn">保存する</button>
+                        </div>
+                      </form>
                       {self ? null : (
-                        <>
+                        <div class="acts">
+                          <Confirm
+                            action={`${base}/delete`}
+                            label="削除"
+                            icon={TRASH}
+                            title="メンバーを削除しますか？"
+                            body="すべてのアプリにログインできなくなり、元に戻せません。このメンバーがアプリで作ったもの（公開中のページなど）は残ります。"
+                            submit="削除する"
+                            danger
+                          />
                           <Confirm
                             action={`${base}/reset`}
                             label="パスワード再発行"
@@ -217,18 +249,12 @@ export function MembersPage(props: {
                             body="今のパスワードと、このメンバーのログイン中の端末はすべて無効になります。"
                             submit="再発行する"
                           />
-                          <Confirm
-                            action={`${base}/delete`}
-                            label="削除"
-                            title="メンバーを削除しますか？"
-                            body="すべてのアプリにログインできなくなり、元に戻せません。このメンバーがアプリで作ったもの（公開中のページなど）は残ります。"
-                            submit="削除する"
-                            danger
-                          />
-                        </>
+                        </div>
                       )}
-                    </div>
-                  ) : null}
+                    </details>
+                  ) : (
+                    <div class="member">{about}</div>
+                  )}
                 </li>
               );
             })}

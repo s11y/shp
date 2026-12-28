@@ -54,8 +54,10 @@ a.btn{text-decoration:none}
 .btn.sub{min-height:36px;padding:0 14px;border:1px solid #d4d4d4;background:#fff;color:#111111}
 .btn.sub:hover{background:#f5f5f5}
 .row{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}
-.acts{display:flex;flex-wrap:wrap;gap:4px}
-.acts details{flex:none}
+.btn.icon{width:36px;padding:0;color:#333333}
+.btn.warn{border-color:#f0c4bd;color:#B42A16}
+.btn.warn:hover{background:#fdf1ef}
+.acts{display:flex;flex-wrap:wrap;gap:8px;padding-top:12px;border-top:1px solid #e5e5e5}
 .acts details[open]{flex-basis:100%}
 fieldset{margin:0;padding:0;border:0;min-width:0}
 legend{margin-bottom:6px;padding:0;font-size:13px;font-weight:600}
@@ -66,12 +68,17 @@ legend{margin-bottom:6px;padding:0;font-size:13px;font-weight:600}
 /* Owners and admins have every app, so the choice only shows for a member. */
 form:not(:has([name=role] option[value=member]:checked)) .only-member{display:none}
 form:has([name=role] option[value=member]:checked) .only-managers{display:none}
-summary{display:inline-flex;align-items:center;min-height:32px;padding:0 10px;border-radius:8px;color:#555555;font-size:13px;white-space:nowrap;cursor:pointer;list-style:none}
+summary{list-style:none;cursor:pointer}
 summary::-webkit-details-marker{display:none}
-summary:hover{background:#eeeeee}
-summary.danger{color:#B42A16}
-details[open]>summary{background:#eeeeee;color:#111111}
-.panel{display:flex;flex-direction:column;gap:12px;margin-top:8px;padding:12px;border:1px solid #e5e5e5;border-radius:10px;background:#fafafa}
+.member{display:flex;align-items:center;gap:12px;width:100%}
+.item:has(>.edit[open]){padding:16px;border:1.5px solid #111111;background:#fafafa}
+.adding{padding:16px;border:1.5px solid #111111;border-radius:10px;background:#fafafa}
+h2.grow{flex:1;min-width:0}
+.edit{width:100%}
+.edit[open]>*+*{margin-top:16px}
+.edit[open]>.member .when-closed,.edit:not([open])>.member .when-open{display:none}
+.edit>.member:hover .btn{background:#f5f5f5}
+.panel{display:flex;flex-direction:column;gap:12px;margin-top:8px;padding:12px;border:1px solid #e5e5e5;border-radius:10px;background:#fff}
 .notice{padding:12px;border:1px solid #e5e5e5;border-radius:8px;background:#fff;font-weight:600}
 .error{padding:12px;border:1px solid #C2341F;border-radius:8px;background:#FDF1EE;color:#B42A16;font-size:13px}
 dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 12px;margin:0}
@@ -87,9 +94,6 @@ nav{order:0;width:auto;flex-direction:column;flex-wrap:nowrap}
 .me{display:block}
 main{padding:28px 32px 48px}
 .item{flex-direction:row;align-items:center;gap:16px}
-/* An open form goes below the member, across the whole row. */
-.item:has(details[open]){flex-wrap:wrap}
-.item:has(details[open]) .acts{flex-basis:100%}
 }
 `;
 
