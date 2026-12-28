@@ -189,14 +189,16 @@ function LinkFields({ block, path, name, errors, theme, linkLook, image, onChang
             />
             {shareColors ? (
               <Button
-                className="self-start"
+                variant="text"
+                // Pulled left by its own padding, so that its text lines up with the labels.
+                className="-ml-2.5 self-start"
                 onClick={() => {
                   shareColors();
                   // This button goes away once every link has the colors.
                   options.current!.querySelector<HTMLElement>('[data-option="colors"] button')!.focus();
                 }}
               >
-                この色をすべてのボタンに使う
+                全ボタンに適用
               </Button>
             ) : null}
           </div>

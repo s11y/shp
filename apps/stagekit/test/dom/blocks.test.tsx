@@ -195,7 +195,7 @@ describe("リンクの追加の設定", () => {
   const link = (id: string, rest: object = {}) => ({ kind: "link", id, label: id, url: `https://example.com/${id}`, ...rest });
   const edit = (id: string) => click(`[data-row="${id}"] [data-edit]`);
   const addable = (id: string) => [...document.querySelectorAll(`[data-row="${id}"] [data-add-option]`)].map((b) => b.textContent);
-  const shareButton = () => [...document.querySelectorAll("button")].find((b) => b.textContent === "この色をすべてのボタンに使う");
+  const shareButton = () => [...document.querySelectorAll("button")].find((b) => b.textContent === "全ボタンに適用");
   const colors = () => payload().map((b: { color?: string; textColor?: string }) => [b.color, b.textColor]);
   async function mountWith(next: object[]) {
     unmount();
