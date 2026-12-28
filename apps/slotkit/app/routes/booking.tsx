@@ -1,6 +1,7 @@
 import { Button } from "@shp/ui";
 import { Form } from "react-router";
 import { notFound } from "../../src/form";
+import { syncBookings } from "../../src/google-sync";
 import { bookingById, cancelBooking } from "../../src/store";
 import { formatRange } from "../../src/time";
 import { AddToCalendar, CopyButton, Place } from "../ui";
@@ -13,10 +14,11 @@ export async function loader({ params, context: { env } }: Route.LoaderArgs) {
   return { id: b.id, title: b.title, hostName: b.hostName, location: b.location, start: b.start, end: b.end, cancelled: b.cancelledAt !== null, past: b.end < Date.now() };
 }
 
-export async function action({ params, context: { env } }: Route.ActionArgs) {
+export async function action({ params, context: { env, ctx } }: Route.ActionArgs) {
   const b = await bookingById(env.DB, params.id);
   if (!b || b.pollId) notFound();
   await cancelBooking(env.DB, b.id, Date.now());
+  ctx.waitUntil(syncBookings(env, b.hostId));
   return null;
 }
 

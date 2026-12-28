@@ -1,3 +1,5 @@
+import { z } from "zod";
+
 // Instants are epoch milliseconds. Dates and clock times are Japan time, which has no daylight saving,
 // so a fixed offset is exact.
 export const MINUTE = 60_000;
@@ -34,9 +36,14 @@ export function startOfMonth(at: number, offset = 0) {
 }
 
 export type Interval = { start: number; end: number };
+/** `allDay` is there only on what an all-day event takes. */
+export type BusyTime = Interval & { allDay?: true };
 
 /** The end time repeats the date only when it falls on another day. */
 export function formatRange({ start, end }: Interval) {
   const sameDay = startOfDay(start) === startOfDay(end);
   return `${formatDate(start)} ${formatTime(start)}〜${sameDay ? "" : `${formatDate(end)} `}${formatTime(end)}`;
 }
+
+/** Busy times as they are kept in the database. */
+export const Busy = z.array(z.object({ start: z.number(), end: z.number(), allDay: z.literal(true).optional() }));

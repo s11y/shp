@@ -17,7 +17,7 @@ export async function loader({ request, params, context: { env } }: Route.Loader
   if (params.id === "new") return { page: NEW, freeText: null };
   const page = (await pageById(env.DB, host.id, params.id)) ?? notFound();
   const now = Date.now();
-  const slots = openSlots(page.rules, await loadBusy(env.DB, host.id, now), now);
+  const slots = openSlots(page.rules, await loadBusy(env, host.id, now), now);
   return { page, freeText: slotsAsText(slots, page.rules.durationMin) };
 }
 
@@ -31,6 +31,8 @@ const Submission = z.object({
   bufferMin: z.coerce.number().pipe(Rules.shape.bufferMin),
   noticeHours: z.coerce.number().pipe(Rules.shape.noticeHours),
   horizonDays: z.coerce.number().pipe(Rules.shape.horizonDays),
+  // An unticked checkbox sends nothing.
+  skipAllDay: z.literal("on").optional().transform(Boolean),
   isOpen: z.literal("on").optional(),
 });
 
@@ -89,6 +91,10 @@ export default function EditPage({ loaderData: { page, freeText }, actionData, p
             <SelectField name="bufferMin" label="前後に空ける時間" defaultValue={page.rules.bufferMin}>{options([[0, "なし"], [10, "10分"], [15, "15分"], [30, "30分"], [60, "60分"]])}</SelectField>
             <SelectField name="noticeHours" label="締め切り" defaultValue={page.rules.noticeHours}>{options([[0, "直前まで"], [1, "1時間前"], [4, "4時間前"], [24, "1日前"], [48, "2日前"], [72, "3日前"], [168, "1週間前"]])}</SelectField>
             <SelectField name="horizonDays" label="受け付ける範囲" defaultValue={page.rules.horizonDays}>{options([[7, "1週間先まで"], [14, "2週間先まで"], [21, "3週間先まで"], [30, "30日先まで"], [60, "60日先まで"]])}</SelectField>
+          </div>
+          <div>
+            <CheckField label="終日の予定は無視する" name="skipAllDay" defaultChecked={page.rules.skipAllDay} />
+            <p className="ui-hint">つないだカレンダーに終日の予定がある日も、このリンクの候補に出します。終日で入れた休みの日も出ます。Google でほかの人から共有されたカレンダーには効きません</p>
           </div>
         </Card>
       </Form>
