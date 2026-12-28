@@ -38,12 +38,22 @@ Slotkit を公開した人が Google Cloud で次の準備をすると、管理�
    3. 「承認済みの JavaScript 生成元」は空のままにします。
    4. 「承認済みのリダイレクト URI」の「URI を追加」を押し、`https://slotkit.<サブドメイン>.workers.dev/admin/calendars/google` を入れます。独自ドメインを使うときは `https://slotkit.<ドメイン>/admin/calendars/google` です。1 文字でも違うとつながりません。
    5. 「作成」を押し、表示されたクライアント ID とクライアント シークレットを控えます。シークレットはあとから表示できないことがあるので、画面を閉じる前にコピーするか、JSON をダウンロードします。シークレットはリポジトリに入れません。
-6. Slotkit を公開したあと、リポジトリの一番上で次を実行し、聞かれたらクライアント ID とクライアント シークレットを貼り付けます。
+6. Slotkit を公開したあと、クライアント ID とシークレットを登録します。リポジトリの一番上で、次の 2 つを 1 つずつ実行します。
 
-```sh
-pnpm exec wrangler secret put GOOGLE_CLIENT_ID --name shp-slotkit
-pnpm exec wrangler secret put GOOGLE_CLIENT_SECRET --name shp-slotkit
-```
+   ```sh
+   pnpm exec wrangler secret put GOOGLE_CLIENT_ID --name shp-slotkit
+   ```
+
+   ```sh
+   pnpm exec wrangler secret put GOOGLE_CLIENT_SECRET --name shp-slotkit
+   ```
+
+   - コマンドは書き換えません。`GOOGLE_CLIENT_ID` と `GOOGLE_CLIENT_SECRET` は、登録する項目の名前です。
+   - `Enter a secret value:` と聞かれたら値を貼り付け、Enter を押します。1 つ目にはクライアント ID（`.apps.googleusercontent.com` で終わる文字列）、2 つ目にはクライアント シークレットを入れます。
+   - 値をコマンドの中に直接書かないでください。ターミナルの履歴に残ります。
+7. 管理画面の「カレンダー連携」を開き直します。「Google カレンダーとつなぐ」が出ていれば、登録できています。
+
+つなぐ前に、次のことを確かめてください。
 
 - つなぐときに、Google が「確認されていないアプリ」の画面を出すことがあります。自分で作ったクライアントなら、「詳細」から進めます。
 - 「テスト中」の間につないでいたら、公開したあとに管理画面で「接続を解除する」を押し、つなぎ直します。前の接続には 7 日の期限が残ることがあります。
