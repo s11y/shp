@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { data, Form, redirect, useNavigation } from "react-router";
 import { z } from "zod";
 import { notFound, parseForm, required, text } from "../../src/form";
+import { syncBookings } from "../../src/google-sync";
 import { openSlots } from "../../src/slots";
 import { book, bookingById, loadBusy, pageBySlug } from "../../src/store";
 import { DAY, dayOfMonth, formatDate, formatMonth, formatRange, formatTime, MINUTE, startOfDay, startOfMonth, WEEKDAYS, weekday } from "../../src/time";
@@ -27,7 +28,7 @@ const Submission = z.object({
   note: text(1000),
 });
 
-export async function action({ request, params, context: { env } }: Route.ActionArgs) {
+export async function action({ request, params, context: { env, ctx } }: Route.ActionArgs) {
   const page = (await pageBySlug(env.DB, params.slug)) ?? notFound();
   const form = parseForm(Submission, await request.formData());
   if (!form.ok) return data({ error: form.error }, 400);
@@ -41,7 +42,10 @@ export async function action({ request, params, context: { env } }: Route.Action
     id: bookingId, hostId: page.hostId, pageId: page.id, pollId: null, title: page.title, location: page.location,
     start, end: start + page.rules.durationMin * MINUTE, guestName: name, guestEmail: email, note,
   }, page.rules.bufferMin));
-  if (booked) return redirect(receipt);
+  if (booked) {
+    ctx.waitUntil(syncBookings(env, page.hostId));
+    return redirect(receipt);
+  }
   // A twin of this request may have finished between the first look and the insert.
   if (await bookingById(env.DB, bookingId)) return redirect(receipt);
   return data({ error: "その時間はちょうど埋まってしまいました。別の時間を選んでください。" }, 409);

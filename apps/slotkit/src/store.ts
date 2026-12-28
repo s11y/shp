@@ -208,10 +208,10 @@ export async function book(db: D1Database, b: Omit<Booking, "hostName" | "cancel
 }
 
 export const cancelBooking = (db: D1Database, id: string, now: number) =>
-  db.prepare("UPDATE bookings SET cancelled_at = ? WHERE id = ? AND cancelled_at IS NULL").bind(now, id).run();
+  db.prepare("UPDATE bookings SET cancelled_at = ?, google_synced = 0 WHERE id = ? AND cancelled_at IS NULL").bind(now, id).run();
 
 export const cancelBookingAsHost = (db: D1Database, hostId: string, id: string, now: number) =>
-  db.prepare("UPDATE bookings SET cancelled_at = ? WHERE id = ? AND host_id = ? AND cancelled_at IS NULL").bind(now, id, hostId).run();
+  db.prepare("UPDATE bookings SET cancelled_at = ?, google_synced = 0 WHERE id = ? AND host_id = ? AND cancelled_at IS NULL").bind(now, id, hostId).run();
 
 // --- Polls --------------------------------------------------------------------------------------
 

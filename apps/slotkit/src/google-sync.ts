@@ -1,6 +1,7 @@
 // What Slotkit keeps about a host's Google account, and when it talks to Google.
 import { z } from "zod";
-import { accessToken, ensureCalendar, exchangeCode, freeBusy, GoogleError, listCalendars, revoke, SCOPES, type GoogleClient } from "./google";
+import { bookingEvent } from "./calendar-event";
+import { accessToken, deleteEvent, ensureCalendar, exchangeCode, freeBusy, GoogleError, insertEvent, listCalendars, revoke, SCOPES, type GoogleClient } from "./google";
 import { Busy, DAY, type Interval } from "./time";
 
 /** Null unless the person who deployed Slotkit set both values. Without them there is no Google feature. */
@@ -146,4 +147,54 @@ export async function disconnect(db: D1Database, hostId: string): Promise<void> 
     .run();
   // Best effort: the token is already forgotten here.
   await revoke(account.refreshToken).catch(() => {});
+}
+
+// --- Writing bookings ---------------------------------------------------------------------------
+
+type Unsynced = Interval & { id: string; title: string; location: string; guestName: string; guestEmail: string; note: string; cancelledAt: number | null };
+
+/** Makes the Slotkit calendar match the host's bookings that have changed. Safe to run at any time, and twice. */
+export async function syncBookings(env: Env, hostId: string): Promise<void> {
+  const client = googleClient(env);
+  if (!client) return;
+  const account = await googleAccount(env.DB, hostId);
+  if (!isConnected(account)) return;
+  const { results } = await env.DB.prepare(
+    `SELECT id, title, location, start_at AS start, end_at AS end, guest_name AS guestName, guest_email AS guestEmail, note, cancelled_at AS cancelledAt
+     FROM bookings WHERE host_id = ? AND google_synced = 0 AND end_at > ? ORDER BY rowid LIMIT 20`,
+  )
+    .bind(hostId, Date.now())
+    .all<Unsynced>();
+
+  let token: string | undefined;
+  let failure: string | null = null;
+  for (const booking of results) {
+    try {
+      token ??= await accessToken(client, account.refreshToken);
+      if (booking.cancelledAt === null) await insertEvent(token, account.calendarId, bookingEvent(booking));
+      else await deleteEvent(token, account.calendarId, booking.id);
+      // Still dirty if the booking was cancelled while this was on its way.
+      await env.DB.prepare("UPDATE bookings SET google_synced = (cancelled_at IS ?) WHERE id = ?").bind(booking.cancelledAt, booking.id).run();
+    } catch (error) {
+      failure = messageOf(error, "Google カレンダーに書き込めませんでした");
+      // Google refusing one booking must not hold back the rest. Any other failure would repeat for each of them.
+      if (!(error instanceof GoogleError && error.status === 400 && !error.dead)) break;
+    }
+  }
+  await env.DB.prepare("UPDATE google_accounts SET write_error = ? WHERE host_id = ? AND refresh_token = ?").bind(failure, hostId, account.refreshToken).run();
+}
+
+/** The scheduled run: delivers what an earlier run could not. */
+export async function syncEveryone(env: Env): Promise<void> {
+  if (!googleClient(env)) return;
+  // An error with nothing left to write is visited too, so that it gets cleared.
+  const { results } = await env.DB.prepare(
+    `SELECT host_id AS hostId FROM google_accounts a WHERE refresh_token IS NOT NULL AND (write_error IS NOT NULL
+       OR EXISTS (SELECT 1 FROM bookings b WHERE b.host_id = a.host_id AND b.google_synced = 0 AND b.end_at > ?))`,
+  )
+    .bind(Date.now())
+    .all<{ hostId: string }>();
+  for (const { hostId } of results) {
+    await syncBookings(env, hostId).catch((error) => console.error("Google sync failed", error));
+  }
 }

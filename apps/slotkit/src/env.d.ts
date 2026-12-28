@@ -1,6 +1,7 @@
 declare module "react-router" {
   interface AppLoadContext {
     env: Env;
+    ctx: ExecutionContext;
   }
 }
 

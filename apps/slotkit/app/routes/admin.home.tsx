@@ -1,5 +1,6 @@
 import { Button, Card, Empty, ErrorNote, Notice, PageHead, Row, RowMain, Rows, buttonClass } from "@shp/ui";
 import { Form, Link } from "react-router";
+import { syncBookings } from "../../src/google-sync";
 import { requireHost } from "../../src/host";
 import { cancelBookingAsHost, listCalendars, listPages, listPolls, upcomingBookings } from "../../src/store";
 import { formatRange, formatDate, formatTime } from "../../src/time";
@@ -14,9 +15,10 @@ export async function loader({ request, context: { env } }: Route.LoaderArgs) {
   return { bookings, pages, polls, hasCalendar: calendars.length > 0, brokenCalendars: calendars.filter((c) => c.error).map((c) => c.name) };
 }
 
-export async function action({ request, context: { env } }: Route.ActionArgs) {
+export async function action({ request, context: { env, ctx } }: Route.ActionArgs) {
   const { id } = await requireHost(request, env);
   await cancelBookingAsHost(env.DB, id, String((await request.formData()).get("cancel")), Date.now());
+  ctx.waitUntil(syncBookings(env, id));
   return null;
 }
 

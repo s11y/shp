@@ -1,9 +1,9 @@
-import { env } from "cloudflare:workers";
+import { env, exports } from "cloudflare:workers";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { SCOPES } from "../src/google";
 import { DAY, HOUR } from "../src/time";
 import { fakeGoogle, type FakeGoogle } from "./fake-google";
-import { as, base, clearDatabase, createPage, get, guest, post, TEN } from "./helpers";
+import { as, base, clearDatabase, createPage, createPoll, get, guest, liveBookings, post, TEN } from "./helpers";
 
 let google: FakeGoogle;
 beforeEach(async () => {
@@ -236,5 +236,159 @@ describe("busy times", () => {
     await collect();
     for (const body of seen) expect(body).not.toMatch(/refresh-\d|access-\d|test-client-secret|secret-detail/);
     expect(seen.join()).toContain("Google");
+  });
+});
+
+describe("writing bookings", () => {
+  /** A booking is written after the response, so each check waits for it. */
+  const dirty = async () => (await env.DB.prepare("SELECT COUNT(*) AS n FROM bookings WHERE google_synced = 0").first<{ n: number }>())!.n;
+  const settled = () => vi.waitFor(async () => expect(await dirty()).toBe(0));
+  const shown = (n: number) => vi.waitFor(() => expect(google.shown()).toHaveLength(n));
+  const writeError = async () => (await account())!.write_error;
+  const failedWrite = () => vi.waitFor(async () => expect(await writeError()).not.toBeNull());
+  // The cron trigger. The generated type of the built Worker does not list it.
+  const scheduled = () => (exports.default as unknown as { scheduled(event: { cron: string }): Promise<unknown> }).scheduled({ cron: "*/10 * * * *" });
+  const inserts = () => google.calls.filter((c) => c.startsWith("POST") && c.endsWith("/events"));
+
+  async function book(start = TEN, slug = "soudan") {
+    const form = guest(start);
+    expect((await post(`/b/${slug}`, form)).status).toBe(302);
+    return form.bookingId;
+  }
+
+  beforeEach(async () => {
+    await createPage();
+  });
+
+  it("puts a confirmed booking in the Slotkit calendar, without inviting anyone", async () => {
+    await connect();
+    const id = await book();
+    await shown(1);
+    await settled();
+    expect(google.events.get(google.created()[0]!.id)!.get(id.replaceAll("-", ""))).toMatchObject({
+      summary: "相談（田中さん）", description: "tanaka@example.com", location: "https://meet.example/secret",
+      start: { dateTime: new Date(TEN).toISOString() }, end: { dateTime: new Date(TEN + HOUR).toISOString() },
+    });
+    expect(google.shown()[0]).not.toHaveProperty("attendees");
+  });
+
+  it("writes the bookings that were made before connecting, but not cancelled ones", async () => {
+    await book(TEN);
+    await post(`/r/${await book(TEN + HOUR)}`, {});
+    await connect();
+    await settled();
+    expect(google.shown().map((e) => e.start.dateTime)).toEqual([new Date(TEN).toISOString()]);
+    expect(google.calls.filter((c) => c.startsWith("DELETE"))).toEqual([]);
+  });
+
+  it("writes the decided time of a poll", async () => {
+    await connect();
+    const id = await createPoll();
+    await post(`/admin/polls/${id}`, { decide: String(TEN) }, await as("alice"));
+    await shown(1);
+    expect(google.shown()[0]!.summary).toBe("会食");
+  });
+
+  it.each([
+    ["the guest", async (id: string) => post(`/r/${id}`, {})],
+    ["the host", async (id: string) => post("/admin?index", { cancel: id }, await as("alice"))],
+    ["a team admin", async (id: string) => post("/admin/team", { cancel: id }, await as("boss", "slotkit", "admin"))],
+  ])("removes the event when %s cancels", async (_, cancel) => {
+    await connect();
+    const id = await book();
+    await shown(1);
+    await settled();
+    await cancel(id);
+    await shown(0);
+    await settled();
+  });
+
+  it("takes the booking while Google is down, and the scheduled run delivers it", async () => {
+    await connect();
+    google.down = true;
+    await book();
+    await failedWrite();
+    expect(await liveBookings()).toBe(1);
+    expect(await writeError()).toBe("Google カレンダーに書き込めませんでした(HTTP 500)");
+    google.down = false;
+    await scheduled();
+    await shown(1);
+    expect(await writeError()).toBeNull();
+    expect(await dirty()).toBe(0);
+  });
+
+  it("leaves no event when a booking is cancelled before it was delivered", async () => {
+    await connect();
+    google.down = true;
+    const id = await book();
+    await failedWrite();
+    await post(`/r/${id}`, {});
+    google.down = false;
+    await scheduled();
+    await settled();
+    expect(google.shown()).toEqual([]);
+    expect(inserts()).toHaveLength(0);
+  });
+
+  it("removes the event of a booking that was cancelled while it was being written", async () => {
+    await connect();
+    google.onInsert = async () => {
+      google.onInsert = undefined;
+      await env.DB.prepare("UPDATE bookings SET cancelled_at = ?, google_synced = 0").bind(Date.now()).run();
+    };
+    await book();
+    await shown(1);
+    // The write that was under way must not count as the last word.
+    await vi.waitFor(async () => expect(await dirty()).toBe(1));
+    await scheduled();
+    await shown(0);
+    await settled();
+  });
+
+  it("converges when the event is already there", async () => {
+    await connect();
+    await book();
+    await shown(1);
+    await settled();
+    await env.DB.prepare("UPDATE bookings SET google_synced = 0").run();
+    await scheduled();
+    await settled();
+    expect(inserts()).toHaveLength(2);
+    expect(google.shown()).toHaveLength(1);
+    expect(await writeError()).toBeNull();
+  });
+
+  it("goes on to other hosts when one of them fails", async () => {
+    await connect();
+    await createPage({ slug: "bob" }, "bob");
+    await connect("bob");
+    google.down = true;
+    await book(TEN);
+    await book(TEN, "bob");
+    await failedWrite();
+    await vi.waitFor(async () => expect((await account("bob"))!.write_error).not.toBeNull());
+    google.down = false;
+    // Alice's calendar is gone, so every write for her fails.
+    google.calendars = google.calendars.filter((c) => c.id !== "slotkit-1@group.example");
+    await scheduled();
+    expect(await writeError()).toBe("Google カレンダーに書き込めませんでした(HTTP 404)");
+    expect(google.shown()).toHaveLength(1);
+    expect((await account("bob"))!.write_error).toBeNull();
+  });
+
+  it("writes nothing once disconnected, and catches up on reconnecting", async () => {
+    await connect();
+    const first = await book(TEN);
+    await shown(1);
+    await settled();
+    await post("/admin/calendars", { intent: "disconnect" }, await as("alice"));
+    google.calls = [];
+    await post(`/r/${first}`, {});
+    await book(TEN + HOUR);
+    await scheduled();
+    expect(google.calls).toEqual([]);
+    await connect();
+    await settled();
+    expect(google.shown().map((e) => e.start.dateTime)).toEqual([new Date(TEN + HOUR).toISOString()]);
   });
 });

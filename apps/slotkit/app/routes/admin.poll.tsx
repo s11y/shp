@@ -1,6 +1,7 @@
 import { Badge, Button, Card, ErrorNote, Notice, PageHead, buttonClass } from "@shp/ui";
 import { data, Form, Link, redirect, useNavigation } from "react-router";
 import { notFound } from "../../src/form";
+import { syncBookings } from "../../src/google-sync";
 import { requireHost } from "../../src/host";
 import { overlaps } from "../../src/slots";
 import { book, bookingOfPoll, deletePoll, listAnswers, loadBusy, pollById } from "../../src/store";
@@ -32,7 +33,7 @@ export async function loader({ request, params, context: { env } }: Route.Loader
   };
 }
 
-export async function action({ request, params, context: { env } }: Route.ActionArgs) {
+export async function action({ request, params, context: { env, ctx } }: Route.ActionArgs) {
   const host = await requireHost(request, env);
   const poll = await ownPoll(env, host.id, params.id);
   const body = await request.formData();
@@ -46,6 +47,7 @@ export async function action({ request, params, context: { env } }: Route.Action
     id: crypto.randomUUID(), hostId: host.id, pageId: null, pollId: poll.id, title: poll.title, location: poll.location,
     start, end: start + poll.durationMin * MINUTE, guestName: "", guestEmail: "", note: "",
   });
+  if (booked) ctx.waitUntil(syncBookings(env, host.id));
   return booked ? null : data({ error: "この時間には、Slotkit で決まった別の予定があります。先にそちらを取り消してください。" }, 409);
 }
 
