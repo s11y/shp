@@ -91,7 +91,7 @@ pnpm shp deploy apps/stagekit
 
 ## 自分のドメインで始める場合
 
-始めたあとで `--workers-dev` と `--domain` を切り替えることはできません。公開ページだけに独自ドメインを付けたい場合は、`--workers-dev` で始めて、次の「[公開ページに独自ドメインを付ける](#公開ページに独自ドメインを付ける)」に進んでください。
+始めたあとで `--workers-dev` と `--domain` を切り替えることはできません。公開ページだけに独自ドメインを付けたい場合は、`--workers-dev` で始めて、「[公開ページに独自ドメインを付ける](domain.md)」に進んでください。
 
 `--domain` に渡すドメインの下に、`gateway.<ドメイン>` と `stagekit.<ドメイン>` ができます。どのドメインを渡すかで、必要な準備が変わります。
 
@@ -100,7 +100,7 @@ pnpm shp deploy apps/stagekit
 | `example.com` | `https://stagekit.example.com` | Cloudflare の無料の証明書で動きます。`*.example.com` へのアクセスはゲートウェイに届くため、プロキシを有効にしている既存のサブドメインが見られなくなることがあります。 |
 | `apps.example.com` | `https://stagekit.apps.example.com` | 無料の証明書は 2 段目のサブドメインに[対応していません](https://developers.cloudflare.com/ssl/edge-certificates/universal-ssl/limitations/)。有料の Advanced Certificate Manager で `*.apps.example.com` の証明書を用意しないと、HTTPS でつながりません。 |
 
-1. ドメインを、公開先と同じ Cloudflare アカウントに追加します。
+1. ドメインを、公開先と同じ Cloudflare アカウントで使えるようにします。「[ドメインを新しく取る](domain.md#ドメインを新しく取る)」か「[持っているドメインを Cloudflare につなぐ](domain.md#持っているドメインを-cloudflare-につなぐ)」の手順で、**Active** になるまで進めます。
 2. そのドメインの DNS に、ワイルドカードのレコードを追加します。種類は `AAAA`、内容は `100::`、プロキシは有効にします。名前は、`example.com` を渡すなら `*`、`apps.example.com` を渡すなら `*.apps` です。
 3. 「[公開する](#公開する)」の手順 3 で、`--workers-dev` の代わりに `--domain` を付けます。`example.co.jp` のようなドメインでは `--zone example.co.jp` も付けます。
 
@@ -110,13 +110,7 @@ pnpm shp deploy apps/stagekit
 
 ## 公開ページに独自ドメインを付ける
 
-公開したあとで、次のコマンドを実行します。どちらの始め方でも使えます。
-
-```sh
-pnpm shp domain add stagekit links.example.com
-```
-
-ドメインは同じ Cloudflare アカウントで管理している必要があります。付けるホスト名に CNAME レコードがあると失敗するので、先に消してください。
+公開したあとで、いつでも付けられます。ドメインの取り方、ほかの会社で取ったドメインのつなぎ方、付け方は「[公開ページに独自ドメインを付ける](domain.md)」にあります。
 
 ## 困ったとき
 
