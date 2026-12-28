@@ -13,8 +13,10 @@ export const fontLinks = [
 
 export const ICONS = {
   alert: "M12 4L2.5 20h19ZM12 10v4.5M12 17.2v.1",
+  check: "M5 12.5l4.5 4.5L19 7.5",
   chevron: "M6 9l6 6 6-6",
   close: "M7 7l10 10M17 7L7 17",
+  copy: "M9 9h11v11H9zM15 9V4H4v11h5",
   left: "M15 6l-6 6 6 6",
   pencil: "M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z",
   plus: "M12 5v14M5 12h14",

@@ -1,4 +1,4 @@
-import { Button, Card, Empty, PageHead, Row, RowMain, Rows } from "@shp/ui";
+import { Button, Card, Empty, ICONS, IconButton, PageHead, Row, RowMain, Rows } from "@shp/ui";
 import { Form } from "react-router";
 import { syncBookings } from "../../src/google-sync";
 import { requireAdmin } from "../../src/host";
@@ -61,7 +61,7 @@ export default function Team({ loaderData: d }: Route.ComponentProps) {
                   <span className="ui-row-sub">担当：{b.hostName}</span>
                 </RowMain>
                 <Form method="post" onSubmit={(e) => { if (!confirm(`${b.hostName}さんのこの予定を取り消しますか？ 相手にも担当者にも通知されないので、別に連絡してください。`)) e.preventDefault(); }}>
-                  <Button type="submit" variant="danger" name="cancel" value={b.id}>取り消す</Button>
+                  <IconButton type="submit" variant="danger" icon={ICONS.trash} label={`${b.hostName}さんの ${formatRange(b)} の予定を取り消す`} title="予定を取り消す" name="cancel" value={b.id} />
                 </Form>
               </Row>
             ))}
