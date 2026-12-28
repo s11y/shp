@@ -1,5 +1,5 @@
 import { env, exports } from "cloudflare:workers";
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { contrast, readableOn } from "../app/themes/color";
 import { purgePublicPage } from "../src/cache/public-page";
 import { createDb, createPage, createStudio, saveThemeSettings } from "../src/db/repo";
@@ -393,5 +393,89 @@ describe("cache", () => {
     await env.DB.exec("UPDATE pages SET sections = '[]'");
     const res = await exports.default.fetch(`${URL_}?utm=1`);
     expect(await res.text()).toContain("Hana");
+  });
+});
+
+describe("表示期間", () => {
+  const page: Section[] = [
+    {
+      type: "blocks",
+      blocks: [
+        { kind: "link", id: "always", label: "ブログ", url: "https://example.com/blog" },
+        { kind: "link", id: "soon", label: "先行予約", url: "https://example.com/presale", showFrom: "2027-01-10T20:00" },
+        { kind: "link", id: "until", label: "受付中", url: "https://example.com/entry", showUntil: "2027-01-10T20:00" },
+      ],
+    },
+  ];
+  // 20:00 in Tokyo, the time zone of a new studio.
+  const SWITCH = Date.parse("2027-01-10T11:00:00Z");
+  const cacheControl = async () =>
+    (await (caches as CacheStorage & { default: Cache }).default.match(URL_))?.headers.get("Cache-Control");
+  const html = async () => (await get()).text();
+  const data = () => exports.default.fetch(`${URL_}_root.data`);
+  // The stored copy is written after the response, so purging before it lands would leave it there.
+  const dropCache = async () => {
+    await vi.waitFor(async () => expect(await cacheControl()).toBeDefined());
+    await purgePublicPage(URL_);
+  };
+
+  beforeEach(() => void vi.useFakeTimers({ toFake: ["Date"] }));
+  afterEach(() => void vi.useRealTimers());
+
+  it("期間外のブロックは HTML にも _root.data にも出ず、期間の値も出ない", async () => {
+    await seed(page);
+    vi.setSystemTime(SWITCH - 1);
+    for (const body of [await html(), await (await data()).text()]) {
+      expect(body).toContain("https://example.com/entry");
+      expect(body).not.toContain("先行予約");
+      expect(body).not.toContain("https://example.com/presale");
+      expect(body).not.toContain("showFrom");
+      expect(body).not.toContain("showUntil");
+      expect(body).not.toContain("2027-01-10T20:00");
+    }
+
+    // Less than a second before the switch, so nothing was stored.
+    vi.setSystemTime(SWITCH);
+    for (const body of [await html(), await (await data()).text()]) {
+      expect(body).toContain("先行予約");
+      expect(body).not.toContain("受付中");
+      expect(body).not.toContain("https://example.com/entry");
+    }
+  });
+
+  it("スタジオのタイムゾーンで切り替える", async () => {
+    await seed(page);
+    await env.DB.exec("UPDATE studios SET timezone = 'America/New_York'");
+    vi.setSystemTime(SWITCH);
+    expect(await html()).not.toContain("先行予約");
+    // 20:00 in New York.
+    vi.setSystemTime(Date.parse("2027-01-11T01:00:00Z"));
+    await dropCache();
+    expect(await html()).toContain("先行予約");
+  });
+
+  it.each([
+    [SWITCH - 3_600_000, 60],
+    [SWITCH - 12_500, 12],
+  ])("キャッシュは次の切り替わりを越えない（%i）", async (now, seconds) => {
+    await seed(page);
+    vi.setSystemTime(now);
+    const res = await get();
+    expect(res.headers.get("Cache-Control")).toBe("public, max-age=0, must-revalidate");
+    await res.text();
+    await vi.waitFor(async () => expect(await cacheControl()).toBe(`public, max-age=${seconds}`));
+  });
+
+  it("切り替わりまで 1 秒を切ったら保存せず、次の表示は切り替わる", async () => {
+    await seed(page);
+    vi.setSystemTime(SWITCH - 500);
+    expect(await html()).toContain("受付中");
+    vi.setSystemTime(SWITCH);
+    expect(await html()).toContain("先行予約");
+  });
+
+  it("_root.data もブラウザには毎回確かめさせる", async () => {
+    await seed(page);
+    expect((await data()).headers.get("Cache-Control")).toBe("public, max-age=0, must-revalidate");
   });
 });

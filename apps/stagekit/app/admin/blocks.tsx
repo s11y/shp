@@ -26,6 +26,7 @@ import type { FieldErrors } from "@shp/ui/flash";
 import { AddImagesTile, BlockImagePicker, type ImageSlot } from "./image-picker";
 import { ListRow, useFocusAfterRender } from "./list-row";
 import { OpenInBrowserField, rowSubtitle } from "./open-in-browser";
+import { ScheduleFields, scheduleSubtitle, type StudioClock } from "./schedule";
 
 // What the editor holds of an image, and all the form says about it: its presence keeps the stored file or
 // takes an uploaded one, its absence removes it. The key stays with the server.
@@ -33,6 +34,9 @@ type DraftImage = { layout: ImageLayout };
 
 // A slide always has its image, stored or picked, so the form says nothing about it.
 type DraftSlide = Omit<Slide, "image">;
+
+// The period as typed. Every kind has it.
+const draftPeriod = { showFrom: z.string().optional(), showUntil: z.string().optional() };
 
 // A block while it is edited.
 export type EditorBlockOf<K extends BlockKind> = K extends "link"
@@ -59,6 +63,8 @@ type BlockFieldsProps<K extends BlockKind> = {
   onChange: (change: Partial<EditorBlockOf<K>>) => void;
   // Gives every link this link's colors. Absent when they all have them already.
   shareColors?: () => void;
+  // The period's fields, over the line of add buttons. A link has buttons of its own for that line.
+  schedule: (buttons?: ReactNode) => ReactNode;
 };
 
 type BlockSpec<K extends BlockKind> = {
@@ -122,7 +128,7 @@ const LINK_OPTIONS: { option: LinkOption; label: string; fields: readonly (keyof
   { option: "openInBrowser", label: "外部ブラウザで開く", fields: ["openInBrowser"] },
 ];
 
-function LinkFields({ block, path, name, errors, theme, linkLook, image, onChange, shareColors }: BlockFieldsProps<"link">) {
+function LinkFields({ block, path, name, errors, theme, linkLook, image, onChange, shareColors, schedule }: BlockFieldsProps<"link">) {
   const slot = image(block.id);
   const inUse = LINK_OPTIONS.filter(
     ({ option, fields }) =>
@@ -209,14 +215,14 @@ function LinkFields({ block, path, name, errors, theme, linkLook, image, onChang
           </div>
         ) : null}
       </div>
-      <div role="group" aria-label={`${name}に追加`} className="flex flex-wrap gap-2 empty:hidden">
-        {LINK_OPTIONS.filter(({ option }) => !shown(option)).map(({ option, label }) => (
+      {schedule(
+        LINK_OPTIONS.filter(({ option }) => !shown(option)).map(({ option, label }) => (
           <Button key={option} data-add-option={option} onClick={() => add(option)}>
             <Icon d={ICONS.plus} />
             {label}
           </Button>
-        ))}
-      </div>
+        )),
+      )}
     </>
   );
 }
@@ -323,7 +329,7 @@ const BLOCKS: { [K in BlockKind]: BlockSpec<K> } = {
   link: {
     label: "リンク",
     icon: "M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7",
-    draft: LinkBlock.extend({ label: z.string(), url: z.string(), color: z.string().optional(), textColor: z.string().optional(), image: z.object({ layout: ImageLayout }).optional() }),
+    draft: LinkBlock.extend({ label: z.string(), url: z.string(), color: z.string().optional(), textColor: z.string().optional(), image: z.object({ layout: ImageLayout }).optional(), ...draftPeriod }),
     empty: (id) => ({ kind: "link", id, label: "", url: "" }),
     stored: (block) => ({ ...block, label: block.label.trim(), url: block.url.trim() }),
     images: (block) => (block.image ? [{ id: block.id, path: "image" }] : []),
@@ -343,7 +349,7 @@ const BLOCKS: { [K in BlockKind]: BlockSpec<K> } = {
   heading: {
     label: "見出し",
     icon: "M6 4.5v15M18 4.5v15M6 12h12",
-    draft: HeadingBlock.extend({ text: z.string() }),
+    draft: HeadingBlock.extend({ text: z.string(), ...draftPeriod }),
     empty: (id) => ({ kind: "heading", id, text: "" }),
     stored: (block) => ({ ...block, text: block.text.trim() }),
     images: () => [],
@@ -357,7 +363,7 @@ const BLOCKS: { [K in BlockKind]: BlockSpec<K> } = {
   text: {
     label: "テキスト",
     icon: "M4 6h16M4 12h16M4 18h10",
-    draft: TextBlock.extend({ text: z.string() }),
+    draft: TextBlock.extend({ text: z.string(), ...draftPeriod }),
     empty: (id) => ({ kind: "text", id, text: "" }),
     // Leading spaces stay: a paragraph may be indented with them.
     stored: (block) => ({ ...block, text: block.text.trimEnd() }),
@@ -377,7 +383,7 @@ const BLOCKS: { [K in BlockKind]: BlockSpec<K> } = {
       const embed = parseEmbed(block.url.trim());
       return embed ? PROVIDER_ICONS[embed.provider] : undefined;
     },
-    draft: EmbedBlock.extend({ url: z.string() }),
+    draft: EmbedBlock.extend({ url: z.string(), ...draftPeriod }),
     empty: (id) => ({ kind: "embed", id, url: "" }),
     stored: (block) => ({ ...block, url: block.url.trim() }),
     images: () => [],
@@ -393,7 +399,7 @@ const BLOCKS: { [K in BlockKind]: BlockSpec<K> } = {
   slides: {
     label: "画像スライド",
     icon: "M7 5h10v14H7zM3 8v8M21 8v8",
-    draft: SlidesBlock.extend({ slides: z.array(Slide.omit({ image: true }).extend({ url: z.string().optional() })) }),
+    draft: SlidesBlock.extend({ slides: z.array(Slide.omit({ image: true }).extend({ url: z.string().optional() })), ...draftPeriod }),
     empty: (id) => ({ kind: "slides", id, slides: [] }),
     // A slide without a URL is not a link, so it has nothing to open anywhere.
     stored: (block) => ({
@@ -460,6 +466,7 @@ export function BlockRow({
   expanded,
   errors,
   theme,
+  clock,
   linkLook,
   image,
   onChange,
@@ -474,6 +481,7 @@ export function BlockRow({
   expanded: boolean;
   errors: FieldErrors;
   theme: ThemeDefinition;
+  clock: StudioClock;
   linkLook: (color: string | undefined) => LinkLook;
   image: (id: string) => ImageSlot;
   onChange: (block: EditorBlock) => void;
@@ -488,13 +496,25 @@ export function BlockRow({
   const [first] = spec.images(block);
   const slot = first ? image(first.id) : undefined;
   const mark = slot?.picked?.url ?? (slot?.stored ? mediaPath(slot.stored.key) : undefined);
+  const schedule = (buttons?: ReactNode) => (
+    <ScheduleFields
+      period={block}
+      path={`blocks.${index}`}
+      name={name}
+      errors={errors}
+      zoneName={clock.zoneName}
+      onChange={(change) => onChange({ ...block, ...change })}
+    >
+      {buttons}
+    </ScheduleFields>
+  );
   return (
     <ListRow
       id={block.id}
       name={name}
       leading={<BlockMark spec={spec} icon={spec.rowIcon?.(block)} color={spec.color?.(block, theme)} textColor={spec.textColor?.(block)} image={mark} />}
       title={spec.summary(block) || spec.untitled}
-      subtitle={spec.subtitle?.(block)}
+      subtitle={scheduleSubtitle(block, clock.now, spec.subtitle?.(block))}
       expanded={expanded}
       index={index}
       count={count}
@@ -512,7 +532,9 @@ export function BlockRow({
         image={image}
         onChange={(change) => onChange({ ...block, ...change } as EditorBlock)}
         shareColors={shareColors}
+        schedule={schedule}
       />
+      {block.kind === "link" ? null : schedule()}
     </ListRow>
   );
 }

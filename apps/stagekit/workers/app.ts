@@ -1,7 +1,7 @@
 import { Hono, type Context } from "hono";
 import { isbot } from "isbot";
 import { createRequestHandler } from "react-router";
-import { servePublicPage } from "../src/cache/public-page";
+import { browserRevalidates, servePublicPage } from "../src/cache/public-page";
 import { createDb, recordHit } from "../src/db/repo";
 import { ClickTarget, type Hit } from "../src/domain/stats";
 
@@ -32,6 +32,9 @@ app.get("/", (c) => {
   if (request.method === "GET" && !fromBot(request) && !isPrefetch(request)) count(c, { kind: "view" });
   return servePublicPage(request, c.executionCtx, () => render(c));
 });
+
+// The same page as data. It carries the edge cache's max-age, which is not for browsers.
+app.get("/_root.data", async (c) => browserRevalidates(await render(c)));
 
 // The body is the clicked anchor's data-stat, sent with navigator.sendBeacon.
 app.post("/api/click", async (c) => {

@@ -25,7 +25,7 @@ const Stub = createRoutesStub([
     path: "/admin",
     Component: (props) => <AdminPage {...(props as any)} />,
     HydrateFallback: () => null,
-    loader: () => ({ avatarKey: null, images: {}, initial: { ...initial, blocks }, theme }),
+    loader: () => ({ clock: { now: "2027-01-01T00:00", zoneName: "日本標準時" }, avatarKey: null, images: {}, initial: { ...initial, blocks }, theme }),
   },
 ]);
 
@@ -246,5 +246,106 @@ describe("リンクの追加の設定", () => {
     await click('[data-add-option="colors"]');
     await act(async () => shareButton()!.click());
     expect(colors()).toEqual([[undefined, undefined], [undefined, undefined]]);
+  });
+});
+
+describe("表示期間", () => {
+  const link = (id: string, rest: object = {}) => ({ kind: "link", id, label: id, url: `https://example.com/${id}`, ...rest });
+  const edit = (id: string) => click(`[data-row="${id}"] [data-edit]`);
+  const chip = (id: string) => $(`[data-row="${id}"]`).textContent!.replace(id, "").replace(`https://example.com/${id}`, "").replace("▲▼", "");
+  const input = (field: "showFrom" | "showUntil") => $<HTMLInputElement>(`[id="blocks.0.${field}"]`);
+  const clear = () => [...document.querySelectorAll("button")].find((b) => b.textContent === "表示期間を消す")!;
+  async function mountWith(next: object[]) {
+    unmount();
+    blocks = next;
+    await mount();
+  }
+
+  it("ボタンで入力欄を出し、入力は送信内容に入り、消すと元に戻る", async () => {
+    await edit("blog");
+    expect(document.querySelector('input[type="datetime-local"]')).toBeNull();
+    await click("[data-add-schedule]");
+    expect(document.activeElement).toBe(input("showFrom"));
+    expect($('[aria-label="ブログの表示期間"]').textContent).toContain("日本標準時の時刻です");
+    expect(dirty()).toBe(false);
+
+    await type('[id="blocks.0.showFrom"]', "2027-01-10T20:00");
+    await type('[id="blocks.0.showUntil"]', "2027-01-20T23:59");
+    expect(payload()[0]).toMatchObject({ showFrom: "2027-01-10T20:00", showUntil: "2027-01-20T23:59" });
+    expect(dirty()).toBe(true);
+
+    await type('[id="blocks.0.showFrom"]', "");
+    expect(payload()[0]).not.toHaveProperty("showFrom");
+
+    await act(async () => clear().click());
+    expect(payload()[0]).not.toHaveProperty("showUntil");
+    expect(document.querySelector('input[type="datetime-local"]')).toBeNull();
+    expect(document.activeElement).toBe($("[data-add-schedule]"));
+    expect(dirty()).toBe(false);
+  });
+
+  it("期間があればはじめから開いていて、消すと未保存になる", async () => {
+    await mountWith([link("a", { showUntil: "2027-01-20T23:59" })]);
+    await edit("a");
+    expect(input("showUntil").value).toBe("2027-01-20T23:59");
+    expect(input("showFrom").value).toBe("");
+    await act(async () => clear().click());
+    expect(dirty()).toBe(true);
+  });
+
+  // happy-dom never reports a half typed date, so the input is told to.
+  it("日付だけで時刻がない入力があるうちは、行を閉じず保存もしない", async () => {
+    let saves = 0;
+    unmount();
+    const container = document.body.appendChild(document.createElement("div"));
+    const Saving = createRoutesStub([
+      {
+        path: "/admin",
+        Component: (props) => <AdminPage {...(props as any)} />,
+        HydrateFallback: () => null,
+        loader: () => ({ clock: { now: "2027-01-01T00:00", zoneName: "日本標準時" }, avatarKey: null, images: {}, initial, theme }),
+        action: () => {
+          saves++;
+          return null;
+        },
+      },
+    ]);
+    root = createRoot(container);
+    await act(async () => root.render(<Saving initialEntries={["/admin"]} />));
+    await edit("blog");
+    await click("[data-add-schedule]");
+    await type('[id="blocks.0.showUntil"]', "2027-01-20T23:59");
+    let badInput = true;
+    Object.defineProperty(input("showFrom"), "validity", { get: () => ({ badInput }) });
+    const submit = () => act(async () => $<HTMLFormElement>("form").requestSubmit());
+    await submit();
+    expect(saves).toBe(0);
+    // Closing the row would drop the half typed date, and with it the reason not to save.
+    await edit("blog");
+    expect(input("showFrom")).not.toBeNull();
+    badInput = false;
+    await submit();
+    expect(saves).toBe(1);
+  });
+
+  it.each([
+    ["これから", { showFrom: "2027-01-10T20:00" }, "1/10 20:00 から"],
+    ["終了日時のある表示中", { showFrom: "2026-12-01T00:00", showUntil: "2027-01-20T23:59" }, "1/20 23:59 まで"],
+    ["年をまたぐ終了", { showUntil: "2028-03-05T09:05" }, "2028/3/5 09:05 まで"],
+    ["終了", { showUntil: "2027-01-01T00:00" }, "終了"],
+    ["終了日時のない表示中", { showFrom: "2026-12-01T00:00" }, ""],
+  ])("閉じた行は%sを示し、プレビューには出し続ける", async (_, period, label) => {
+    await mountWith([link("a", period)]);
+    expect(chip("a")).toBe(label);
+    expect(preview()).toEqual(["A a"]);
+  });
+
+  it("副題のない種類にも、外部で開くと並べても示す", async () => {
+    await mountWith([
+      { kind: "heading", id: "h", text: "見出し", showUntil: "2026-12-01T00:00" },
+      link("a", { openInBrowser: true, showUntil: "2026-12-01T00:00" }),
+    ]);
+    expect($('[data-row="h"]').textContent).toContain("見出し終了");
+    expect($('[data-row="a"]').textContent).toContain("終了外部で開くhttps://example.com/a");
   });
 });

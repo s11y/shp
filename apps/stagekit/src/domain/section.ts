@@ -45,6 +45,16 @@ export type BlockImage = z.infer<typeof BlockImage>;
 // Any uploaded image on a block. Only a link's image has a layout.
 export type StoredImage = { key: string; layout?: ImageLayout };
 
+// A wall-clock time in the studio's time zone, as <input type="datetime-local"> gives it.
+const WallClockError = "日時を正しく入力してください";
+const WallClock = z.iso
+  .datetime({ local: true, precision: -1, error: WallClockError, abort: true })
+  // `local` still lets a "Z" through.
+  .refine((value) => !value.endsWith("Z"), { error: WallClockError, abort: true });
+
+// When a block is on the public page (see schedule.ts). Absent is no limit.
+const period = { showFrom: WallClock.optional(), showUntil: WallClock.optional() };
+
 export const LinkBlock = z.object({
   kind: z.literal("link"),
   id: BlockId,
@@ -56,12 +66,14 @@ export const LinkBlock = z.object({
   textColor: HexColor.optional(),
   openInBrowser: OpenInBrowser,
   image: BlockImage.optional(),
+  ...period,
 });
 
 export const HeadingBlock = z.object({
   kind: z.literal("heading"),
   id: BlockId,
   text: z.string().min(1, "見出しを入力してください").max(100, "見出しは 100 文字以内で入力してください"),
+  ...period,
 });
 
 export const TextBlock = z.object({
@@ -69,6 +81,7 @@ export const TextBlock = z.object({
   id: BlockId,
   // Line breaks are part of the text, and the themes keep them.
   text: z.string().min(1, "テキストを入力してください").max(1000, "テキストは 1000 文字以内で入力してください"),
+  ...period,
 });
 
 // The page the user copied. The player is derived from it when drawn (see embed.ts).
@@ -76,6 +89,7 @@ export const EmbedBlock = z.object({
   kind: z.literal("embed"),
   id: BlockId,
   url: HttpUrl.refine((value) => parseEmbed(value) !== null, { message: `${EMBED_SERVICE_NAMES.join("、")} の URL を入力してください` }),
+  ...period,
 });
 
 export const MAX_SLIDES = 10;
@@ -93,9 +107,16 @@ export const SlidesBlock = z.object({
   kind: z.literal("slides"),
   id: BlockId,
   slides: z.array(Slide).min(1, "画像を追加してください").max(MAX_SLIDES, `画像は ${MAX_SLIDES} 枚までです`),
+  ...period,
 });
 
-export const Block = z.discriminatedUnion("kind", [LinkBlock, HeadingBlock, TextBlock, EmbedBlock, SlidesBlock]);
+// Checked here and not on each block: the editor extends those.
+export const Block = z
+  .discriminatedUnion("kind", [LinkBlock, HeadingBlock, TextBlock, EmbedBlock, SlidesBlock])
+  .refine(({ showFrom, showUntil }) => !showFrom || !showUntil || showFrom < showUntil, {
+    error: "表示終了は表示開始より後にしてください",
+    path: ["showUntil"],
+  });
 export type Block = z.infer<typeof Block>;
 export type BlockKind = Block["kind"];
 export type BlockOf<K extends BlockKind> = Extract<Block, { kind: K }>;

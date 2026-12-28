@@ -1,10 +1,14 @@
 import { Button, Card, Empty, IconButton, ICONS, Rows, SelectField, TextArea, TextField } from "@shp/ui";
-import { useEffect, useState, type KeyboardEvent } from "react";
+import { eq } from "drizzle-orm";
+import { useEffect, useState, type FormEvent, type KeyboardEvent } from "react";
+import { flushSync } from "react-dom";
 import { Form, useLocation, useNavigation } from "react-router";
 import { z } from "zod";
 import { requirePermission } from "../../src/auth/operator";
 import { purgePublicPage } from "../../src/cache/public-page";
 import { createDb, getHomePage, getThemeSettings, saveHome } from "../../src/db/repo";
+import { studios } from "../../src/db/schema";
+import { timeZoneName, wallClock } from "../../src/domain/schedule";
 import { SNS_PLATFORMS, Sections, SnsPlatform, blockImages, pageImageKeys, type Section } from "../../src/domain/section";
 import { DEFAULT_THEME } from "../../src/domain/theme";
 import { checkImage, deleteImage, putImage, type CheckedImage, type ImageKind } from "../../src/storage/r2";
@@ -28,6 +32,7 @@ import { rejected, saved, useFlash, type FieldErrors } from "@shp/ui/flash";
 import { useLeaveGuard } from "../admin/leave-guard";
 import { ListRow, useFocusAfterRender } from "../admin/list-row";
 import { OpenInBrowserField, rowSubtitle } from "../admin/open-in-browser";
+import { unfinishedPeriodInput } from "../admin/schedule";
 import { isDesignField, readThemeForm } from "../admin/theme-form";
 import { PageHeader } from "../admin/page-header";
 import { PreviewFrame, WithPreview } from "../components/preview";
@@ -91,7 +96,11 @@ async function loadStudio(request: Request, env: Env) {
 
 export async function loader({ request, context }: Route.LoaderArgs) {
   const { studioId, db } = await loadStudio(request, context.cloudflare.env);
-  const [page, theme] = await Promise.all([getHomePage(db, studioId), getThemeSettings(db, studioId)]);
+  const [[studio], page, theme] = await Promise.all([
+    db.select({ timeZone: studios.timezone }).from(studios).where(eq(studios.id, studioId)),
+    getHomePage(db, studioId),
+    getThemeSettings(db, studioId),
+  ]);
   const sections = page?.sections ?? [];
   const profile = pick(sections, "profile");
   const blocks = pick(sections, "blocks")?.blocks ?? [];
@@ -109,6 +118,8 @@ export async function loader({ request, context }: Route.LoaderArgs) {
       removeAvatar: false,
     } satisfies EditorState,
     host: new URL(request.url).host,
+    // Read here: the browser's clock and names may differ from what the server drew.
+    clock: { now: wallClock(Date.now(), studio!.timeZone), zoneName: timeZoneName(studio!.timeZone) },
     theme: theme ? { themeKey: theme.themeKey, settings: theme.settings } : DEFAULT_THEME,
   };
 }
@@ -341,6 +352,12 @@ export default function AdminIndex({ loaderData, actionData }: Route.ComponentPr
   ];
   const toggleRow = (id: string) => {
     const expanded = !open.has(id);
+    // Closing the row would drop what is half typed.
+    const unfinished = expanded ? undefined : unfinishedPeriodInput(document.querySelector<HTMLElement>(`[data-row="${CSS.escape(id)}"]`)!);
+    if (unfinished) {
+      unfinished.reportValidity();
+      return;
+    }
     focusAfterRender([rowSelector(id, expanded ? FIRST_FIELD : "[data-edit]")]);
     setRowOpen(id, expanded);
   };
@@ -371,6 +388,15 @@ export default function AdminIndex({ loaderData, actionData }: Route.ComponentPr
   const setBlock = (i: number, block: EditorBlock) => patch({ blocks: state.blocks.map((b, j) => (j === i ? block : b)) });
   const setSns = (i: number, change: Partial<SnsRow>) =>
     patch({ sns: state.sns.map((a, j) => (j === i ? { ...a, ...change } : a)) });
+
+  const onSubmit = (event: FormEvent<HTMLFormElement>) => {
+    const unfinished = unfinishedPeriodInput(event.currentTarget);
+    if (!unfinished) return;
+    event.preventDefault();
+    // The browser can only point at a field that is on screen.
+    flushSync(() => setTab("content"));
+    unfinished.reportValidity();
+  };
 
   const onAvatarPick = async (file: File | undefined) => {
     await avatar.pick(file);
@@ -409,7 +435,7 @@ export default function AdminIndex({ loaderData, actionData }: Route.ComponentPr
   const previewSections = [previewProfile, previewBlocks, previewSns];
 
   return (
-    <Form method="post" encType="multipart/form-data" noValidate className="flex flex-col gap-6">
+    <Form method="post" encType="multipart/form-data" noValidate onSubmit={onSubmit} className="flex flex-col gap-6">
       <input type="hidden" name="payload" value={JSON.stringify(draft)} />
       <ImageUploads picked={images.picked} field={imageField} />
 
@@ -499,6 +525,7 @@ export default function AdminIndex({ loaderData, actionData }: Route.ComponentPr
                     expanded={open.has(block.id)}
                     errors={errors}
                     theme={theme}
+                    clock={loaderData.clock}
                     linkLook={(color) => linkLook(color, design.theme.themeKey, design.theme.settings.buttonFill)}
                     image={imageSlot}
                     onChange={(next) => setBlock(i, next)}
