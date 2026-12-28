@@ -78,12 +78,12 @@ export default function EditPage({ loaderData: { page, freeText }, actionData, p
             </div>
           </Card>
         )}
-        <Card title="相手に見える内容">
+        <div className="ui-card">
           <TextField name="title" label="タイトル" required maxLength={80} defaultValue={page.title} placeholder="30分オンライン相談" />
           <TextField name="location" label="場所・会議の URL（任意）" maxLength={300} defaultValue={page.location} placeholder="https://meet.google.com/…" />
           <TextArea name="description" label="説明（任意）" rows={3} maxLength={1000} defaultValue={page.description} />
           <TextField name="slug" label="リンク" prefix="/b/" maxLength={40} defaultValue={page.slug} placeholder="自動で決まります" autoCapitalize="none" />
-        </Card>
+        </div>
         <Card title="受け付ける時間" action={<CheckField label="予約を受け付ける" name="isOpen" defaultChecked={page.isOpen} />}>
           <HoursEditor initial={page.rules.hours} />
           <div className="grid">
