@@ -4,6 +4,7 @@ import { verifyIdentity, type AppId } from "@shp/app-sdk";
 import { beforeEach, describe, expect, it } from "vitest";
 import { cookieOf, get, login, OWNER, post, resetDb, setupOwner } from "./helpers";
 import { issueMember } from "../src/auth/members.ts";
+import type { AppRole } from "../src/domain/member.ts";
 
 type Echo = { app: string; headers: Record<string, string>; method: string };
 const echoed = async (res: Response) => (await res.json()) as Echo;
@@ -11,8 +12,8 @@ const publicKey = () => JSON.parse(env.IDENTITY_PUBLIC_KEY) as JsonWebKey;
 
 let ownerCookie = "";
 
-async function memberCookie(role: "admin" | "member") {
-  const r = await issueMember(env, "https://a.apps.test", { name: role, email: `${role}-user@example.com`, role });
+async function memberCookie(role: "admin" | "member", apps: Record<string, AppRole> = {}) {
+  const r = await issueMember(env, "https://a.apps.test", { name: role, email: `${role}-user@example.com`, role, apps });
   return (await login(`${role}-user@example.com`, r.password!))!;
 }
 
@@ -57,8 +58,25 @@ describe("保護パス", () => {
     expect((await get("/admin", await memberCookie("admin"))).status).toBe(200);
   });
 
-  it("member は access: admins のアプリで 403、access: members のアプリなら開ける", async () => {
-    const cookie = await memberCookie("member");
+  it("member は許可されていないアプリで 403", async () => {
+    expect((await get("/members/x", await memberCookie("member"), "c.apps.test")).status).toBe(403);
+  });
+
+  it("アプリごとの役割がアプリに届く。全体の役割が管理者なら、アプリごとの設定より優先する", async () => {
+    const roleIn = async (cookie: string, path: string, host: string, app: string) => {
+      const token = (await echoed(await get(path, cookie, host))).headers["x-shp-identity"]!;
+      const r = await verifyIdentity(token, { publicKeys: [publicKey()], audience: app as AppId });
+      return r.ok && r.identity.role;
+    };
+    const member = await memberCookie("member", { alpha: "admin", gamma: "member" });
+    expect(await roleIn(member, "/admin", "a.apps.test", "alpha")).toBe("admin");
+    expect(await roleIn(member, "/members/x", "c.apps.test", "gamma")).toBe("member");
+    const admin = await memberCookie("admin", { gamma: "member" });
+    expect(await roleIn(admin, "/members/x", "c.apps.test", "gamma")).toBe("admin");
+  });
+
+  it("member は access: admins のアプリではメンバーとしては 403、access: members のアプリなら開ける", async () => {
+    const cookie = await memberCookie("member", { alpha: "member", gamma: "member" });
     const denied = await get("/admin", cookie);
     expect(denied.status).toBe(403);
     expect(await denied.text()).toBe("Forbidden");

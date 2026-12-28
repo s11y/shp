@@ -65,6 +65,15 @@ test("the app is deployed with its bindings and the identity public keys; the ap
   assert.ok(t.logs.some((l) => l.includes("wrangler secret put API_KEY")), "tells the operator about the app's own secrets");
 });
 
+test("installing an app migrates the gateway's D1 before deploying the gateway", async () => {
+  const t = await ready();
+  t.cloud.calls.length = 0;
+  await install(t.ctx, appDir());
+  const migrated = t.cloud.calls.findIndex((a) => a.slice(0, 4).join(" ") === "d1 migrations apply shp-gateway");
+  const deployed = t.cloud.calls.findLastIndex((a) => a[0] === "deploy");
+  assert.ok(migrated !== -1 && migrated < deployed, JSON.stringify(t.cloud.calls));
+});
+
 test("an invalid manifest stops before anything is created or even asked of Cloudflare", async () => {
   const t = await ready();
   const bad = rawTarGz([

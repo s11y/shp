@@ -92,9 +92,10 @@ export const addCustomHost = (r: Runner, config: string, hostname: string, appId
 export const removeCustomHost = (r: Runner, config: string, hostname: string): void =>
   void d1Execute(r, config, `DELETE FROM app_hosts WHERE hostname = ${sqlString(hostname)} AND kind = 'custom'`);
 
-/** Rebuild the gateway's service bindings and custom-domain routes from the registry, then deploy. `extraHosts` are routes to add before their registry row exists. */
+/** Migrate the gateway's D1, which the code deployed here expects, rebuild its service bindings and custom-domain routes from the registry, then deploy. `extraHosts` are routes to add before their registry row exists. */
 export function syncGateway(r: Runner, p: GatewayPaths, state: State, log: (m: string) => void, extraHosts: string[] = []): void {
   const probe = writeGatewayConfig(p, state, []);
+  must(r, ["d1", "migrations", "apply", GATEWAY_DB, "--remote", "-c", probe]);
   const apps = listApps(r, probe);
   const hosts = [...listCustomHosts(r, probe).map((h) => h.hostname), ...extraHosts];
   const config = writeGatewayConfig(p, state, apps, hosts);
