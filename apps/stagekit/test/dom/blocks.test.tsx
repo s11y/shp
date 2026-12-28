@@ -253,33 +253,72 @@ describe("表示期間", () => {
   const link = (id: string, rest: object = {}) => ({ kind: "link", id, label: id, url: `https://example.com/${id}`, ...rest });
   const edit = (id: string) => click(`[data-row="${id}"] [data-edit]`);
   const chip = (id: string) => $(`[data-row="${id}"]`).textContent!.replace(id, "").replace(`https://example.com/${id}`, "").replace("▲▼", "");
-  const input = (field: "showFrom" | "showUntil") => $<HTMLInputElement>(`[id="blocks.0.${field}"]`);
-  const clear = () => [...document.querySelectorAll("button")].find((b) => b.textContent === "表示期間を消す")!;
+  const control = (field: "showFrom" | "showUntil") => $<HTMLButtonElement>(`[id="blocks.0.${field}"]`);
+  const panel = () => document.querySelector<HTMLElement>('[role="dialog"]');
+  const day = (label: string) => $<HTMLButtonElement>(`[role="dialog"] [aria-label^="${label}("]`);
+  const month = () => panel()!.querySelector("strong")!.textContent;
+  // Typed as an input: the Worker's types clash with HTMLSelectElement.
+  const time = (unit: "時" | "分") => $<HTMLInputElement>(`[role="dialog"] [aria-label="${unit}"]`);
+  const button = (text: string) => [...document.querySelectorAll("button")].find((b) => b.textContent === text)!;
+  const clear = () => button("表示期間を消す");
+  const press = (key: string) => act(async () => void document.activeElement!.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true })));
+  const turn = (to: "前の月" | "次の月") => click(`[role="dialog"] [aria-label="${to}"]`);
+  const pickDay = (label: string) => act(async () => day(label).click());
+  async function pickTime(unit: "時" | "分", value: string) {
+    await act(async () => {
+      time(unit).value = value;
+      time(unit).dispatchEvent(new Event("change", { bubbles: true }));
+    });
+  }
   async function mountWith(next: object[]) {
     unmount();
     blocks = next;
     await mount();
   }
 
-  it("ボタンで入力欄を出し、入力は送信内容に入り、消すと元に戻る", async () => {
+  it("ボタンで入力欄を出し、日と時刻を選ぶと送信内容に入り、消すと元に戻る", async () => {
     await edit("blog");
-    expect(document.querySelector('input[type="datetime-local"]')).toBeNull();
+    expect(control("showFrom")).toBeNull();
     await click("[data-add-schedule]");
-    expect(document.activeElement).toBe(input("showFrom"));
+    expect(document.activeElement).toBe(control("showFrom"));
+    expect(control("showFrom").textContent).toBe("指定なし");
     expect($('[aria-label="ブログの表示期間"]').textContent).toContain("日本標準時の時刻です");
     expect(dirty()).toBe(false);
 
-    await type('[id="blocks.0.showFrom"]', "2027-01-10T20:00");
-    await type('[id="blocks.0.showUntil"]', "2027-01-20T23:59");
-    expect(payload()[0]).toMatchObject({ showFrom: "2027-01-10T20:00", showUntil: "2027-01-20T23:59" });
-    expect(dirty()).toBe(true);
+    await act(async () => control("showFrom").click());
+    expect(month()).toBe("2027年1月");
+    // Today.
+    expect(document.activeElement).toBe(day("1/1"));
+    expect(day("1/1").getAttribute("aria-current")).toBe("date");
+    expect(time("時").disabled).toBe(true);
+    expect(button("指定なしにする")).toBeUndefined();
 
-    await type('[id="blocks.0.showFrom"]', "");
-    expect(payload()[0]).not.toHaveProperty("showFrom");
+    await pickDay("1/10");
+    expect(payload()[0].showFrom).toBe("2027-01-10T00:00");
+    await pickTime("時", "20");
+    await pickTime("分", "07");
+    expect(payload()[0].showFrom).toBe("2027-01-10T20:07");
+    expect(control("showFrom").textContent).toBe("2027/1/10（日）20:07");
+    // Another day keeps the time.
+    await pickDay("1/11");
+    expect(payload()[0].showFrom).toBe("2027-01-11T20:07");
+    expect(dirty()).toBe(true);
+    await act(async () => button("完了").click());
+    expect(panel()).toBeNull();
+    expect(document.activeElement).toBe(control("showFrom"));
+
+    await act(async () => control("showUntil").click());
+    await pickDay("1/20");
+    expect(payload()[0].showUntil).toBe("2027-01-20T23:59");
+    await act(async () => button("指定なしにする").click());
+    expect(payload()[0]).not.toHaveProperty("showUntil");
+    expect(control("showUntil").textContent).toBe("指定なし");
+    expect(document.activeElement).toBe(day("1/20"));
+    expect(time("分").disabled).toBe(true);
 
     await act(async () => clear().click());
-    expect(payload()[0]).not.toHaveProperty("showUntil");
-    expect(document.querySelector('input[type="datetime-local"]')).toBeNull();
+    expect(payload()[0]).not.toHaveProperty("showFrom");
+    expect(control("showFrom")).toBeNull();
     expect(document.activeElement).toBe($("[data-add-schedule]"));
     expect(dirty()).toBe(false);
   });
@@ -287,45 +326,88 @@ describe("表示期間", () => {
   it("期間があればはじめから開いていて、消すと未保存になる", async () => {
     await mountWith([link("a", { showUntil: "2027-01-20T23:59" })]);
     await edit("a");
-    expect(input("showUntil").value).toBe("2027-01-20T23:59");
-    expect(input("showFrom").value).toBe("");
+    expect(control("showUntil").textContent).toBe("2027/1/20（水）23:59");
+    expect(control("showFrom").textContent).toBe("指定なし");
     await act(async () => clear().click());
     expect(dirty()).toBe(true);
   });
 
-  // happy-dom never reports a half typed date, so the input is told to.
-  it("日付だけで時刻がない入力があるうちは、行を閉じず保存もしない", async () => {
-    let saves = 0;
-    unmount();
-    const container = document.body.appendChild(document.createElement("div"));
-    const Saving = createRoutesStub([
-      {
-        path: "/admin",
-        Component: (props) => <AdminPage {...(props as any)} />,
-        HydrateFallback: () => null,
-        loader: () => ({ clock: { now: "2027-01-01T00:00", zoneName: "日本標準時" }, avatarKey: null, images: {}, initial, theme }),
-        action: () => {
-          saves++;
-          return null;
-        },
-      },
-    ]);
-    root = createRoot(container);
-    await act(async () => root.render(<Saving initialEntries={["/admin"]} />));
-    await edit("blog");
-    await click("[data-add-schedule]");
-    await type('[id="blocks.0.showUntil"]', "2027-01-20T23:59");
-    let badInput = true;
-    Object.defineProperty(input("showFrom"), "validity", { get: () => ({ badInput }) });
-    const submit = () => act(async () => $<HTMLFormElement>("form").requestSubmit());
-    await submit();
-    expect(saves).toBe(0);
-    // Closing the row would drop the half typed date, and with it the reason not to save.
-    await edit("blog");
-    expect(input("showFrom")).not.toBeNull();
-    badInput = false;
-    await submit();
-    expect(saves).toBe(1);
+  it("選んでいる日の月を開き、Escape と外側の操作で閉じる", async () => {
+    await mountWith([link("a", { showFrom: "2027-03-05T09:05" })]);
+    await edit("a");
+    await act(async () => control("showFrom").click());
+    expect(month()).toBe("2027年3月");
+    expect(document.activeElement).toBe(day("3/5"));
+    expect(day("3/5").getAttribute("aria-pressed")).toBe("true");
+    expect([time("時").value, time("分").value]).toEqual(["09", "05"]);
+    await press("Escape");
+    expect(panel()).toBeNull();
+    expect(document.activeElement).toBe(control("showFrom"));
+
+    await act(async () => control("showFrom").click());
+    // The click outside still does what it was aimed at.
+    await act(async () => {
+      $('[id="blocks.0.label"]').dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));
+      control("showUntil").dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));
+      control("showUntil").click();
+    });
+    expect(document.querySelectorAll('[role="dialog"]')).toHaveLength(1);
+    expect(panel()!.getAttribute("aria-label")).toBe("表示終了を選ぶ");
+  });
+
+  it("表示終了は表示開始より前の日を選べず、矢印キーもそこで止まる", async () => {
+    await mountWith([link("a", { showFrom: "2027-01-10T20:00" })]);
+    await edit("a");
+    await act(async () => control("showUntil").click());
+    expect(document.activeElement).toBe(day("1/10"));
+    expect(day("1/9").disabled).toBe(true);
+    expect(day("1/10").disabled).toBe(false);
+    expect($<HTMLButtonElement>('[role="dialog"] [aria-label="前の月"]').disabled).toBe(true);
+    await press("ArrowLeft");
+    expect(document.activeElement).toBe(day("1/10"));
+    await press("ArrowUp");
+    expect(document.activeElement).toBe(day("1/10"));
+    await press("ArrowDown");
+    expect(document.activeElement).toBe(day("1/17"));
+  });
+
+  it("矢印キーは月をまたいで日と週を移り、Tab で止まる日は 1 つ", async () => {
+    await mountWith([link("a", { showFrom: "2027-01-31T00:00" })]);
+    await edit("a");
+    await act(async () => control("showFrom").click());
+    await press("ArrowRight");
+    expect(month()).toBe("2027年2月");
+    expect(document.activeElement).toBe(day("2/1"));
+    await press("ArrowUp");
+    expect(month()).toBe("2027年1月");
+    expect(document.activeElement).toBe(day("1/25"));
+    await press("ArrowDown");
+    expect(document.activeElement).toBe(day("2/1"));
+    expect(panel()!.querySelectorAll('[data-day][tabindex="0"]')).toHaveLength(1);
+    // Looking around picks nothing.
+    expect(payload()[0].showFrom).toBe("2027-01-31T00:00");
+  });
+
+  it("うるう年の 2 月と、12 月から 1 月への移動", async () => {
+    await mountWith([link("a", { showFrom: "2027-12-31T10:00" })]);
+    await edit("a");
+    await act(async () => control("showFrom").click());
+    await turn("次の月");
+    expect(month()).toBe("2028年1月");
+    await turn("次の月");
+    expect(month()).toBe("2028年2月");
+    expect(panel()!.querySelectorAll("[data-day]")).toHaveLength(29);
+    await pickDay("2/29");
+    expect(control("showFrom").textContent).toBe("2028/2/29（火）10:00");
+    await turn("前の月");
+    await turn("前の月");
+    expect(month()).toBe("2027年12月");
+    day("12/31").focus();
+    await press("ArrowRight");
+    expect(month()).toBe("2028年1月");
+    expect(document.activeElement).toBe(day("1/1"));
+    await press("ArrowLeft");
+    expect(month()).toBe("2027年12月");
   });
 
   it.each([

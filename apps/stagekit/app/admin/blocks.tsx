@@ -502,7 +502,7 @@ export function BlockRow({
       path={`blocks.${index}`}
       name={name}
       errors={errors}
-      zoneName={clock.zoneName}
+      clock={clock}
       onChange={(change) => onChange({ ...block, ...change })}
     >
       {buttons}
