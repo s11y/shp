@@ -1,4 +1,4 @@
-import { AdminShell, Icon, NAV_ITEM, Page, PageHead } from "@shp/ui";
+import { AdminShell, Brand, BRAND_LINK, Icon, NAV_ITEM, Page, PageHead } from "@shp/ui";
 import type { ReactNode } from "react";
 import type { Operator } from "../auth/session.ts";
 import { Document } from "../document.tsx";
@@ -16,7 +16,7 @@ export function AdminLayout(props: { title: string; section: Section; operator: 
   return (
     <Document title={`${props.title} | shp`}>
       <AdminShell
-        brand="shp"
+        brand={<a href="/_gateway/" className={BRAND_LINK}><Brand name="shp" /></a>}
         operator={props.operator}
         nav={NAV.filter((item) => !item.managers || managesMembers(props.operator.membership.role)).map((item) => (
           <a key={item.section} className={NAV_ITEM} href={item.href} aria-current={item.section === props.section ? "page" : undefined}>
