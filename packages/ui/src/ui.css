@@ -139,10 +139,7 @@
   .ui-side > .ui-brand-link { flex: 1; }
   .ui-side-end { display: contents; font-size: 13px; line-height: 1.5; }
   .ui-side-links { display: flex; justify-content: flex-end; order: 1; gap: 2px; width: 100%; }
-  .ui-user { min-width: 0; max-width: 180px; }
-  .ui-user-text { flex: 1; min-width: 0; font-size: 12px; line-height: 16px; }
-  .ui-user-text > * { display: block; }
-  .ui-user-text strong { color: var(--ui-ink); font-weight: 600; }
+  .ui-user { justify-content: space-between; min-width: 0; max-width: 220px; }
   .ui-user:has(+ :popover-open) { background: var(--ui-fill); }
   /* The button that opens a popover is its anchor. */
   .ui-user-menu { inset: auto; position-area: bottom span-left; min-width: 180px; margin: 6px 0; padding: 6px; border: 1px solid var(--ui-edge); border-radius: 12px; background: #fff; box-shadow: 0 10px 15px -3px #0000001a, 0 4px 6px -4px #0000001a; font-size: 13px; line-height: 1.5; }
@@ -171,9 +168,9 @@
     .ui-side > .ui-brand-link { flex: none; }
     .ui-side-end { display: flex; flex-direction: column; gap: 2px; margin-top: auto; }
     .ui-side-links { flex-direction: column; order: 0; }
-    .ui-user { max-width: none; min-height: 48px; }
+    .ui-user { max-width: none; }
     .ui-user-menu { position-area: top span-right; width: anchor-size(width); }
-    @supports not (position-area: top) { .ui-user-menu { bottom: 80px; } }
+    @supports not (position-area: top) { .ui-user-menu { bottom: 72px; } }
     .ui-main { padding: 28px 32px 48px; }
     .ui-toast { right: 24px; bottom: 24px; left: auto; margin-inline: 0; }
   }

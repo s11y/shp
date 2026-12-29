@@ -195,7 +195,7 @@ export const BRAND_LINK = "ui-brand-link ui-focus";
 /** For the links in `nav` and `end`. The one with aria-current="page" is the open screen. */
 export const NAV_ITEM = "ui-nav-item";
 
-type ShellProps = { brand: ReactNode; operator: { name: string; email: string }; nav: ReactNode; end?: ReactNode; className?: string; children: ReactNode };
+type ShellProps = { brand: ReactNode; operator: { email: string }; nav: ReactNode; end?: ReactNode; className?: string; children: ReactNode };
 
 export function AdminShell({ brand, operator, nav, end, className, children }: ShellProps) {
   return (
@@ -206,10 +206,7 @@ export function AdminShell({ brand, operator, nav, end, className, children }: S
         <div className="ui-side-end">
           {end && <div className="ui-side-links">{end}</div>}
           <button type="button" className={cx(NAV_ITEM, "ui-user")} popoverTarget="user-menu">
-            <span className="ui-user-text">
-              <strong className="ui-truncate">{operator.name}</strong>
-              <span className="ui-truncate">{operator.email}</span>
-            </span>
+            <span className="ui-truncate">{operator.email}</span>
             <Icon d={ICONS.updown} />
           </button>
           {/* A popover opens and closes without a script, which the gateway's pages need. */}

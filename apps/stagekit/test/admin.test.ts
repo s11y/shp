@@ -561,12 +561,11 @@ describe("本人情報", () => {
     expect((await get("/admin", await identityHeaders("owner", { aud: "other-app" }))).status).toBe(401);
   });
 
-  it("owner・admin・member のどれでも管理画面を開け、操作者の名前とメールが出る", async () => {
+  it("owner・admin・member のどれでも管理画面を開け、操作者のメールアドレスが出る", async () => {
     for (const role of ["owner", "admin", "member"] as const) {
       const res = await get("/admin", await identityHeaders(role));
       expect(res.status).toBe(200);
       const html = await res.text();
-      expect(html).toContain(`Test ${role}`);
       expect(html).toContain(`${role}@example.com`);
     }
   });
