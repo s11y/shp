@@ -9,6 +9,9 @@ import { RowChip } from "./open-in-browser";
 // The studio's time when the editor was loaded, and what its time zone is called.
 export type StudioClock = { now: string; zoneName: string };
 
+// Draws what adds the period, among other things. `addSchedule` is absent once the period is there.
+export type ScheduleMenu = (addSchedule?: () => void) => ReactNode;
+
 type Period = { showFrom?: string; showUntil?: string };
 
 // "2027-01-10T20:00" -> "1/10 20:00", with the year when it is not this one.
@@ -56,8 +59,8 @@ export function ScheduleFields({
   errors: FieldErrors;
   clock: StudioClock;
   onChange: (change: Period) => void;
-  // The row's other add buttons, to stand in one line with this one.
-  children?: ReactNode;
+  // In place of the button that adds the period.
+  children?: ScheduleMenu;
 }) {
   const [open, setOpen] = useState(() =>
     (["showFrom", "showUntil"] as const).some((field) => period[field] !== undefined || errors[`${path}.${field}`]),
@@ -70,7 +73,7 @@ export function ScheduleFields({
       setOpen(next);
       if (!next) onChange({ showFrom: undefined, showUntil: undefined });
     });
-    root.current!.querySelector<HTMLElement>(next ? "[aria-haspopup]" : "[data-add-schedule]")!.focus();
+    root.current!.querySelector<HTMLElement>(next ? "[aria-haspopup]" : '[data-add="options"], [data-add-schedule]')!.focus();
   };
   const field = (key: keyof Period, label: string, defaultTime: string, min?: string) => (
     <DateTimeField
@@ -101,15 +104,14 @@ export function ScheduleFields({
           </Button>
         </div>
       ) : null}
-      <div role="group" aria-label={`${name}に追加`} className="flex flex-wrap gap-2 empty:hidden">
-        {children}
-        {open ? null : (
-          <Button data-add-schedule onClick={() => show(true)}>
-            <Icon d={ICONS.plus} />
-            表示期間
-          </Button>
-        )}
-      </div>
+      {children ? (
+        children(open ? undefined : () => show(true))
+      ) : open ? null : (
+        <Button data-add-schedule className="self-start" onClick={() => show(true)}>
+          <Icon d={ICONS.plus} />
+          表示期間
+        </Button>
+      )}
     </div>
   );
 }

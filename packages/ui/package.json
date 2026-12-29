@@ -5,6 +5,7 @@
   "type": "module",
   "exports": {
     ".": "./src/index.tsx",
+    "./add-menu": "./src/add-menu.tsx",
     "./flash": "./src/flash.tsx",
     "./date-time": "./src/date-time.tsx",
     "./ui.css": "./src/ui.css"

@@ -1,5 +1,6 @@
 import { Button, CheckField, FieldError, Icon, IconButton, ICONS, TextArea, TextField } from "@shp/ui";
-import { useEffect, useId, useRef, useState, type ComponentType, type ReactNode } from "react";
+import { AddMenu } from "@shp/ui/add-menu";
+import { useId, useRef, useState, type ComponentType, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 import { z } from "zod";
 import { parseEmbed, type EmbedProviderId } from "../../src/domain/embed";
@@ -27,7 +28,7 @@ import type { FieldErrors } from "@shp/ui/flash";
 import { AddImagesTile, BlockImagePicker, type ImageSlot } from "./image-picker";
 import { ListRow, useFocusAfterRender } from "./list-row";
 import { OpenInBrowserField, RowChip, rowSubtitle } from "./open-in-browser";
-import { ScheduleFields, scheduleSubtitle, type StudioClock } from "./schedule";
+import { ScheduleFields, scheduleSubtitle, type ScheduleMenu, type StudioClock } from "./schedule";
 
 // What the editor holds of an image, and all the form says about it: its presence keeps the stored file or
 // takes an uploaded one, its absence removes it. The key stays with the server.
@@ -64,8 +65,8 @@ type BlockFieldsProps<K extends BlockKind> = {
   onChange: (change: Partial<EditorBlockOf<K>>) => void;
   // Gives every link this link's colors. Absent when they all have them already.
   shareColors?: () => void;
-  // The period's fields, over the line of add buttons. A link has buttons of its own for that line.
-  schedule: (buttons?: ReactNode) => ReactNode;
+  // The period's fields, over the button that adds them. A link has a menu of its own in that place.
+  schedule: (menu?: ScheduleMenu) => ReactNode;
 };
 
 type BlockSpec<K extends BlockKind> = {
@@ -121,13 +122,13 @@ function LayoutChoice({ label, value, onChange }: { label: string; value: ImageL
   );
 }
 
-// What a link can do without. Each is a button that adds it, until the link has it.
+// What a link can do without. Each is in the menu that adds it, until the link has it.
 type LinkOption = "image" | "colors" | "pinned" | "openInBrowser";
-const LINK_OPTIONS: { option: LinkOption; label: string; fields: readonly (keyof EditorBlockOf<"link">)[] }[] = [
-  { option: "image", label: "画像", fields: ["image"] },
-  { option: "colors", label: "色", fields: ["color", "textColor"] },
-  { option: "pinned", label: "画面下に固定", fields: ["pinned"] },
-  { option: "openInBrowser", label: "外部ブラウザで開く", fields: ["openInBrowser"] },
+const LINK_OPTIONS: { option: LinkOption; label: string; icon: string; fields: readonly (keyof EditorBlockOf<"link">)[] }[] = [
+  { option: "image", label: "画像", icon: "M4 5h16v14H4zM4 16l4.5-4.5 4 4 3-3L20 17M15 9v.1", fields: ["image"] },
+  { option: "colors", label: "色", icon: "M12 3.5c3.6 4 5.5 6.8 5.5 9.7a5.5 5.5 0 0 1-11 0c0-2.9 1.9-5.7 5.5-9.7z", fields: ["color", "textColor"] },
+  { option: "pinned", label: "画面下に固定", icon: "M6 3h12v18H6zM6 16h12M10 18.5h4", fields: ["pinned"] },
+  { option: "openInBrowser", label: "外部ブラウザで開く", icon: ICONS.open, fields: ["openInBrowser"] },
 ];
 
 // A phone call or a mail never opens in a browser. A URL not typed yet may still be a page.
@@ -227,14 +228,22 @@ function LinkFields({ block, path, name, errors, theme, linkLook, image, onChang
           </div>
         ) : null}
       </div>
-      {schedule(
-        offered.filter(({ option }) => !shown(option)).map(({ option, label }) => (
-          <Button key={option} data-add-option={option} onClick={() => add(option)}>
-            <Icon d={ICONS.plus} />
-            {label}
-          </Button>
-        )),
-      )}
+      {schedule((addSchedule) => {
+        const items = offered.filter(({ option }) => !shown(option)).map(({ option, label, icon }) => ({ id: option as string, label, icon, onSelect: () => add(option) }));
+        if (addSchedule) items.push({ id: "schedule", label: "表示期間", icon: ICONS.calendar, onSelect: addSchedule });
+        if (items.length === 0) return null;
+        return (
+          <AddMenu
+            items={items}
+            trigger={(props) => (
+              <Button data-add="options" aria-label={`${name}に設定を追加`} {...props}>
+                <Icon d={ICONS.plus} />
+                設定を追加
+              </Button>
+            )}
+          />
+        );
+      })}
     </>
   );
 }
@@ -527,7 +536,7 @@ export function BlockRow({
   const [first] = spec.images(block);
   const slot = first ? image(first.id) : undefined;
   const mark = slot?.picked?.url ?? (slot?.stored ? mediaPath(slot.stored.key) : undefined);
-  const schedule = (buttons?: ReactNode) => (
+  const schedule = (menu?: ScheduleMenu) => (
     <ScheduleFields
       period={block}
       path={`blocks.${index}`}
@@ -536,7 +545,7 @@ export function BlockRow({
       clock={clock}
       onChange={(change) => onChange({ ...block, ...change })}
     >
-      {buttons}
+      {menu}
     </ScheduleFields>
   );
   return (
@@ -571,57 +580,9 @@ export function BlockRow({
 }
 
 export function AddBlockMenu({ onAdd }: { onAdd: (block: EditorBlock) => void }) {
-  const [open, setOpen] = useState(false);
-  const root = useRef<HTMLDivElement>(null);
-  const trigger = useRef<HTMLButtonElement>(null);
-
-  useEffect(() => {
-    if (!open) return;
-    root.current?.querySelector<HTMLElement>("[data-kind]")?.focus();
-    // Not on blur alone: Safari does not focus a clicked button, so a blur can precede the click on a choice.
-    const closeOutside = (event: PointerEvent) => {
-      if (!root.current?.contains(event.target as Node)) setOpen(false);
-    };
-    document.addEventListener("pointerdown", closeOutside);
-    return () => document.removeEventListener("pointerdown", closeOutside);
-  }, [open]);
-
-  return (
-    <div
-      ref={root}
-      className="relative"
-      onKeyDown={(event) => {
-        if (event.key !== "Escape" || !open) return;
-        setOpen(false);
-        trigger.current?.focus();
-      }}
-      onBlur={(event) => {
-        if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) setOpen(false);
-      }}
-    >
-      <IconButton icon={ICONS.plus} ref={trigger} data-add="blocks" label="コンテンツを追加" aria-expanded={open} title="追加" onClick={() => setOpen(!open)} />
-      {open ? (
-        <div className="absolute top-full right-0 z-10 mt-1.5 grid w-max grid-cols-3 gap-1 rounded-xl border border-edge bg-white p-1.5 shadow-lg">
-          {(Object.keys(BLOCKS) as BlockKind[]).map((kind) => {
-            const spec = specOf(kind);
-            return (
-              <Button
-                variant="bare"
-                key={kind}
-                data-kind={kind}
-                className="flex w-18 flex-col items-center gap-1 rounded-lg py-2 text-[11px] font-semibold whitespace-nowrap text-strong hover:bg-ground"
-                onClick={() => {
-                  setOpen(false);
-                  onAdd(spec.empty(crypto.randomUUID()));
-                }}
-              >
-                <Icon d={spec.icon} />
-                {spec.label}
-              </Button>
-            );
-          })}
-        </div>
-      ) : null}
-    </div>
-  );
+  const items = (Object.keys(BLOCKS) as BlockKind[]).map((kind) => {
+    const { label, icon, empty } = specOf(kind);
+    return { id: kind, label, icon, onSelect: () => onAdd(empty(crypto.randomUUID())) };
+  });
+  return <AddMenu items={items} align="end" trigger={(props) => <IconButton icon={ICONS.plus} data-add="blocks" label="コンテンツを追加" title="追加" {...props} />} />;
 }
