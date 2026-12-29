@@ -18,6 +18,7 @@ export const ICONS = {
   chevron: "M6 9l6 6 6-6",
   close: "M7 7l10 10M17 7L7 17",
   copy: "M9 9h11v11H9zM15 9V4H4v11h5",
+  info: "M12 3.5a8.5 8.5 0 1 0 0 17a8.5 8.5 0 1 0 0-17M12 11v5M12 7.8v.1",
   left: "M15 6l-6 6 6 6",
   open: "M14 4h6v6M20 4l-9 9M10 5H5v14h14v-5",
   pencil: "M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z",
@@ -63,23 +64,37 @@ export function IconButton({ variant, icon, label, title = label, className, typ
   );
 }
 
+/** An "i" beside `label` that shows a short explanation when it is pressed. For what a clear name cannot say. */
+export function Info({ label, children }: { label: string; children: ReactNode }) {
+  const id = useId();
+  return (
+    <>
+      <Button variant="bare" className="ui-info" aria-label={`${label}の説明`} popoverTarget={id}><Icon d={ICONS.info} /></Button>
+      <span id={id} popover="auto" className="ui-info-panel">{children}</span>
+    </>
+  );
+}
+
 // --- Fields -------------------------------------------------------------------------------------
 
 export const Input = ({ className, ...rest }: ComponentProps<"input">) => <input className={cx("ui-input", className)} {...rest} />;
 export const Select = ({ className, ...rest }: ComponentProps<"select">) => <select className={cx("ui-input", className)} {...rest} />;
 
-type Labelled = { name: string; label: string; hint?: ReactNode; errors?: string[] };
+type Labelled = { name: string; label: string; info?: ReactNode; hint?: ReactNode; errors?: string[] };
 
 /** Nothing when there are no errors. */
 export const FieldError = ({ id, errors }: { id?: string; errors?: string[] }) => (errors?.length ? <p id={id} className="ui-error-text">{errors.join(" ")}</p> : null);
 
 /** A label over a control, with its hint and its errors tied to it. `control` gets the attributes that tie them. */
-export function Field({ id, label, hint, errors, control }: Omit<Labelled, "name"> & { id: string; control: (tie: { id: string; "aria-invalid"?: true; "aria-describedby"?: string }) => ReactNode }) {
+export function Field({ id, label, info, hint, errors, control }: Omit<Labelled, "name"> & { id: string; control: (tie: { id: string; "aria-invalid"?: true; "aria-describedby"?: string }) => ReactNode }) {
   const failed = Boolean(errors?.length);
   const describedBy = cx(hint !== undefined && `${id}-hint`, failed && `${id}-error`);
   return (
     <div className="ui-field">
-      <label htmlFor={id} className="ui-label">{label}</label>
+      <div className="ui-named">
+        <label htmlFor={id} className="ui-label">{label}</label>
+        {info !== undefined && <Info label={label}>{info}</Info>}
+      </div>
       {control({ id, "aria-invalid": failed || undefined, "aria-describedby": describedBy || undefined })}
       {hint !== undefined && <p id={`${id}-hint`} className="ui-hint">{hint}</p>}
       <FieldError id={`${id}-error`} errors={errors} />
@@ -88,17 +103,17 @@ export function Field({ id, label, hint, errors, control }: Omit<Labelled, "name
 }
 
 /** `prefix` is a fixed text in front of what is typed, such as the start of an address. */
-export function TextField({ id, name, label, hint, errors, prefix, ...input }: Labelled & Omit<ComponentProps<"input">, "name">) {
+export function TextField({ id, name, label, info, hint, errors, prefix, ...input }: Labelled & Omit<ComponentProps<"input">, "name">) {
   const control = (tie: object) => <Input name={name} type="text" {...input} {...tie} />;
-  return <Field id={id ?? name} label={label} hint={hint} errors={errors} control={(tie) => (prefix ? <div className="ui-prefixed"><span>{prefix}</span>{control(tie)}</div> : control(tie))} />;
+  return <Field id={id ?? name} label={label} info={info} hint={hint} errors={errors} control={(tie) => (prefix ? <div className="ui-prefixed"><span>{prefix}</span>{control(tie)}</div> : control(tie))} />;
 }
 
-export function TextArea({ id, name, label, hint, errors, rows = 3, ...input }: Labelled & Omit<ComponentProps<"textarea">, "name">) {
-  return <Field id={id ?? name} label={label} hint={hint} errors={errors} control={(tie) => <textarea className="ui-input" name={name} rows={rows} {...input} {...tie} />} />;
+export function TextArea({ id, name, label, info, hint, errors, rows = 3, ...input }: Labelled & Omit<ComponentProps<"textarea">, "name">) {
+  return <Field id={id ?? name} label={label} info={info} hint={hint} errors={errors} control={(tie) => <textarea className="ui-input" name={name} rows={rows} {...input} {...tie} />} />;
 }
 
-export function SelectField({ id, name, label, hint, errors, ...select }: Labelled & Omit<ComponentProps<"select">, "name">) {
-  return <Field id={id ?? name} label={label} hint={hint} errors={errors} control={(tie) => <Select name={name} {...select} {...tie} />} />;
+export function SelectField({ id, name, label, info, hint, errors, ...select }: Labelled & Omit<ComponentProps<"select">, "name">) {
+  return <Field id={id ?? name} label={label} info={info} hint={hint} errors={errors} control={(tie) => <Select name={name} {...select} {...tie} />} />;
 }
 
 export const CheckField = ({ label, className, ...input }: { label: ReactNode } & ComponentProps<"input">) => (
@@ -110,15 +125,18 @@ export const CheckField = ({ label, className, ...input }: { label: ReactNode } 
 
 // --- Surfaces -----------------------------------------------------------------------------------
 
-type CardProps = { id?: string; title: ReactNode; hint?: ReactNode; action?: ReactNode; strong?: boolean; role?: string; children: ReactNode };
+type CardProps = { id?: string; title: string; info?: ReactNode; hint?: ReactNode; action?: ReactNode; strong?: boolean; role?: string; children?: ReactNode };
 
-export function Card({ id, title, hint, action, strong, role, children }: CardProps) {
+export function Card({ id, title, info, hint, action, strong, role, children }: CardProps) {
   const auto = useId();
   return (
     <section aria-labelledby={id ?? auto} role={role} className={cx("ui-card", strong && "ui-card-strong")}>
       <div className="ui-head">
         <div>
-          <h2 id={id ?? auto} className="ui-card-title">{title}</h2>
+          <div className="ui-named">
+            <h2 id={id ?? auto} className="ui-card-title">{title}</h2>
+            {info !== undefined && <Info label={title}>{info}</Info>}
+          </div>
           {hint !== undefined && <p className="ui-hint">{hint}</p>}
         </div>
         {action}

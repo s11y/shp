@@ -94,7 +94,7 @@ function ChoiceForm({ choices, calendarId }: { choices: NonNullable<Connected["c
   const [chosen, setChosen] = useState(current);
   return (
     <Form method="post" className="stack">
-      <SelectField name="calendar" label="空き時間を調べて、予約を入れるカレンダー" hint={chosen === current ? undefined : "これまでの予約は、もとのカレンダーに残ります"} required value={chosen} onChange={(e) => setChosen(e.target.value)}>
+      <SelectField name="calendar" label="使うカレンダー" info="予定がある時間は候補から外れます。決まった予約は、このカレンダーに入ります。" hint={chosen === current ? undefined : "これまでの予約は、もとのカレンダーに残ります"} required value={chosen} onChange={(e) => setChosen(e.target.value)}>
         <option value="" disabled>選んでください</option>
         {choices.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
       </SelectField>
@@ -119,7 +119,7 @@ function GoogleCard({ google: g, error }: { google: GoogleView; error: string | 
       hint={g.readError ? `${at(g.fetchedAt)} の予定で空きを計算しています` : `${at(g.fetchedAt)} 更新`}
       action={
         <Form method="post" onSubmit={(e) => { if (!confirm("Google カレンダーとの接続を解除しますか？ 書き込んだ予約は Google に残ります。")) e.preventDefault(); }}>
-          <Button type="submit" variant="danger" name="intent" value="disconnect">接続を解除する</Button>
+          <Button type="submit" variant="danger" name="intent" value="disconnect">接続解除</Button>
         </Form>
       }
     >
@@ -132,12 +132,12 @@ function GoogleCard({ google: g, error }: { google: GoogleView; error: string | 
   );
 }
 
-function IcalCard({ title, calendars, startOpen, error }: { title: string; calendars: Route.ComponentProps["loaderData"]["calendars"]; startOpen: boolean; error?: string }) {
+function IcalCard({ calendars, startOpen, error }: { calendars: Route.ComponentProps["loaderData"]["calendars"]; startOpen: boolean; error?: string }) {
   const sending = useNavigation().state !== "idle";
   const [adding, setAdding] = useState(startOpen);
   const toggle = adding ? "追加をやめる" : "カレンダーを追加";
   return (
-    <Card title={title} action={<IconButton icon={adding ? ICONS.close : ICONS.plus} label={toggle} aria-expanded={adding} onClick={() => setAdding(!adding)} />}>
+    <Card title="iCal 連携" info="登録したカレンダーに予定がある時間は、候補から外れます。予定の中身は相手に見えません。" action={<IconButton icon={adding ? ICONS.close : ICONS.plus} label={toggle} aria-expanded={adding} onClick={() => setAdding(!adding)} />}>
       {calendars.length === 0 && !adding && <Empty>まだありません</Empty>}
       {(calendars.length > 0 || adding) && (
         <Rows>
@@ -155,7 +155,7 @@ function IcalCard({ title, calendars, startOpen, error }: { title: string; calen
             <Row open>
               <Form method="post" className="stack">
                 <TextField name="name" label="名前" required maxLength={40} placeholder="仕事用" autoFocus={!startOpen} />
-                <TextField name="url" label="iCal の URL" hint="Google カレンダーでは、パソコンの「設定」でカレンダー名を選ぶと「iCal 形式の非公開 URL」があります" required maxLength={2000} placeholder="https://calendar.google.com/calendar/ical/…/basic.ics" autoCapitalize="none" />
+                <TextField name="url" label="iCal の URL" info="Google カレンダーでは、パソコンの「設定」でカレンダー名を選ぶと「iCal 形式の非公開 URL」があります。" required maxLength={2000} placeholder="https://calendar.google.com/calendar/ical/…/basic.ics" autoCapitalize="none" />
                 <ErrorNote>{error}</ErrorNote>
                 <div><Button type="submit" variant="primary" disabled={sending}>{sending ? "読み込んでいます…" : "追加する"}</Button></div>
               </Form>
@@ -176,19 +176,15 @@ export default function Calendars({ loaderData: d, actionData }: Route.Component
       {d.google && <GoogleCard google={d.google} error={(failed && "google" in failed && failed.google) || d.googleError} />}
       <IcalCard
         key={d.calendars.length}
-        title={d.google ? "空き時間を調べるほかのカレンダー" : "空き時間を調べるカレンダー"}
         calendars={d.calendars}
         startOpen={!d.google && d.calendars.length === 0}
         error={failed && "error" in failed ? failed.error : undefined}
       />
-      <Card title={d.google?.connected ? "予約を Google 以外のアプリで見る" : "予約をカレンダーアプリで見る"}>
-        <Rows>
-          <Row>
-            <RowMain title="カレンダーアプリに追加する URL" sub="相手の連絡先も見えるので、ほかの人に渡さないでください" />
-            <CopyIconButton label="カレンダーアプリに追加する URL をコピー" title="URL をコピー" path={d.feed} />
-          </Row>
-        </Rows>
-      </Card>
+      <Card
+        title="購読用 URL"
+        info={`カレンダーアプリに登録すると、決まった予約が表示されます。${d.google?.connected ? "つないだ Google カレンダーには自動で入るので、登録は要りません。" : ""}相手の連絡先も見えるので、ほかの人に渡さないでください。`}
+        action={<CopyIconButton label="購読用 URL をコピー" title="URL をコピー" path={d.feed} />}
+      />
     </>
   );
 }
