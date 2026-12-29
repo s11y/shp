@@ -146,3 +146,84 @@
     scroll-behavior: smooth;
   }
 }
+
+/* A text block with a copy button. The text is a form to fill in, so its lines start at one edge. */
+.sk-copyable > p {
+  margin: 0;
+  text-align: left;
+}
+
+.sk-copyable > button {
+  display: block;
+  min-height: 44px;
+  margin: 12px auto 0;
+  padding: 8px 24px;
+  border: 1px solid currentColor;
+  border-radius: var(--sk-button-radius, 999px);
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-weight: 700;
+  text-shadow: inherit;
+  cursor: pointer;
+}
+
+.sk-copyable > button:focus-visible {
+  outline: 3px solid currentColor;
+  outline-offset: 3px;
+}
+
+/*
+ * The pinned links. Sticky and last in the page, so the bar covers nothing at the end of it, and stays
+ * inside the frame of the admin preview. The doubled class outranks the themes' own rules.
+ */
+nav.sk-pinned.sk-pinned {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  box-sizing: border-box;
+  width: 100%;
+  margin-top: auto;
+  padding: 10px 0 calc(10px + env(safe-area-inset-bottom));
+  background: var(--sk-pinned-bg);
+  /* Paints the bar to both edges of the screen without widening the page. */
+  box-shadow: 0 0 0 100vmax var(--sk-pinned-bg);
+  clip-path: inset(0 -100vmax);
+}
+
+main:has(> nav.sk-pinned.sk-pinned) {
+  min-height: 100dvh;
+  padding-bottom: 0;
+}
+
+.sk-embedded main:has(> nav.sk-pinned.sk-pinned) {
+  min-height: 0;
+}
+
+nav.sk-pinned.sk-pinned > div {
+  display: flex;
+  flex-direction: row;
+  gap: 8px;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
+nav.sk-pinned.sk-pinned a {
+  flex: 1 1 0;
+  justify-content: center;
+  min-width: 0;
+  min-height: 48px;
+  padding: 6px 8px;
+  font-size: 13px;
+  line-height: 1.35;
+  letter-spacing: 0;
+  text-align: center;
+  /* A label that wraps breaks between phrases, where the browser can tell them apart. */
+  text-wrap: balance;
+  word-break: auto-phrase;
+}
+
+nav.sk-pinned.sk-pinned a svg {
+  display: none;
+}

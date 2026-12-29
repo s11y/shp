@@ -328,3 +328,18 @@
   border-top: 0;
   padding-block: 8px;
 }
+
+/* In the bar of pinned links the rows become buttons, without their numbers. */
+.sk-pinned .sk-ed-link {
+  border: 1px solid var(--sk-link-bg, #1a1a1a);
+}
+
+.sk-pinned .sk-ed-index {
+  display: none;
+}
+
+.sk-pinned .sk-ed-label {
+  padding: 0;
+  font-size: inherit;
+  line-height: inherit;
+}

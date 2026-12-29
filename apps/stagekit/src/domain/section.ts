@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { EMBED_SERVICE_NAMES, parseEmbed } from "./embed";
+import { isLinkUrl, isWebUrl } from "./link-url";
 import { HexColor } from "./theme";
 
 export const SNS_PLATFORMS = ["x", "instagram", "youtube", "tiktok", "threads", "line"] as const;
@@ -9,7 +10,10 @@ export type SnsPlatform = z.infer<typeof SnsPlatform>;
 // z.url() accepts any scheme, including javascript:. These URLs become hrefs.
 const HttpUrl = z
   .url({ error: "URL の形式で入力してください", abort: true })
-  .refine((value) => /^https?:\/\//i.test(value), { message: "http(s) の URL のみ指定できます", abort: true });
+  .refine(isWebUrl, { message: "http(s) の URL のみ指定できます", abort: true });
+
+const LinkUrlError = "URL、電話番号、メールアドレスのいずれかを入力してください";
+const LinkUrl = z.url({ error: LinkUrlError, abort: true }).refine(isLinkUrl, { message: LinkUrlError });
 
 // Inside an SNS app's in-app browser, a tap asks for Safari or Chrome (see in-app.ts). Absent is off.
 const OpenInBrowser = z.boolean().optional();
@@ -59,7 +63,9 @@ export const LinkBlock = z.object({
   kind: z.literal("link"),
   id: BlockId,
   label: z.string().min(1, "ラベルを入力してください").max(100, "ラベルは 100 文字以内で入力してください"),
-  url: HttpUrl,
+  url: LinkUrl,
+  // Also shown in the bar that stays at the bottom of the screen. Absent is off.
+  pinned: z.boolean().optional(),
   // The button: its fill, or its line when outlined. Unset is the theme's own.
   color: HexColor.optional(),
   // Unset is picked to read on the button.
@@ -81,6 +87,8 @@ export const TextBlock = z.object({
   id: BlockId,
   // Line breaks are part of the text, and the themes keep them.
   text: z.string().min(1, "テキストを入力してください").max(1000, "テキストは 1000 文字以内で入力してください"),
+  // Visitors get a button that copies the text, for a message to fill in and send. Absent is off.
+  copyable: z.boolean().optional(),
   ...period,
 });
 
@@ -121,10 +129,19 @@ export type Block = z.infer<typeof Block>;
 export type BlockKind = Block["kind"];
 export type BlockOf<K extends BlockKind> = Extract<Block, { kind: K }>;
 
+export const MAX_PINNED = 3;
+
+export const isPinned = (block: { kind: BlockKind; pinned?: boolean }) => block.kind === "link" && block.pinned === true;
+
 // The page's own content, in the order it is shown.
 export const BlocksSection = z.object({
   type: z.literal("blocks"),
-  blocks: z.array(Block),
+  blocks: z.array(Block).superRefine((blocks, ctx) => {
+    // Every one over the limit is named, so that the editor marks its row.
+    blocks.flatMap((block, i) => (isPinned(block) ? [i] : [])).slice(MAX_PINNED).forEach((i) =>
+      ctx.addIssue({ code: "custom", path: [i, "pinned"], message: `画面下に固定できるリンクは ${MAX_PINNED} つまでです` }),
+    );
+  }),
 });
 
 export const SnsSection = z.object({
