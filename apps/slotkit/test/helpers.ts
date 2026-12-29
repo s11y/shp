@@ -18,7 +18,7 @@ export const post = (path: string, fields: Record<string, string> | URLSearchPar
 
 export const pageForm = {
   title: "相談", slug: "soudan", description: "", location: "https://meet.example/secret", hours: everyDay,
-  durationMin: "60", bufferMin: "0", noticeHours: "1", horizonDays: "7", skipAllDay: "off", isOpen: "on",
+  durationMin: "60", bufferMin: "0", noticeHours: "1", firstDay: "", lastDay: "", skipAllDay: "off", isOpen: "on",
 };
 export const guest = (start: number, bookingId = crypto.randomUUID()) => ({ bookingId, start: String(start), name: "田中", email: "tanaka@example.com", note: "" });
 export const liveBookings = async () => (await env.DB.prepare("SELECT COUNT(*) AS n FROM bookings WHERE cancelled_at IS NULL").first<{ n: number }>())!.n;

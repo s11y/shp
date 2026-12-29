@@ -1,7 +1,7 @@
 import { env } from "cloudflare:workers";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { DEFAULT_RULES } from "../src/slots";
-import { DAY, HOUR } from "../src/time";
+import { DAY, HOUR, isoDate } from "../src/time";
 import { as, clearDatabase, createPage, createPoll, get, guest, liveBookings, pageForm, post, TEN } from "./helpers";
 
 beforeEach(async () => {
@@ -65,6 +65,29 @@ it("goes back to the list after saving a page, and stays when it cannot be saved
   const refused = await post("/admin/pages/new", pageForm, alice);
   expect(refused.status).toBe(409);
   expect(await refused.text()).toContain("そのリンクはもう使われています");
+});
+
+it("takes bookings between the two dates of a page", async () => {
+  const alice = await as("alice");
+  const path = await createPage();
+  const day = (offset: number) => isoDate(TEN + offset * DAY);
+  for (const [dates, status] of [[{ firstDay: day(1) }, 409], [{ lastDay: day(-1) }, 409], [{ firstDay: day(0), lastDay: day(0) }, 302]] as const) {
+    expect((await post(path, { ...pageForm, ...dates }, alice)).status).toBe(302);
+    expect((await post("/b/soudan", guest(TEN))).status).toBe(status);
+  }
+  expect(await (await get(path, alice)).text()).toContain(`name="lastDay" value="${day(0)}"`);
+  const refused = await post(path, { ...pageForm, firstDay: day(1), lastDay: day(0) }, alice);
+  expect(refused.status).toBe(400);
+  expect(await refused.text()).toMatch(/<p id="firstDay-error"[^>]*>受付期間の終了日は、開始日以降/);
+});
+
+it("keeps the number of days of a page saved before it had dates", async () => {
+  const path = await createPage();
+  await env.DB.prepare("UPDATE booking_pages SET rules = json_set(json_remove(rules, '$.firstDay', '$.lastDay'), '$.horizonDays', 7)").run();
+  const last = Date.now() + 7 * DAY;
+  expect(await (await get(path, await as("alice"))).text()).toContain(`name="lastDay" value="${isoDate(last)}"`);
+  expect((await post("/b/soudan", guest(TEN + 6 * DAY))).status).toBe(409);
+  expect((await post("/b/soudan", guest(TEN + 5 * DAY))).status).toBe(302);
 });
 
 it("says what is wrong at each field of a page, in place of the browser", async () => {

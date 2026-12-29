@@ -1,8 +1,8 @@
 import { z } from "zod";
 import { googleBusy } from "./google-sync";
 import { parseBusy } from "./ics";
-import { Rules } from "./slots";
-import { Busy, DAY, MINUTE, type BusyTime, type Interval } from "./time";
+import { busyWindow, Rules } from "./slots";
+import { Busy, DAY, isoDate, MINUTE, type BusyTime, type Interval } from "./time";
 
 export type Host = { id: string; name: string; feedToken: string };
 
@@ -31,8 +31,7 @@ async function fetchBusy(url: string, now: number): Promise<BusyTime[]> {
   const text = await res.text();
   if (text.length > MAX_ICS_BYTES) throw new Error("カレンダーが大きすぎます");
   try {
-    // Wider than the furthest day a page or a poll can offer.
-    return parseBusy(text, { start: now - DAY, end: now + 70 * DAY });
+    return parseBusy(text, busyWindow(now));
   } catch {
     throw new Error("iCal 形式のカレンダーではありません");
   }
@@ -110,7 +109,12 @@ export type BookingPageInput = Omit<BookingPage, "id" | "hostId" | "hostName">;
 const PAGE = `SELECT p.id, p.host_id AS hostId, h.name AS hostName, p.slug, p.title, p.description, p.location, p.rules, p.is_open AS isOpen
   FROM booking_pages p JOIN hosts h ON h.id = p.host_id`;
 type PageRow = Omit<BookingPage, "rules" | "isOpen"> & { rules: string; isOpen: number };
-const toPage = (row: PageRow): BookingPage => ({ ...row, rules: Rules.parse(JSON.parse(row.rules)), isOpen: row.isOpen === 1 });
+function toPage(row: PageRow): BookingPage {
+  const rules = JSON.parse(row.rules);
+  // Pages saved before they had dates have a number of days from today, which goes on moving until they are saved again.
+  if (rules.horizonDays) rules.lastDay = isoDate(Date.now() + rules.horizonDays * DAY);
+  return { ...row, rules: Rules.parse(rules), isOpen: row.isOpen === 1 };
+}
 
 export async function listPages(db: D1Database, hostId: string): Promise<BookingPage[]> {
   return (await db.prepare(`${PAGE} WHERE p.host_id = ? ORDER BY p.title`).bind(hostId).all<PageRow>()).results.map(toPage);
