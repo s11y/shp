@@ -101,7 +101,7 @@ export async function chooseCalendars(db: D1Database, client: GoogleClient, host
   const now = Date.now();
   try {
     const token = await accessToken(client, account.refreshToken);
-    if (!(await listCalendars(token)).some((c) => c.owned && c.id === calendarId)) return "予約を書き込むカレンダーを選び直してください";
+    if (!(await listCalendars(token)).some((c) => c.owned && c.id === calendarId)) return "予約を入れるカレンダーを選び直してください";
     const busy = readIds.length ? await readBusy(token, readIds, now) : [];
     await db
       .prepare("UPDATE google_accounts SET calendar_id = ?, read_ids = ?, busy = ?, fetched_at = ?, read_error = NULL, write_error = NULL WHERE host_id = ? AND refresh_token = ?")
@@ -199,7 +199,7 @@ export async function syncBookings(env: Env, hostId: string): Promise<void> {
     } catch (error) {
       // Only a write of a live booking can end in a 404: the host deleted the calendar in Google.
       failure = error instanceof GoogleError && error.status === 404
-        ? "予約を書き込むカレンダーが Google に見つかりません。選び直してください"
+        ? "予約を入れるカレンダーが Google に見つかりません。選び直してください"
         : messageOf(error, "Google カレンダーに書き込めませんでした");
       // Google refusing one booking must not hold back the rest. Any other failure would repeat for each of them.
       if (!(error instanceof GoogleError && error.status === 400 && !error.dead)) break;

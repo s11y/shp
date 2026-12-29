@@ -1,4 +1,6 @@
-import { Button, Card, CheckField, ErrorNote, PageHead, Row, RowMain, Rows, SelectField, TextField } from "@shp/ui";
+import { Button, Card, CheckField, Empty, ErrorNote, ICONS, IconButton, PageHead, Row, RowMain, Rows, SelectField, TextField } from "@shp/ui";
+import { saved, useFlash } from "@shp/ui/flash";
+import { useState } from "react";
 import { data, Form, redirect, useNavigation } from "react-router";
 import { z } from "zod";
 import { notFound, parseForm, required } from "../../src/form";
@@ -7,7 +9,7 @@ import { calendarChoices, chooseCalendars, disconnect, googleAccount, googleClie
 import { requireHost } from "../../src/host";
 import { addCalendar, listCalendars, removeCalendar } from "../../src/store";
 import { formatDate, formatTime } from "../../src/time";
-import { CopyButton } from "../ui";
+import { CopyIconButton } from "../ui";
 import type { Route } from "./+types/admin.calendars";
 
 export async function loader({ request, context: { env } }: Route.LoaderArgs) {
@@ -42,7 +44,7 @@ async function googleView(env: Env, hostId: string) {
 // Google's freeBusy takes at most 50 calendars at once.
 const Choice = z.object({
   read: z.array(z.string().min(1).max(200)).max(50, "選べるカレンダーは 50 個までです"),
-  write: z.string({ error: "予約を書き込むカレンダーを選んでください" }).min(1, "予約を書き込むカレンダーを選んでください").max(200),
+  write: z.string({ error: "予約を入れるカレンダーを選んでください" }).min(1, "予約を入れるカレンダーを選んでください").max(200),
 });
 
 const Submission = z.object({
@@ -68,7 +70,7 @@ export async function action({ request, context: { env, ctx } }: Route.ActionArg
     const choice = Choice.safeParse({ read: body.getAll("read"), write: body.get("write") });
     const error = choice.success ? await chooseCalendars(env.DB, client, host.id, choice.data.read, choice.data.write) : choice.error.issues[0]!.message;
     if (error === null) ctx.waitUntil(syncBookings(env, host.id));
-    return error === null ? ({ ok: true } as const) : data({ ok: false, google: error } as const, 400);
+    return error === null ? saved() : data({ ok: false, google: error } as const, 400);
   }
   const remove = body.get("remove");
   if (typeof remove === "string") {
@@ -81,80 +83,119 @@ export async function action({ request, context: { env, ctx } }: Route.ActionArg
 }
 
 type GoogleView = NonNullable<Awaited<ReturnType<typeof googleView>>>;
+type Connected = Extract<GoogleView, { connected: true }>;
+
+const at = (time: number) => `${formatDate(time)} ${formatTime(time)}`;
+
+// A plain form post: the answer sends the whole page on to Google.
+const ConnectForm = ({ label }: { label: string }) => (
+  <Form method="post" reloadDocument><Button type="submit" variant="primary" name="intent" value="connect">{label}</Button></Form>
+);
+
+function ChoiceForm({ choices, calendarId, readIds }: { choices: NonNullable<Connected["choices"]>; calendarId: string; readIds: string[] }) {
+  const sending = useNavigation().state !== "idle";
+  const current = choices.writable.some((c) => c.id === calendarId) ? calendarId : "";
+  const [write, setWrite] = useState(current);
+  return (
+    <Form method="post" className="choices">
+      <fieldset>
+        <legend className="ui-label">空き時間を調べるカレンダー</legend>
+        {choices.readable.map((c) => <CheckField key={c.id} name="read" value={c.id} label={c.name} defaultChecked={readIds.includes(c.id)} />)}
+      </fieldset>
+      <SelectField name="write" label="予約を入れるカレンダー" hint={write === current ? undefined : "これまでの予約は、もとのカレンダーに残ります"} required value={write} onChange={(e) => setWrite(e.target.value)}>
+        <option value="" disabled>選んでください</option>
+        {choices.writable.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+      </SelectField>
+      <div><Button type="submit" variant="primary" name="intent" value="choose" disabled={sending}>保存する</Button></div>
+    </Form>
+  );
+}
 
 function GoogleCard({ google: g, error }: { google: GoogleView; error: string | null }) {
-  const sending = useNavigation().state !== "idle";
+  if (!g.connected) {
+    return (
+      <Card title="Google カレンダー">
+        <ErrorNote>{error}</ErrorNote>
+        <ConnectForm label="Google カレンダーとつなぐ" />
+      </Card>
+    );
+  }
+  const readFailed = g.listError ?? g.readError;
   return (
-    <Card title="Google カレンダー">
+    <Card
+      title="Google カレンダー"
+      hint={g.readError ? `${at(g.fetchedAt)} の予定で空きを計算しています` : `${at(g.fetchedAt)} 更新`}
+      action={
+        <Form method="post" onSubmit={(e) => { if (!confirm("Google カレンダーとの接続を解除しますか？ 書き込んだ予約は Google に残ります。")) e.preventDefault(); }}>
+          <Button type="submit" variant="danger" name="intent" value="disconnect">接続を解除する</Button>
+        </Form>
+      }
+    >
       <ErrorNote>{error}</ErrorNote>
-      {!g.connected ? (
-        <>
-          <p>Google カレンダーの空いている時間だけを候補に出し、決まった予約を自分のカレンダーにすぐ書き込みます。取り消した予約は消します。もとからある予定の中身は読まず、変えません。</p>
-          {/* A plain form post: the answer sends the whole page on to Google. */}
-          <Form method="post" reloadDocument><Button type="submit" variant="primary" name="intent" value="connect">Google カレンダーとつなぐ</Button></Form>
-        </>
-      ) : (
-        <>
-          <ErrorNote>{g.listError ?? g.readError}</ErrorNote>
-          <ErrorNote>{g.writeError !== g.readError && g.writeError !== g.listError && g.writeError}</ErrorNote>
-          {(g.listError ?? g.readError ?? g.writeError) && (
-            <Form method="post" reloadDocument><Button type="submit" variant="primary" name="intent" value="connect">つなぎ直す</Button></Form>
+      <ErrorNote>{readFailed}</ErrorNote>
+      <ErrorNote>{g.writeError !== g.readError && g.writeError !== g.listError && g.writeError}</ErrorNote>
+      {(readFailed ?? g.writeError) && <ConnectForm label="つなぎ直す" />}
+      {g.choices && <ChoiceForm key={[g.calendarId, ...g.readIds].join()} choices={g.choices} calendarId={g.calendarId} readIds={g.readIds} />}
+    </Card>
+  );
+}
+
+function IcalCard({ title, calendars, startOpen, error }: { title: string; calendars: Route.ComponentProps["loaderData"]["calendars"]; startOpen: boolean; error?: string }) {
+  const sending = useNavigation().state !== "idle";
+  const [adding, setAdding] = useState(startOpen);
+  const toggle = adding ? "追加をやめる" : "カレンダーを追加";
+  return (
+    <Card title={title} action={<IconButton icon={adding ? ICONS.close : ICONS.plus} label={toggle} aria-expanded={adding} onClick={() => setAdding(!adding)} />}>
+      {calendars.length === 0 && !adding && <Empty>まだありません</Empty>}
+      {(calendars.length > 0 || adding) && (
+        <Rows>
+          {calendars.map((c) => (
+            <Row key={c.id}>
+              <RowMain title={c.name}>
+                <span className={c.error ? "ui-error-text" : "ui-row-sub"}>{c.error ? `${c.error}。${at(c.fetchedAt)} の予定で空きを計算しています` : `${at(c.fetchedAt)} 更新`}</span>
+              </RowMain>
+              <Form method="post" onSubmit={(e) => { if (!confirm("このカレンダーを外しますか？")) e.preventDefault(); }}>
+                <IconButton type="submit" variant="danger" icon={ICONS.trash} label={`「${c.name}」を外す`} title="カレンダーを外す" name="remove" value={c.id} />
+              </Form>
+            </Row>
+          ))}
+          {adding && (
+            <Row open>
+              <Form method="post" className="stack">
+                <TextField name="name" label="名前" required maxLength={40} placeholder="仕事用" autoFocus={!startOpen} />
+                <TextField name="url" label="iCal の URL" hint="Google カレンダーでは、パソコンの「設定」でカレンダー名を選ぶと「iCal 形式の非公開 URL」があります" required maxLength={2000} placeholder="https://calendar.google.com/calendar/ical/…/basic.ics" autoCapitalize="none" />
+                <ErrorNote>{error}</ErrorNote>
+                <div><Button type="submit" variant="primary" disabled={sending}>{sending ? "読み込んでいます…" : "追加する"}</Button></div>
+              </Form>
+            </Row>
           )}
-          {g.choices && (
-            <Form method="post" className="stack" key={[g.calendarId, ...g.readIds].join()}>
-              <fieldset className="stack">
-                <legend>予定が入っている時間を外すカレンダー</legend>
-                {g.choices.readable.map((c) => <CheckField key={c.id} name="read" value={c.id} label={c.name} defaultChecked={g.readIds.includes(c.id)} />)}
-              </fieldset>
-              <SelectField name="write" label="予約を書き込むカレンダー" hint="変えると、次の予約から新しいカレンダーに書き込みます。書き込み済みの予約は、もとのカレンダーに残ります" required defaultValue={g.choices.writable.some((c) => c.id === g.calendarId) ? g.calendarId : ""}>
-                <option value="" disabled>選んでください</option>
-                {g.choices.writable.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-              </SelectField>
-              <div><Button type="submit" variant="primary" name="intent" value="choose" disabled={sending}>保存する</Button></div>
-            </Form>
-          )}
-          <p className="ui-hint">{formatDate(g.fetchedAt)} {formatTime(g.fetchedAt)} に予定を読み込みました{g.readError && "。この内容で空きを計算しています"}</p>
-          <Form method="post" onSubmit={(e) => { if (!confirm("Google カレンダーとの接続を解除しますか？ 書き込んだ予約は Google に残ります。")) e.preventDefault(); }}>
-            <Button type="submit" variant="danger" name="intent" value="disconnect">接続を解除する</Button>
-          </Form>
-        </>
+        </Rows>
       )}
     </Card>
   );
 }
 
 export default function Calendars({ loaderData: d, actionData }: Route.ComponentProps) {
-  const sending = useNavigation().state !== "idle";
   const failed = actionData && !actionData.ok ? actionData : undefined;
+  useFlash(actionData && "flash" in actionData ? actionData.flash : undefined);
   return (
     <>
       <PageHead title="カレンダー連携" />
       {d.google && <GoogleCard google={d.google} error={(failed && "google" in failed && failed.google) || d.googleError} />}
-      <Card title="予定が入っている時間を外す">
-        <p>{d.google && "Google カレンダー以外は、iCal の URL でつなげます。"}普段のカレンダーの iCal の URL を登録すると、予定がある時間は候補に出なくなります。相手に予定の中身は見えません。</p>
-        {d.calendars.length > 0 && (
-          <Rows>
-            {d.calendars.map((c) => (
-              <Row wrap key={c.id}>
-                <RowMain title={c.name}>
-                  <span className={c.error ? "ui-error-text" : "ui-row-sub"}>{c.error ? `${c.error}。${formatDate(c.fetchedAt)} ${formatTime(c.fetchedAt)} に読み込んだ予定を使っています` : `${formatDate(c.fetchedAt)} ${formatTime(c.fetchedAt)} に読み込みました`}</span>
-                </RowMain>
-                <Form method="post" onSubmit={(e) => { if (!confirm("このカレンダーを外しますか？")) e.preventDefault(); }}><Button type="submit" variant="danger" name="remove" value={c.id}>外す</Button></Form>
-              </Row>
-            ))}
-          </Rows>
-        )}
-        <Form method="post" className="stack" key={d.calendars.length}>
-          <TextField name="name" label="名前" required maxLength={40} placeholder="仕事用" />
-          <TextField name="url" label="iCal の URL" hint="Google カレンダーでは、パソコンの「設定」で左のカレンダー名を選び、「iCal 形式の非公開 URL」をコピーします" required maxLength={2000} placeholder="https://calendar.google.com/calendar/ical/…/basic.ics" autoCapitalize="none" />
-          <ErrorNote>{failed && "error" in failed && failed.error}</ErrorNote>
-          <div><Button type="submit" variant="primary" disabled={sending}>{sending ? "読み込んでいます…" : "つなぐ"}</Button></div>
-        </Form>
-      </Card>
-      <Card title="決まった予定を自分のカレンダーに出す">
-        {d.google?.connected && <p>Google カレンダーには直接書き込んでいるので、Google でこの URL を追加する必要はありません。</p>}
-        <p>この URL をカレンダーアプリの「URL で追加」に登録すると、Slotkit で決まった予定が表示されます。相手の名前と連絡先も含むので、ほかの人には渡さないでください。</p>
-        <div><CopyButton label="購読用の URL をコピー" path={d.feed} /></div>
+      <IcalCard
+        key={d.calendars.length}
+        title={d.google ? "空き時間を調べるほかのカレンダー" : "空き時間を調べるカレンダー"}
+        calendars={d.calendars}
+        startOpen={!d.google && d.calendars.length === 0}
+        error={failed && "error" in failed ? failed.error : undefined}
+      />
+      <Card title={d.google?.connected ? "予約を Google 以外のアプリで見る" : "予約をカレンダーアプリで見る"}>
+        <Rows>
+          <Row>
+            <RowMain title="カレンダーアプリに追加する URL" sub="相手の連絡先も見えるので、ほかの人に渡さないでください" />
+            <CopyIconButton label="カレンダーアプリに追加する URL をコピー" title="URL をコピー" path={d.feed} />
+          </Row>
+        </Rows>
       </Card>
     </>
   );
