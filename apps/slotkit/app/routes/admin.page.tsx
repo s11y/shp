@@ -1,5 +1,5 @@
 import { Breadcrumb, Button, Card, CheckField, ErrorNote, ICONS, IconButton, PageHead, SelectField, TextArea, TextField } from "@shp/ui";
-import { DateField } from "@shp/ui/date-time";
+import { DateRangeField, type DateRange } from "@shp/ui/date-time";
 import { useEffect, useRef, useState } from "react";
 import { data, Form, Link, redirect, useNavigation } from "react-router";
 import { z } from "zod";
@@ -46,7 +46,7 @@ const Submission = z.object({
   lastDay: day,
   skipAllDay: z.enum(["on", "off"]).transform((v) => v === "on"),
   isOpen: z.literal("on").optional(),
-}).refine((p) => !p.firstDay || !p.lastDay || p.firstDay <= p.lastDay, { path: ["lastDay"], error: "受付終了日は、受付開始日以降にしてください" });
+}).refine((p) => !p.firstDay || !p.lastDay || p.firstDay <= p.lastDay, { path: ["lastDay"], error: "受付期間の終了日は、開始日以降にしてください" });
 
 export async function action({ request, params, context: { env } }: Route.ActionArgs) {
   const host = await requireHost(request, env);
@@ -72,8 +72,7 @@ export default function EditPage({ loaderData: { page, share, today }, actionDat
   const sending = useNavigation().state !== "idle";
   const isNew = params.id === "new";
   const title = isNew ? "予約ページ作成" : page.title;
-  const [firstDay, setFirstDay] = useState(page.rules.firstDay ?? undefined);
-  const [lastDay, setLastDay] = useState(page.rules.lastDay ?? undefined);
+  const [period, setPeriod] = useState<DateRange>({ start: page.rules.firstDay ?? undefined, end: page.rules.lastDay ?? undefined });
   const formRef = useRef<HTMLFormElement>(null);
   useEffect(() => {
     if (actionData) formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
@@ -100,9 +99,8 @@ export default function EditPage({ loaderData: { page, share, today }, actionDat
         </div>
         <Card title="受付時間" action={<CheckField label="予約を受け付ける" name="isOpen" defaultChecked={page.isOpen} />}>
           <HoursEditor initial={page.rules.hours} />
+          <DateRangeField names={{ start: "firstDay", end: "lastDay" }} label="受付期間" value={period} onChange={setPeriod} now={today} min={today} errors={firstDayErrors ?? lastDayErrors} />
           <div className="grid">
-            <DateField name="firstDay" label="受付開始日" value={firstDay} onChange={setFirstDay} now={today} min={today} errors={firstDayErrors} />
-            <DateField name="lastDay" label="受付終了日" value={lastDay} onChange={setLastDay} now={today} min={firstDay && firstDay > today ? firstDay : today} errors={lastDayErrors} />
             <SelectField name="durationMin" label="1回の長さ" defaultValue={page.rules.durationMin}>{options([[15, "15分"], [30, "30分"], [45, "45分"], [60, "60分"], [90, "90分"], [120, "120分"]])}</SelectField>
             <SelectField name="bufferMin" label="前後に空ける時間" defaultValue={page.rules.bufferMin}>{options([[0, "なし"], [10, "10分"], [15, "15分"], [30, "30分"], [60, "60分"]])}</SelectField>
             <SelectField name="noticeHours" label="締め切り" defaultValue={page.rules.noticeHours}>{options([[0, "直前まで"], [1, "1時間前"], [4, "4時間前"], [24, "1日前"], [48, "2日前"], [72, "3日前"], [168, "1週間前"]])}</SelectField>

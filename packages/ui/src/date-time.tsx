@@ -1,4 +1,4 @@
-// A month calendar, and fields for a date and for a date and time. Dates are "YYYY-MM-DD" and date-times
+// A month calendar, and fields for a date and time and for a range of dates. Dates are "YYYY-MM-DD" and date-times
 // "YYYY-MM-DDTHH:mm" wall-clock strings; the arithmetic is done in UTC, so the browser's time zone never
 // comes into it.
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
@@ -19,6 +19,8 @@ function addMonths(month: string, months: number) {
 
 type MonthGridProps = {
   selected?: string;
+  // The last day of the range that starts on `selected`.
+  selectedEnd?: string;
   // Its month is the one that opens first.
   initial: string;
   // Days outside these are disabled, and the months that hold none of the days inside cannot be turned to.
@@ -31,7 +33,7 @@ type MonthGridProps = {
   onSelect: (day: string) => void;
 };
 
-export function MonthGrid({ selected, initial, min, max, today, selectable, unselectableNote, onSelect }: MonthGridProps) {
+export function MonthGrid({ selected, selectedEnd, initial, min, max, today, selectable, unselectableNote, onSelect }: MonthGridProps) {
   const [month, setMonth] = useState(() => initial.slice(0, 7));
   // Where the focus last was.
   const [cursor, setCursor] = useState<string>();
@@ -50,7 +52,7 @@ export function MonthGrid({ selected, initial, min, max, today, selectable, unse
   const inBounds = (day: string) => !(min && day < min) && !(max && day > max);
   const can = (day: string) => selectable?.(day) ?? true;
   const tabStop =
-    [cursor, selected, initial].find((day) => day?.startsWith(month) && inBounds(day)) ?? days.find((day) => inBounds(day) && can(day)) ?? days.find(inBounds);
+    [cursor, selected, selectedEnd, initial].find((day) => day?.startsWith(month) && inBounds(day)) ?? days.find((day) => inBounds(day) && can(day)) ?? days.find(inBounds);
 
   const onKeyDown = (event: KeyboardEvent) => {
     const step = STEPS[event.key];
@@ -84,7 +86,8 @@ export function MonthGrid({ selected, initial, min, max, today, selectable, unse
             tabIndex={day === tabStop ? 0 : -1}
             disabled={!inBounds(day)}
             aria-disabled={!can(day) || undefined}
-            aria-pressed={day === selected}
+            aria-pressed={day === selected || day === selectedEnd}
+            data-between={(selected && selectedEnd && day > selected && day < selectedEnd) || undefined}
             aria-current={day === today ? "date" : undefined}
             aria-label={`${monthNumber}/${i + 1}(${weekday(day)})${can(day) ? "" : ` ${unselectableNote}`}`}
             onFocus={() => setCursor(day)}
@@ -114,13 +117,11 @@ function written(at: string) {
   return `${year}/${month}/${day}（${weekday(date)}）${time}`;
 }
 
-type DateFieldProps = {
+type FieldProps = {
   id?: string;
   // Names the field as its error key does.
   name: string;
   label: string;
-  value?: string;
-  onChange: (value: string | undefined) => void;
   now: string;
   // Days before its day cannot be picked. The time of day is left to whoever checks the value.
   min?: string;
@@ -128,27 +129,18 @@ type DateFieldProps = {
   errors?: string[];
 };
 
-// A date, sent with the form it is in. Empty when there is none.
-export function DateField(props: DateFieldProps) {
-  return (
-    <>
-      <input type="hidden" name={props.name} value={props.value ?? ""} />
-      <PickerField {...props} onSelect={props.onChange} closeOnSelect />
-    </>
-  );
-}
-
-type DateTimeFieldProps = DateFieldProps & {
+type DateTimeFieldProps = FieldProps & {
+  value?: string;
+  onChange: (value: string | undefined) => void;
   // "HH:mm", the time a day gets when it is picked first.
   defaultTime: string;
 };
 
-export function DateTimeField({ defaultTime, ...props }: DateTimeFieldProps) {
-  const { value, onChange } = props;
+export function DateTimeField({ value, onChange, defaultTime, ...props }: DateTimeFieldProps) {
   const day = value?.slice(0, 10);
   const time = value?.slice(11) ?? defaultTime;
   return (
-    <PickerField {...props} onSelect={(next) => onChange(`${next}T${time}`)}>
+    <PickerField {...props} text={value && written(value)} selected={day} onSelect={(next) => onChange(`${next}T${time}`)} onClear={() => onChange(undefined)}>
       <div className="ui-date-time">
         <Select aria-label="時" value={time.slice(0, 2)} disabled={!day} onChange={(e) => onChange(`${day}T${e.target.value}:${time.slice(3)}`)}>
           {HOURS}
@@ -163,15 +155,52 @@ export function DateTimeField({ defaultTime, ...props }: DateTimeFieldProps) {
   );
 }
 
-type PickerFieldProps = DateFieldProps & {
-  onSelect: (day: string) => void;
-  // The day is all there is to pick, so picking it, or none, is the end of it.
-  closeOnSelect?: boolean;
-  // What stands under the month.
-  children?: ReactNode;
+// Both days are included. Without one of them the range is open on that side.
+export type DateRange = { start?: string; end?: string };
+
+type DateRangeFieldProps = Omit<FieldProps, "name"> & {
+  // What the two days are sent as with the form. A day that is not set is sent empty.
+  names: { start: string; end: string };
+  value: DateRange;
+  onChange: (value: DateRange) => void;
 };
 
-function PickerField({ id, name, label, value, onChange, now, min, placeholder = "指定なし", errors, onSelect, closeOnSelect, children }: PickerFieldProps) {
+export function DateRangeField({ names, value: { start, end }, onChange, ...props }: DateRangeFieldProps) {
+  const text = start && end ? `${written(start)}〜${written(end)}` : start ? `${written(start)}から` : end && `${written(end)}まで`;
+  const pickingEnd = start !== undefined && end === undefined;
+  return (
+    <>
+      <input type="hidden" name={names.start} value={start ?? ""} />
+      <input type="hidden" name={names.end} value={end ?? ""} />
+      <PickerField
+        {...props}
+        name={names.start}
+        text={text}
+        selected={start}
+        selectedEnd={end}
+        onSelect={(day) => onChange(pickingEnd && day >= start ? { start, end: day } : { start: day })}
+        onClear={() => onChange({})}
+      >
+        <p className="ui-hint" aria-live="polite">
+          {start && end ? `${(Date.parse(end) - Date.parse(start)) / DAY + 1}日間` : pickingEnd ? "終了日を選択（任意）" : "開始日を選択"}
+        </p>
+      </PickerField>
+    </>
+  );
+}
+
+type PickerFieldProps = FieldProps & {
+  // The value as it is shown. None when nothing is picked.
+  text?: string;
+  selected?: string;
+  selectedEnd?: string;
+  onSelect: (day: string) => void;
+  onClear: () => void;
+  // What stands under the month.
+  children: ReactNode;
+};
+
+function PickerField({ id, name, label, text, selected, selectedEnd, now, min, placeholder = "指定なし", errors, onSelect, onClear, children }: PickerFieldProps) {
   const inputId = id ?? name;
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
@@ -255,39 +284,36 @@ function PickerField({ id, name, label, value, onChange, now, min, placeholder =
               aria-expanded={open}
               onClick={() => setOpen(!open)}
             >
-              <span id={`${inputId}-value`} className={value ? "ui-truncate" : "ui-date-empty"}>
-                {value ? written(value) : placeholder}
+              <span id={`${inputId}-value`} className={text ? "ui-truncate" : "ui-date-empty"}>
+                {text ?? placeholder}
               </span>
               <Icon d={ICONS.calendar} />
             </Button>
             {open ? (
               <div ref={panel} role="dialog" aria-label={`${label}を選ぶ`} className="ui-date-panel">
                 <MonthGrid
-                  selected={value?.slice(0, 10)}
-                  initial={(value ?? min ?? now).slice(0, 10)}
+                  selected={selected}
+                  selectedEnd={selectedEnd}
+                  initial={(selected ?? selectedEnd ?? min ?? now).slice(0, 10)}
                   min={min?.slice(0, 10)}
                   today={now.slice(0, 10)}
-                  onSelect={(next) => {
-                    onSelect(next);
-                    if (closeOnSelect) close();
-                  }}
+                  onSelect={onSelect}
                 />
                 {children}
                 <div className="ui-date-foot">
-                  {value ? (
+                  {text ? (
                     <Button
                       variant="text"
                       onClick={() => {
                         // This button goes away with the value.
-                        if (closeOnSelect) close();
-                        else tabStop()?.focus();
-                        onChange(undefined);
+                        tabStop()?.focus();
+                        onClear();
                       }}
                     >
                       指定なしにする
                     </Button>
                   ) : null}
-                  <Button onClick={close}>{closeOnSelect ? "閉じる" : "完了"}</Button>
+                  <Button onClick={close}>完了</Button>
                 </div>
               </div>
             ) : null}

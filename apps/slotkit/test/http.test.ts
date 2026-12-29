@@ -78,7 +78,7 @@ it("takes bookings between the two dates of a page", async () => {
   expect(await (await get(path, alice)).text()).toContain(`name="lastDay" value="${day(0)}"`);
   const refused = await post(path, { ...pageForm, firstDay: day(1), lastDay: day(0) }, alice);
   expect(refused.status).toBe(400);
-  expect(await refused.text()).toMatch(/<p id="lastDay-error"[^>]*>受付終了日は、受付開始日以降/);
+  expect(await refused.text()).toMatch(/<p id="firstDay-error"[^>]*>受付期間の終了日は、開始日以降/);
 });
 
 it("keeps the number of days of a page saved before it had dates", async () => {
