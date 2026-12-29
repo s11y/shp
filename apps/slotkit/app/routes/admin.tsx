@@ -5,8 +5,8 @@ import { requireHost } from "../../src/host";
 import type { Route } from "./+types/admin";
 
 export async function loader({ request, context: { env } }: Route.LoaderArgs) {
-  const { name, email, role } = await requireHost(request, env);
-  return { name, email, isAdmin: role !== "member" };
+  const { email, role } = await requireHost(request, env);
+  return { email, isAdmin: role !== "member" };
 }
 
 const NAV: { to: string; label: string; end: boolean; icon: string; adminOnly?: true }[] = [

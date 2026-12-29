@@ -561,12 +561,11 @@ describe("本人情報", () => {
     expect((await get("/admin", await identityHeaders("owner", { aud: "other-app" }))).status).toBe(401);
   });
 
-  it("owner・admin・member のどれでも管理画面を開け、操作者の名前とメールが出る", async () => {
+  it("owner・admin・member のどれでも管理画面を開け、操作者のメールアドレスが出る", async () => {
     for (const role of ["owner", "admin", "member"] as const) {
       const res = await get("/admin", await identityHeaders(role));
       expect(res.status).toBe(200);
       const html = await res.text();
-      expect(html).toContain(`Test ${role}`);
       expect(html).toContain(`${role}@example.com`);
     }
   });
@@ -575,6 +574,9 @@ describe("本人情報", () => {
     const html = await (await get("/admin", auth)).text();
     expect(html).toContain('href="/_gateway/account"');
     expect(html).toMatch(/<form[^>]*method="post"[^>]*action="\/_gateway\/logout"|<form[^>]*action="\/_gateway\/logout"[^>]*method="post"/);
+    // Logging out is in the menu that the operator's own name opens.
+    const menu = html.match(/<button[^>]*popoverTarget="([^"]+)"[^>]*>(?:(?!<\/button>).)*@example\.com/i)![1];
+    expect(html).toMatch(new RegExp(`id="${menu}"[^>]*popover="auto"[^>]*><form[^>]*action="/_gateway/logout"`));
     expect(html).not.toContain("/admin/users");
     expect(html).not.toContain("/admin/account");
   });
