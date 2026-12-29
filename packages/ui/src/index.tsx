@@ -19,6 +19,7 @@ export const ICONS = {
   close: "M7 7l10 10M17 7L7 17",
   copy: "M9 9h11v11H9zM15 9V4H4v11h5",
   left: "M15 6l-6 6 6 6",
+  open: "M14 4h6v6M20 4l-9 9M10 5H5v14h14v-5",
   pencil: "M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z",
   plus: "M12 5v14M5 12h14",
   right: "M9 6l6 6-6 6",

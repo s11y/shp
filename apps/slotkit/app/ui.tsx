@@ -1,4 +1,4 @@
-import { Button, buttonClass, ICONS, IconButton } from "@shp/ui";
+import { Button, buttonClass, Card, Icon, ICONS, IconButton, Row, RowMain, Rows } from "@shp/ui";
 import { useState } from "react";
 import { googleCalendarUrl, type CalendarEvent } from "../src/calendar-event";
 
@@ -36,6 +36,27 @@ export function CopyIconButton({ label, title, ...source }: { label: string; tit
       <IconButton icon={{ idle: ICONS.copy, done: ICONS.check, failed: ICONS.alert }[state]} label={label} title={result ?? title} onClick={copy} />
       <span role="status" className="ui-sr-only">{result}</span>
     </>
+  );
+}
+
+/** What a host sends to a guest: the link, and the same times as `text` to paste into a message. */
+export function ShareCard({ url, textTitle, text }: { url: string; textTitle: string; text: string }) {
+  return (
+    <Card title="相手に送る">
+      <Rows>
+        <Row>
+          <RowMain title="リンク" sub={url} />
+          <a className={buttonClass("secondary", true)} href={url} target="_blank" rel="noreferrer" aria-label="相手の画面を見る" title="相手の画面を見る"><Icon d={ICONS.open} /></a>
+          <CopyIconButton label="リンクをコピー" title="リンクをコピー" text={url} />
+        </Row>
+        {text && (
+          <Row>
+            <RowMain title={textTitle} sub={text} truncate />
+            <CopyIconButton label={`${textTitle}をコピー`} title={`${textTitle}をコピー`} text={text} />
+          </Row>
+        )}
+      </Rows>
+    </Card>
   );
 }
 
