@@ -21,7 +21,7 @@ export function fakeGoogle() {
     busy: {} as Record<string, { start: number; end: number }[]>,
     /** Events the host made in Google. Without them, events.list shows what `busy` has. */
     own: {} as Record<string, object[]>,
-    /** Calendars that freeBusy reports an error for, inside a 200 answer. */
+    /** Calendars whose events cannot be listed. */
     unreadable: new Set<string>(),
     revokedTokens: [] as string[],
     /** Runs while an insert is on its way. */
@@ -51,33 +51,22 @@ export function fakeGoogle() {
     const path = url.pathname.replace("/calendar/v3", "").split("/").slice(1).map(decodeURIComponent);
     const body = request.method === "POST" ? await request.json<any>() : undefined;
 
-    if (path[0] === "freeBusy") {
-      const calendars = body.items.map(({ id }: { id: string }) => {
-        const known = id === "primary" || g.calendars.some((c) => c.id === id);
-        if (!known || g.unreadable.has(id)) return [id, { errors: [{ reason: "notFound" }], busy: [] }];
-        const busy = (g.busy[id] ?? []).map((b) => ({ start: new Date(b.start).toISOString(), end: new Date(b.end).toISOString() }));
-        // What was written is busy too, as in Google.
-        const realId = id === "primary" ? g.calendars.find((c) => c.primary)!.id : id;
-        const written = [...(g.events.get(realId)?.values() ?? [])].filter((e) => !e.cancelled).map((e) => ({ start: e.start.dateTime, end: e.end.dateTime }));
-        return [id, { busy: [...busy, ...written] }];
-      });
-      return json({ calendars: Object.fromEntries(calendars) });
-    }
     // One calendar a page, so that only a client that follows the pages sees them all.
     if (path[0] === "users") {
       const at = Number(url.searchParams.get("pageToken") ?? 0);
       return json({ items: g.calendars.slice(at, at + 1), nextPageToken: at + 1 < g.calendars.length ? String(at + 1) : undefined });
     }
     const [, asked, collection, eventId] = path;
-    const calendar = g.calendars.find((c) => (asked === "primary" ? c.primary : c.id === asked));
+    const calendar = g.calendars.find((c) => c.id === asked);
     if (!calendar || collection !== "events") return json({}, 404);
     if (calendar.accessRole !== "owner") return json({}, 403);
     const calendarId = calendar.id;
     const events = g.events.get(calendarId) ?? new Map<string, Event>();
     g.events.set(calendarId, events);
     if (request.method === "GET") {
+      if (g.unreadable.has(calendarId)) return json({}, 503);
       const written = [...events.values()].map((e) => ({ status: e.cancelled ? "cancelled" : "confirmed", start: e.start, end: e.end }));
-      const plain = (g.busy[asked!] ?? []).map((b) => ({ start: { dateTime: new Date(b.start).toISOString() }, end: { dateTime: new Date(b.end).toISOString() } }));
+      const plain = (g.busy[calendarId] ?? []).map((b) => ({ start: { dateTime: new Date(b.start).toISOString() }, end: { dateTime: new Date(b.end).toISOString() } }));
       const all = [...(g.own[calendarId] ?? plain), ...written];
       const at = Number(url.searchParams.get("pageToken") ?? 0);
       return json({ items: all.slice(at, at + 1), nextPageToken: at + 1 < all.length ? String(at + 1) : undefined });

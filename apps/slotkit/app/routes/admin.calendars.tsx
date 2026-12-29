@@ -1,11 +1,11 @@
-import { Button, Card, CheckField, Empty, ErrorNote, ICONS, IconButton, PageHead, Row, RowMain, Rows, SelectField, TextField } from "@shp/ui";
+import { Button, Card, Empty, ErrorNote, ICONS, IconButton, PageHead, Row, RowMain, Rows, SelectField, TextField } from "@shp/ui";
 import { saved, useFlash } from "@shp/ui/flash";
 import { useState } from "react";
 import { data, Form, redirect, useNavigation } from "react-router";
 import { z } from "zod";
 import { notFound, parseForm, required } from "../../src/form";
 import { authUrl } from "../../src/google";
-import { calendarChoices, chooseCalendars, disconnect, googleAccount, googleClient, isConnected, redirectUri, stateCookie, syncBookings } from "../../src/google-sync";
+import { calendarChoices, chooseCalendar, disconnect, googleAccount, googleClient, isConnected, redirectUri, stateCookie, syncBookings } from "../../src/google-sync";
 import { requireHost } from "../../src/host";
 import { addCalendar, listCalendars, removeCalendar } from "../../src/store";
 import { formatDate, formatTime } from "../../src/time";
@@ -37,15 +37,11 @@ async function googleView(env: Env, hostId: string) {
   if (!client) return null;
   const account = await googleAccount(env.DB, hostId);
   if (!isConnected(account)) return { connected: false } as const;
-  const { calendarId, readIds, fetchedAt, readError, writeError } = account;
-  return { connected: true, ...(await calendarChoices(client, account)), calendarId, readIds, fetchedAt, readError, writeError } as const;
+  const { calendarId, fetchedAt, readError, writeError } = account;
+  return { connected: true, ...(await calendarChoices(client, account)), calendarId, fetchedAt, readError, writeError } as const;
 }
 
-// Google's freeBusy takes at most 50 calendars at once.
-const Choice = z.object({
-  read: z.array(z.string().min(1).max(200)).max(50, "選べるカレンダーは 50 個までです"),
-  write: z.string({ error: "予約を入れるカレンダーを選んでください" }).min(1, "予約を入れるカレンダーを選んでください").max(200),
-});
+const Choice = z.object({ calendar: required("カレンダー", 200) });
 
 const Submission = z.object({
   name: required("名前", 40),
@@ -67,8 +63,8 @@ export async function action({ request, context: { env, ctx } }: Route.ActionArg
       return { ok: true } as const;
     }
     if (intent !== "choose") notFound();
-    const choice = Choice.safeParse({ read: body.getAll("read"), write: body.get("write") });
-    const error = choice.success ? await chooseCalendars(env.DB, client, host.id, choice.data.read, choice.data.write) : choice.error.issues[0]!.message;
+    const choice = parseForm(Choice, body);
+    const error = choice.ok ? await chooseCalendar(env.DB, client, host.id, choice.data.calendar) : choice.error;
     if (error === null) ctx.waitUntil(syncBookings(env, host.id));
     return error === null ? saved() : data({ ok: false, google: error } as const, 400);
   }
@@ -92,19 +88,15 @@ const ConnectForm = ({ label }: { label: string }) => (
   <Form method="post" reloadDocument><Button type="submit" variant="primary" name="intent" value="connect">{label}</Button></Form>
 );
 
-function ChoiceForm({ choices, calendarId, readIds }: { choices: NonNullable<Connected["choices"]>; calendarId: string; readIds: string[] }) {
+function ChoiceForm({ choices, calendarId }: { choices: NonNullable<Connected["choices"]>; calendarId: string }) {
   const sending = useNavigation().state !== "idle";
-  const current = choices.writable.some((c) => c.id === calendarId) ? calendarId : "";
-  const [write, setWrite] = useState(current);
+  const current = choices.some((c) => c.id === calendarId) ? calendarId : "";
+  const [chosen, setChosen] = useState(current);
   return (
-    <Form method="post" className="choices">
-      <fieldset>
-        <legend className="ui-label">空き時間を調べるカレンダー</legend>
-        {choices.readable.map((c) => <CheckField key={c.id} name="read" value={c.id} label={c.name} defaultChecked={readIds.includes(c.id)} />)}
-      </fieldset>
-      <SelectField name="write" label="予約を入れるカレンダー" hint={write === current ? undefined : "これまでの予約は、もとのカレンダーに残ります"} required value={write} onChange={(e) => setWrite(e.target.value)}>
+    <Form method="post" className="stack">
+      <SelectField name="calendar" label="空き時間を調べて、予約を入れるカレンダー" hint={chosen === current ? undefined : "これまでの予約は、もとのカレンダーに残ります"} required value={chosen} onChange={(e) => setChosen(e.target.value)}>
         <option value="" disabled>選んでください</option>
-        {choices.writable.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+        {choices.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
       </SelectField>
       <div><Button type="submit" variant="primary" name="intent" value="choose" disabled={sending}>保存する</Button></div>
     </Form>
@@ -135,7 +127,7 @@ function GoogleCard({ google: g, error }: { google: GoogleView; error: string | 
       <ErrorNote>{readFailed}</ErrorNote>
       <ErrorNote>{g.writeError !== g.readError && g.writeError !== g.listError && g.writeError}</ErrorNote>
       {(readFailed ?? g.writeError) && <ConnectForm label="つなぎ直す" />}
-      {g.choices && <ChoiceForm key={[g.calendarId, ...g.readIds].join()} choices={g.choices} calendarId={g.calendarId} readIds={g.readIds} />}
+      {g.choices && <ChoiceForm key={g.calendarId} choices={g.choices} calendarId={g.calendarId} />}
     </Card>
   );
 }

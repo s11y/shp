@@ -7,7 +7,6 @@ export type GoogleClient = { id: string; secret: string };
 
 export const SCOPES = [
   "https://www.googleapis.com/auth/calendar.events.owned",
-  "https://www.googleapis.com/auth/calendar.freebusy",
   "https://www.googleapis.com/auth/calendar.calendarlist.readonly",
 ];
 
@@ -87,7 +86,7 @@ const CalendarList = z.object({
   nextPageToken: z.string().optional(),
 });
 
-/** Bookings can only be written to an `owned` calendar. */
+/** Only the events of an `owned` calendar can be read and written. */
 export type GoogleCalendar = { id: string; name: string; primary: boolean; owned: boolean };
 
 export async function listCalendars(token: string): Promise<GoogleCalendar[]> {
@@ -103,25 +102,6 @@ export async function listCalendars(token: string): Promise<GoogleCalendar[]> {
 }
 
 const Instant = z.iso.datetime({ offset: true }).transform((at) => Date.parse(at));
-const FreeBusy = z.object({
-  calendars: z.record(z.string(), z.object({ errors: z.array(z.unknown()).optional(), busy: z.array(z.object({ start: Instant, end: Instant })).default([]) })),
-});
-
-export async function freeBusy(token: string, ids: string[], window: Interval): Promise<Interval[]> {
-  const res = await api(token, "/freeBusy", {
-    timeMin: new Date(window.start).toISOString(),
-    timeMax: new Date(window.end).toISOString(),
-    items: ids.map((id) => ({ id })),
-  });
-  const { calendars } = await read(res, FreeBusy);
-  return ids.flatMap((id) => {
-    const calendar = calendars[id];
-    // Google answers 200 when one calendar cannot be read. That is not the same as "free".
-    if (!calendar || calendar.errors?.length) throw new GoogleError(null);
-    return calendar.busy;
-  });
-}
-
 // An all-day event has a `date`, which means Japan time here.
 const When = z.union([
   z.object({ dateTime: Instant }).transform((w) => ({ at: w.dateTime, allDay: false })),
@@ -140,7 +120,7 @@ const EventTimes = z.object({
   nextPageToken: z.string().optional(),
 });
 
-/** Like `freeBusy`, but tells which times are all-day events. Works only for an `owned` calendar. */
+/** The times that events take, without what they are about. */
 export async function busyEvents(token: string, calendarId: string, window: Interval): Promise<BusyTime[]> {
   const busy: BusyTime[] = [];
   let pageToken: string | undefined;
