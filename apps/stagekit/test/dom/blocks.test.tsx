@@ -206,11 +206,11 @@ describe("リンクの追加の設定", () => {
   it("使っていない設定は追加のボタンになり、使っている設定ははじめから出る", async () => {
     await mountWith([link("plain"), link("full", { color: "#b4533a", openInBrowser: true })]);
     await edit("plain");
-    expect(addable("plain")).toEqual(["画像", "色", "外部ブラウザで開く"]);
+    expect(addable("plain")).toEqual(["画像", "色", "画面下に固定", "外部ブラウザで開く"]);
     expect(document.querySelector('[data-row="plain"] :is([type="file"], [type="checkbox"], [aria-expanded="false"])')).toBeNull();
 
     await edit("full");
-    expect(addable("full")).toEqual(["画像"]);
+    expect(addable("full")).toEqual(["画像", "画面下に固定"]);
     expect($('[aria-label="fullのボタンの色 #b4533a"]')).not.toBeNull();
     expect($<HTMLInputElement>('[data-row="full"] [type="checkbox"]').checked).toBe(true);
   });
@@ -222,7 +222,7 @@ describe("リンクの追加の設定", () => {
     expect(document.activeElement).toBe($('[data-row="blog"] [type="checkbox"]'));
     await click('[data-row="blog"] [type="checkbox"]');
     expect(payload()[0]).not.toHaveProperty("openInBrowser");
-    expect(addable("blog")).toEqual(["画像", "色"]);
+    expect(addable("blog")).toEqual(["画像", "色", "画面下に固定"]);
     expect(dirty()).toBe(false);
   });
 
@@ -246,6 +246,41 @@ describe("リンクの追加の設定", () => {
     await click('[data-add-option="colors"]');
     await act(async () => shareButton()!.click());
     expect(colors()).toEqual([[undefined, undefined], [undefined, undefined]]);
+  });
+});
+
+describe("予約の動線", () => {
+  const bar = () => $("section[aria-label='プレビュー'] nav.sk-pinned");
+
+  it("画面下に固定は押すとプレビューの下に出て、外すと消える", async () => {
+    await click('[data-row="blog"] [data-edit]');
+    await click('[data-add-option="pinned"]');
+    expect(bar().textContent).toBe("ブログ");
+    expect(payload()[0].pinned).toBe(true);
+    await click('[name="blocks.0.pinned"]');
+    expect(bar()).toBeNull();
+    expect(payload()[0]).not.toHaveProperty("pinned");
+  });
+
+  it("電話番号を入れると電話のリンクになり、外部ブラウザで開くは選べない", async () => {
+    await click('[data-row="blog"] [data-edit]');
+    expect($('[data-add-option="openInBrowser"]')).not.toBeNull();
+    await type('[name="blocks.0.url"]', "03-1234-5678");
+    expect($("section[aria-label='プレビュー'] .sk-soft-blocks a").getAttribute("href")).toBe("tel:0312345678");
+    expect($('[data-add-option="openInBrowser"]')).toBeNull();
+  });
+
+  it.each([["使える", false], ["拒まれる", true]])("コピーボタンは、クリップボードが%sときも本文だけをコピーする", async (_, refused) => {
+    const copied: string[] = [];
+    const clipboard = { writeText: async (text: string) => (refused ? Promise.reject(new Error("denied")) : void copied.push(text)) };
+    Object.defineProperty(navigator, "clipboard", { configurable: true, value: clipboard });
+    document.execCommand = () => Boolean(copied.push(String(getSelection())));
+    await add("text");
+    await type('[name="blocks.1.text"]', "① お名前：\n② ご希望日時：");
+    await click('[name="blocks.1.copyable"]');
+    await click("section[aria-label='プレビュー'] .sk-copyable button");
+    expect(copied).toEqual(["① お名前：\n② ご希望日時："]);
+    expect($("section[aria-label='プレビュー'] .sk-copyable button").textContent).toBe("コピーしました");
   });
 });
 

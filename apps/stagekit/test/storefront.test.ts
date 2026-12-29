@@ -190,6 +190,27 @@ describe("見出しとテキスト", () => {
   });
 });
 
+describe("画面下に固定したリンク", () => {
+  const link = (id: string, extra: object = {}) => ({ kind: "link" as const, id, label: `ラベル${id}`, url: `https://example.com/${id}`, ...extra });
+  const bar = (html: string) => /<nav class="sk-pinned".*?<\/nav>/s.exec(html)?.[0];
+
+  it.each(THEME_KEYS)("%s は固定したリンクだけを、元の場所に加えて画面下にも出す", async (themeKey) => {
+    const image = { key: "blocks/00000000-0000-0000-0000-000000000000.png", layout: "card" as const };
+    await seed([{ type: "blocks", blocks: [link("a", { pinned: true, image }), link("b"), link("c", { pinned: true, url: "tel:0312345678" })] }], { themeKey, settings: {} });
+    const html = await (await get()).text();
+    const pinned = bar(html)!;
+    expect([...pinned.matchAll(/href="([^"]*)"/g)].map((m) => m[1])).toEqual(["https://example.com/a", "tel:0312345678"]);
+    expect(pinned).toContain('data-stat="link:a"');
+    expect(pinned).not.toContain("<img");
+    expect(html.replace(pinned, "")).toContain('href="https://example.com/a"');
+  });
+
+  it("固定したリンクがないか、表示期間が終わっていれば出さない", async () => {
+    await seed([{ type: "blocks", blocks: [link("a"), link("b", { pinned: true, showUntil: "2020-01-01T00:00" })] }]);
+    expect(bar(await (await get()).text())).toBeUndefined();
+  });
+});
+
 describe("リンクの色", () => {
   const SHOP = "https://example.com/shop?a=1&amp;b=2";
   // href -> inline style, for the links that have one.

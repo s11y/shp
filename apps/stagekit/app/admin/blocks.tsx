@@ -1,4 +1,4 @@
-import { Button, FieldError, Icon, IconButton, ICONS, TextArea, TextField } from "@shp/ui";
+import { Button, CheckField, FieldError, Icon, IconButton, ICONS, TextArea, TextField } from "@shp/ui";
 import { useEffect, useId, useRef, useState, type ComponentType, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 import { z } from "zod";
@@ -17,6 +17,7 @@ import {
   type BlockKind,
   type BlockOf,
 } from "../../src/domain/section";
+import { isWebUrl, toLinkUrl } from "../../src/domain/link-url";
 import { mediaPath } from "../storefront/media";
 import { contrast, readableOn } from "../themes/color";
 import type { LinkLook } from "../themes/page-vars";
@@ -25,7 +26,7 @@ import { ColorField } from "./color-field";
 import type { FieldErrors } from "@shp/ui/flash";
 import { AddImagesTile, BlockImagePicker, type ImageSlot } from "./image-picker";
 import { ListRow, useFocusAfterRender } from "./list-row";
-import { OpenInBrowserField, rowSubtitle } from "./open-in-browser";
+import { OpenInBrowserField, RowChip, rowSubtitle } from "./open-in-browser";
 import { ScheduleFields, scheduleSubtitle, type StudioClock } from "./schedule";
 
 // What the editor holds of an image, and all the form says about it: its presence keeps the stored file or
@@ -121,12 +122,16 @@ function LayoutChoice({ label, value, onChange }: { label: string; value: ImageL
 }
 
 // What a link can do without. Each is a button that adds it, until the link has it.
-type LinkOption = "image" | "colors" | "openInBrowser";
+type LinkOption = "image" | "colors" | "pinned" | "openInBrowser";
 const LINK_OPTIONS: { option: LinkOption; label: string; fields: readonly (keyof EditorBlockOf<"link">)[] }[] = [
   { option: "image", label: "画像", fields: ["image"] },
   { option: "colors", label: "色", fields: ["color", "textColor"] },
+  { option: "pinned", label: "画面下に固定", fields: ["pinned"] },
   { option: "openInBrowser", label: "外部ブラウザで開く", fields: ["openInBrowser"] },
 ];
+
+// A phone call or a mail never opens in a browser. A URL not typed yet may still be a page.
+const opensInBrowser = (url: string) => !url.trim() || isWebUrl(toLinkUrl(url));
 
 function LinkFields({ block, path, name, errors, theme, linkLook, image, onChange, shareColors, schedule }: BlockFieldsProps<"link">) {
   const slot = image(block.id);
@@ -138,13 +143,14 @@ function LinkFields({ block, path, name, errors, theme, linkLook, image, onChang
   ).map(({ option }) => option);
   // An option stays while the row is open, so that clearing it does not take away the way back.
   const [opened, setOpened] = useState<LinkOption[]>(inUse);
-  const shown = (option: LinkOption) => opened.includes(option) || inUse.includes(option);
+  const offered = LINK_OPTIONS.filter(({ option }) => option !== "openInBrowser" || opensInBrowser(block.url));
+  const shown = (option: LinkOption) => offered.some((o) => o.option === option) && (opened.includes(option) || inUse.includes(option));
   const options = useRef<HTMLDivElement>(null);
   const add = (option: LinkOption) => {
     // At once: a browser opens the file chooser only during the click.
     flushSync(() => {
       setOpened([...opened, option]);
-      if (option === "openInBrowser") onChange({ openInBrowser: true });
+      if (option === "openInBrowser" || option === "pinned") onChange({ [option]: true });
     });
     const control = options.current!.querySelector<HTMLElement>(`[data-option="${option}"] :is(button, input)`)!;
     control.focus();
@@ -156,7 +162,7 @@ function LinkFields({ block, path, name, errors, theme, linkLook, image, onChang
   return (
     <>
       <TextField name={`${path}.label`} label="ラベル" value={block.label} onChange={(e) => onChange({ label: e.target.value })} errors={errors[`${path}.label`]} />
-      <TextField name={`${path}.url`} label="URL" type="url" placeholder="https://" value={block.url} onChange={(e) => onChange({ url: e.target.value })} errors={errors[`${path}.url`]} />
+      <TextField name={`${path}.url`} label="URL・電話番号・メールアドレス" inputMode="url" autoCapitalize="none" placeholder="https://" value={block.url} onChange={(e) => onChange({ url: e.target.value })} errors={errors[`${path}.url`]} />
       <div ref={options} className="contents">
         {shown("image") ? (
           <div data-option="image" className="flex flex-col gap-1.5">
@@ -209,6 +215,12 @@ function LinkFields({ block, path, name, errors, theme, linkLook, image, onChang
             ) : null}
           </div>
         ) : null}
+        {shown("pinned") ? (
+          <div data-option="pinned" className="flex flex-col gap-1.5">
+            <CheckField label="画面下に固定" name={`${path}.pinned`} checked={block.pinned ?? false} onChange={(e) => onChange({ pinned: e.target.checked || undefined })} />
+            <FieldError errors={errors[`${path}.pinned`]} />
+          </div>
+        ) : null}
         {shown("openInBrowser") ? (
           <div data-option="openInBrowser">
             <OpenInBrowserField name={`${path}.openInBrowser`} checked={block.openInBrowser} onChange={(openInBrowser) => onChange({ openInBrowser })} />
@@ -216,7 +228,7 @@ function LinkFields({ block, path, name, errors, theme, linkLook, image, onChang
         ) : null}
       </div>
       {schedule(
-        LINK_OPTIONS.filter(({ option }) => !shown(option)).map(({ option, label }) => (
+        offered.filter(({ option }) => !shown(option)).map(({ option, label }) => (
           <Button key={option} data-add-option={option} onClick={() => add(option)}>
             <Icon d={ICONS.plus} />
             {label}
@@ -232,7 +244,12 @@ function HeadingFields({ block, path, errors, onChange }: BlockFieldsProps<"head
 }
 
 function TextFields({ block, path, errors, onChange }: BlockFieldsProps<"text">) {
-  return <TextArea name={`${path}.text`} label="テキスト" value={block.text} onChange={(e) => onChange({ text: e.target.value })} errors={errors[`${path}.text`]} />;
+  return (
+    <>
+      <TextArea name={`${path}.text`} label="テキスト" value={block.text} onChange={(e) => onChange({ text: e.target.value })} errors={errors[`${path}.text`]} />
+      <CheckField label="コピーボタンを付ける" name={`${path}.copyable`} checked={block.copyable ?? false} onChange={(e) => onChange({ copyable: e.target.checked || undefined })} />
+    </>
+  );
 }
 
 // Simple marks in the icons' stroke style, to tell embed rows apart.
@@ -331,7 +348,12 @@ const BLOCKS: { [K in BlockKind]: BlockSpec<K> } = {
     icon: "M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7",
     draft: LinkBlock.extend({ label: z.string(), url: z.string(), color: z.string().optional(), textColor: z.string().optional(), image: z.object({ layout: ImageLayout }).optional(), ...draftPeriod }),
     empty: (id) => ({ kind: "link", id, label: "", url: "" }),
-    stored: (block) => ({ ...block, label: block.label.trim(), url: block.url.trim() }),
+    stored: (block) => ({
+      ...block,
+      label: block.label.trim(),
+      url: toLinkUrl(block.url),
+      openInBrowser: opensInBrowser(block.url) ? block.openInBrowser : undefined,
+    }),
     images: (block) => (block.image ? [{ id: block.id, path: "image" }] : []),
     keyed: ({ image, ...block }, keyOf) => {
       const key = keyOf(block.id);
@@ -341,7 +363,16 @@ const BLOCKS: { [K in BlockKind]: BlockSpec<K> } = {
     summary: (block) => block.label,
     untitled: "（ラベル未入力）",
     name: (block) => block.label,
-    subtitle: (block) => rowSubtitle(block.url, block.openInBrowser),
+    subtitle: (block) => {
+      const url = rowSubtitle(block.url, block.openInBrowser && opensInBrowser(block.url));
+      if (!block.pinned) return url;
+      return (
+        <span className="flex items-center gap-1.5">
+          <RowChip>固定</RowChip>
+          <span className="truncate">{url}</span>
+        </span>
+      );
+    },
     color: (block, theme) => block.color ?? theme.linkDefault,
     textColor: (block) => block.textColor,
     Fields: LinkFields,

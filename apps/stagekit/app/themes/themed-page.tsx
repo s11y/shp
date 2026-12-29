@@ -1,9 +1,10 @@
 import type { ComponentType, CSSProperties } from "react";
-import type { Section } from "../../src/domain/section";
+import { isPinned, type Section } from "../../src/domain/section";
 import type { ThemeChoice, ThemeSettings } from "../../src/domain/theme";
 import { mediaPath } from "../storefront/media";
 import { fontHref, FONTS, fontStyle } from "./fonts";
 import { THEMES } from "./index";
+import { PAGE_COLORS } from "./page-vars";
 import type { PageProps } from "./types";
 import "./themed-page.css";
 
@@ -19,6 +20,22 @@ function photoStyle({ src, dim }: PageBackground): CSSProperties {
 
 export function rootProps({ font, buttonShape, buttonFill }: ThemeSettings): PageProps["rootProps"] {
   return { style: font && fontStyle(FONTS[font]), "data-button-shape": buttonShape, "data-button-fill": buttonFill };
+}
+
+// The pinned links once more, in a bar that stays at the bottom of the screen. Drawn by the theme's own
+// blocks section, so that they look and count clicks like the links they repeat.
+function PinnedBar({ theme, sections }: { theme: ThemeChoice["themeKey"]; sections: Section[] }) {
+  const blocks = sections
+    .flatMap((section) => (section.type === "blocks" ? section.blocks : []))
+    .filter(isPinned)
+    .map((block) => ({ ...block, image: undefined }));
+  if (blocks.length === 0) return null;
+  const Blocks = THEMES[theme].Sections.blocks;
+  return (
+    <nav className="sk-pinned" aria-label="画面下のリンク" style={{ "--sk-pinned-bg": PAGE_COLORS[theme] } as CSSProperties}>
+      <Blocks section={{ type: "blocks", blocks }} />
+    </nav>
+  );
 }
 
 // The one place a theme is chosen: the public page and the admin previews all render here.
@@ -48,6 +65,7 @@ export function ThemedPage({
         const Component = Sections[section.type] as AnySectionComponent;
         return <Component key={i} section={section} avatarSrc={avatarSrc} />;
       })}
+      <PinnedBar theme={theme.themeKey} sections={sections} />
     </Page>
   );
   return (

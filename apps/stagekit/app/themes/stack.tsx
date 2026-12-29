@@ -7,6 +7,7 @@ import { BlockList } from "./block-list";
 import { EmbedFrame } from "./embed-frame";
 import { linkColorProps, textColorStyle } from "./page-vars";
 import { SlideCarousel } from "./slide-carousel";
+import { TextBlockView } from "./text-block";
 import type { BlockComponents, PageProps, SectionComponents } from "./types";
 
 // The markup of a theme whose page is one centered column: the avatar over the name and bio, the blocks,
@@ -34,7 +35,7 @@ export function stackSections(key: ThemeKey, { avatarSize, linkTrailing }: { ava
       </a>
     ),
     heading: ({ block }) => <h2 className={name("heading")}>{block.text}</h2>,
-    text: ({ block }) => <p className={name("text")}>{block.text}</p>,
+    text: ({ block }) => <TextBlockView block={block} className={name("text")} />,
     embed: ({ block }) => <EmbedFrame url={block.url} className={name("embed")} />,
     slides: ({ block }) => <SlideCarousel block={block} className={name("slides")} />,
   };
