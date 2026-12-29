@@ -437,7 +437,7 @@ describe("writing bookings", () => {
     // Alice's calendar is gone, so every write for her fails.
     await env.DB.prepare("UPDATE google_accounts SET calendar_id = 'gone@group.example' WHERE host_id = 'alice'").run();
     await scheduled();
-    expect(await writeError()).toBe("予約を書き込むカレンダーが Google に見つかりません。選び直してください");
+    expect(await writeError()).toBe("予約を入れるカレンダーが Google に見つかりません。選び直してください");
     expect(google.shown()).toHaveLength(1);
     expect((await account("bob"))!.write_error).toBeNull();
   });

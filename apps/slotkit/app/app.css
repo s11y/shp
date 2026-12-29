@@ -45,6 +45,11 @@
 .vote input:focus-visible + span { outline: 2px solid var(--ui-ink); outline-offset: 2px; }
 .vote input:checked + span { background: var(--ui-ink); border-color: var(--ui-ink); color: #fff; }
 
+.choices { display: grid; gap: 24px; }
+.choices > * { min-width: 0; }
+.choices fieldset { display: grid; gap: 12px; }
+.choices legend { margin-bottom: 10px; }
+
 .hours-day { display: flex; flex-wrap: wrap; gap: 6px 16px; align-items: center; min-height: 56px; padding: 8px 0; border-bottom: 1px solid var(--ui-fill); }
 .hours-day .ui-check { width: 48px; }
 .ranges { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; }
