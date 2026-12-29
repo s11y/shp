@@ -113,7 +113,7 @@ export const memberApps = sqliteTable(
   (t) => [primaryKey({ columns: [t.userId, t.appId] })],
 );
 
-// One-time tokens that move an operator from the gateway host to an app host (see auth/handoff.ts).
+// One-time tokens that move an operator between the gateway host and an app host (see auth/handoff.ts).
 // Only the SHA-256 of the token is stored.
 export const handoffTokens = sqliteTable(
   "handoff_tokens",

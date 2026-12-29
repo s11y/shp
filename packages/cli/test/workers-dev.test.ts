@@ -24,22 +24,24 @@ test("setup --workers-dev: no routes, workers_dev on, GATEWAY_HOST from the subd
   const config = t.cloud.workers.get("shp-gateway")!.config;
   assert.equal(config.workers_dev, true);
   assert.deepEqual(config.routes, []);
-  assert.equal(config.vars.GATEWAY_HOST, `shp-gateway.${SUB}.workers.dev`);
+  assert.equal(config.vars.GATEWAY_HOST, `gateway.${SUB}.workers.dev`);
+  assert.equal(config.vars.GATEWAY_OLD_HOST, `shp-gateway.${SUB}.workers.dev`);
+  assert.deepEqual(t.cloud.workers.get("gateway")!.config.services, [{ binding: "GATEWAY", service: "shp-gateway" }]);
   assert.deepEqual(saved(t.cloud, "placement"), { mode: "workers-dev", workersSubdomain: SUB });
-  assert.equal(t.cloud.calls.filter((a) => a[0] === "deploy").length, 3, "one so secrets have a Worker, one to learn the subdomain, one with GATEWAY_HOST");
+  assert.equal(t.cloud.calls.filter((a) => a[0] === "deploy").length, 4, "one so secrets have a Worker, one to learn the subdomain, one with GATEWAY_HOST, one entry Worker");
   assert.ok(t.cloud.secrets.get("shp-gateway")!.has("BETTER_AUTH_SECRET"), "the gateway needs its Better Auth secret");
-  assert.ok(t.logs.some((l) => l.includes(`https://shp-gateway.${SUB}.workers.dev/_gateway/setup?token=`)));
+  assert.ok(t.logs.some((l) => l.includes(`https://gateway.${SUB}.workers.dev/_gateway/setup?token=`)));
 
   t.cloud.calls.length = 0;
   await setup(t.ctx, { workersDev: true });
-  assert.equal(t.cloud.calls.filter((a) => a[0] === "deploy").length, 1, "the subdomain is remembered");
+  assert.equal(t.cloud.calls.filter((a) => a[0] === "deploy").length, 2, "the subdomain is remembered: the gateway and its entry Worker");
 });
 
 test("--subdomain skips the probe deploy", async () => {
   const t = makeCtx();
   await setup(t.ctx, { workersDev: true, subdomain: "mine" });
-  assert.equal(t.cloud.calls.filter((a) => a[0] === "deploy").length, 1);
-  assert.equal(t.cloud.workers.get("shp-gateway")!.config.vars.GATEWAY_HOST, "shp-gateway.mine.workers.dev");
+  assert.equal(t.cloud.calls.filter((a) => a[0] === "deploy").length, 2, "the gateway and its entry Worker");
+  assert.equal(t.cloud.workers.get("shp-gateway")!.config.vars.GATEWAY_HOST, "gateway.mine.workers.dev");
 });
 
 test("--workers-dev and --domain are mutually exclusive, and the mode cannot flip silently", async () => {
@@ -53,7 +55,7 @@ test("--workers-dev and --domain are mutually exclusive, and the mode cannot fli
 test("install deploys the app, then the gateway, then an entry Worker named <id> that forwards to the gateway", async () => {
   const t = await ready();
   await install(t.ctx, appDir());
-  assert.deepEqual(deployedNames(t), ["shp-dummy", "shp-gateway", "dummy"]);
+  assert.deepEqual(deployedNames(t), ["shp-dummy", "shp-gateway", "gateway", "dummy"]);
   assert.equal(t.cloud.workers.get("shp-dummy")!.config.workers_dev, false);
   const entry = t.cloud.workers.get("dummy")!.config;
   assert.equal(entry.workers_dev, true);
@@ -83,6 +85,27 @@ test("an app id starting with shp- is refused (its entry Worker would collide wi
   assert.deepEqual(t.cloud.writes, []);
 });
 
+test("a Worker named gateway that shp did not create is never replaced", async () => {
+  const t = await ready();
+  const db = t.cloud.d1.get("shp-gateway")!.db;
+  db.exec("DELETE FROM settings WHERE key = 'gateway_entry'"); // an install from before the gateway had an entry Worker
+  t.cloud.workers.set("gateway", { config: { name: "gateway", main: "theirs.js" } });
+  await assert.rejects(setup(t.ctx, { workersDev: true }), /already has a Worker named "gateway"/);
+  assert.equal(t.cloud.workers.get("gateway")!.config.main, "theirs.js");
+  assert.ok(!t.cloud.calls.some((a) => a[0] === "deploy"));
+
+  t.cloud.workers.delete("gateway");
+  await setup(t.ctx, { workersDev: true });
+  assert.equal(t.cloud.workers.get("gateway")!.config.main, "entry.js");
+});
+
+test("the id gateway is the gateway's own: it cannot be installed or deleted as an app", async () => {
+  const t = await ready();
+  await assert.rejects(install(t.ctx, appDir("gateway")), /reserved app id/);
+  assert.throws(() => remove(t.ctx, "gateway", {}), /reserved app id/);
+  assert.ok(t.cloud.workers.has("gateway"));
+});
+
 test("custom domains still work, workers.dev hostnames are refused for them", async () => {
   const t = await ready();
   await install(t.ctx, appDir());
@@ -94,7 +117,7 @@ test("custom domains still work, workers.dev hostnames are refused for them", as
 test("the generated entry and gateway configs pass `wrangler deploy --dry-run`", async () => {
   const t = await ready();
   await install(t.ctx, appDir());
-  for (const config of [path.join(t.home, "apps", "dummy", "entry", "wrangler.json"), path.join(t.home, "gateway", "wrangler.json")]) {
+  for (const config of [path.join(t.home, "apps", "dummy", "entry", "wrangler.json"), path.join(t.home, "gateway", "wrangler.json"), path.join(t.home, "gateway", "entry", "wrangler.json")]) {
     const res = wranglerRunner().wrangler(["deploy", "--dry-run", "--outdir", path.join(tempDir(), "out"), "-c", config]);
     assert.ok(res.ok, res.out);
   }

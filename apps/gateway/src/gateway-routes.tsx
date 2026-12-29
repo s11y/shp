@@ -49,7 +49,11 @@ gatewayRoutes.post("/login", async (c) => {
 gatewayRoutes.post("/logout", async (c) => {
   const origin = new URL(c.req.url).origin;
   if (!sameOrigin(c.req.header("origin"), origin)) return c.text("Forbidden", 403);
-  const res = await createAuth(c.env, origin).api.signOut({ headers: c.req.raw.headers, asResponse: true });
+  const auth = createAuth(c.env, origin);
+  const session = await getSession(auth, c.env.DB, c.req.raw.headers);
+  const res = await auth.api.signOut({ headers: c.req.raw.headers, asResponse: true });
+  // A handoff leaves a session on each host the person visited, so signing out of one host has to end them all.
+  if (session) await c.env.DB.prepare("DELETE FROM session WHERE user_id = ?").bind(session.id).run();
   const headers = new Headers({ location: "/_gateway/login" });
   for (const cookie of res.headers.getSetCookie()) headers.append("set-cookie", cookie);
   return new Response(null, { status: 302, headers });

@@ -32,14 +32,21 @@ function stripShpHeaders(headers: Headers): Headers {
   return out;
 }
 
+app.use("*", async (c, next) => {
+  if (!c.env.GATEWAY_HOST || hostOf(c.req.raw) !== c.env.GATEWAY_OLD_HOST) return next();
+  const target = new URL(c.req.url);
+  target.hostname = c.env.GATEWAY_HOST;
+  return c.redirect(target.href);
+});
+
 app.get("/_gateway/healthz", (c) => c.text("ok"));
 
 // Gateway pages and the auth API answer only on the gateway's own host and on hosts registered in
 // app_hosts, so Better Auth's baseURL and trusted origin can never be an arbitrary Host header.
 app.all("/_gateway/*", async (c, next) => {
-  const tabTitle = isGatewayHost(c.env, c.req.raw) ? "shp" : (await appForHost(c.env.DB, c.req.raw))?.id;
-  if (!tabTitle) return c.text("Not found", 404);
-  c.set("tabTitle", tabTitle);
+  const app = isGatewayHost(c.env, c.req.raw) ? null : await appForHost(c.env.DB, c.req.raw);
+  if (app === undefined) return c.text("Not found", 404);
+  c.set("appId", app && app.id);
   await next();
 });
 app.route("/_gateway", gatewayRoutes);

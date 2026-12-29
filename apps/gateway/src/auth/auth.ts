@@ -9,8 +9,8 @@ export const AUTH_BASE_PATH = "/_gateway/api/auth";
 export const COOKIE_PREFIX = "shp";
 
 // Built per request. `origin` must come from a host that is registered in app_hosts (the caller
-// checks); cookies are host-only, so an operator signs in once per app host, or arrives with a
-// handoff token from the gateway dashboard (auth/handoff.ts).
+// checks); cookies are host-only, so an operator signs in once per host, or arrives with a
+// handoff token from another host (auth/handoff.ts).
 export function createAuth(env: Pick<GatewayEnv, "DB" | "BETTER_AUTH_SECRET">, origin: string) {
   return betterAuth({
     secret: env.BETTER_AUTH_SECRET,

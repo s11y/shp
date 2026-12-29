@@ -2,6 +2,8 @@ export type GatewayEnv = {
   DB: D1Database;
   /** The gateway's own host (`gateway.<domain>`): serves /_gateway/* before any app is installed. */
   GATEWAY_HOST?: string;
+  /** A former host of the gateway. Requests to it are sent to `GATEWAY_HOST`. */
+  GATEWAY_OLD_HOST?: string;
   BETTER_AUTH_SECRET: string;
   /** Required for /_gateway/setup. Unset or empty refuses every setup attempt. */
   SETUP_TOKEN?: string;
@@ -9,5 +11,5 @@ export type GatewayEnv = {
   IDENTITY_PRIVATE_KEY: string;
 } & Record<string, unknown>;
 
-/** `tabTitle` names the browser tab of a gateway page after the host it is opened on. */
-export type RouteEnv = { Bindings: GatewayEnv; Variables: { tabTitle: string } };
+/** `appId` is the app whose host the request came to, or null on the gateway's own host. */
+export type RouteEnv = { Bindings: GatewayEnv; Variables: { appId: string | null } };
