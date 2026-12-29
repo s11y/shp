@@ -10,6 +10,8 @@ export const googleClient = (env: Env): GoogleClient | null =>
 
 export const redirectUri = (request: Request) => `${new URL(request.url).origin}/admin/calendars/google`;
 
+export const newState = () => Array.from(crypto.getRandomValues(new Uint8Array(32)), (b) => b.toString(16).padStart(2, "0")).join("");
+
 export const STATE_COOKIE = "slotkit_google_state";
 export const stateCookie = (request: Request, state: string, maxAge: number) =>
   `${STATE_COOKIE}=${state}; Path=/admin/calendars; HttpOnly; SameSite=Lax; Max-Age=${maxAge}${request.url.startsWith("https:") ? "; Secure" : ""}`;

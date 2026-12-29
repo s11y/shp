@@ -1,7 +1,7 @@
 // The Google Calendar API, as far as slotkit uses it. Google's error bodies are never kept: they can quote what was sent.
 import { z } from "zod";
 import type { CalendarEvent } from "./calendar-event";
-import { JST, type BusyTime, type Interval } from "./time";
+import { DAY, JST, type BusyTime, type Interval } from "./time";
 
 export type GoogleClient = { id: string; secret: string };
 
@@ -9,6 +9,9 @@ export const SCOPES = [
   "https://www.googleapis.com/auth/calendar.events.owned",
   "https://www.googleapis.com/auth/calendar.calendarlist.readonly",
 ];
+
+/** All that a guest is asked for: when they are busy, and nothing about what they do then. */
+export const GUEST_SCOPE = "https://www.googleapis.com/auth/calendar.freebusy";
 
 const TOKEN_URL = "https://oauth2.googleapis.com/token";
 const API = "https://www.googleapis.com/calendar/v3";
@@ -44,25 +47,33 @@ const api = (token: string, path: string, body?: unknown, method = body === unde
 
 // --- OAuth --------------------------------------------------------------------------------------
 
+const consentUrl = (client: GoogleClient, redirectUri: string, state: string, rest: Record<string, string>) =>
+  `https://accounts.google.com/o/oauth2/v2/auth?${new URLSearchParams({ client_id: client.id, redirect_uri: redirectUri, response_type: "code", state, ...rest })}`;
+
 export const authUrl = (client: GoogleClient, redirectUri: string, state: string) =>
-  `https://accounts.google.com/o/oauth2/v2/auth?${new URLSearchParams({
-    client_id: client.id,
-    redirect_uri: redirectUri,
-    response_type: "code",
-    scope: SCOPES.join(" "),
-    access_type: "offline",
-    prompt: "consent",
-    state,
-  })}`;
+  consentUrl(client, redirectUri, state, { scope: SCOPES.join(" "), access_type: "offline", prompt: "consent" });
+
+/** Online access: Google gives no refresh token, so the access ends by itself within the hour. */
+export const guestAuthUrl = (client: GoogleClient, redirectUri: string, state: string) =>
+  consentUrl(client, redirectUri, state, { scope: GUEST_SCOPE, access_type: "online", prompt: "select_account" });
 
 const tokenRequest = (client: GoogleClient, fields: Record<string, string>) =>
   send(TOKEN_URL, { method: "POST", body: new URLSearchParams({ client_id: client.id, client_secret: client.secret, ...fields }) });
 
-const Grant = z.object({ access_token: z.string(), refresh_token: z.string(), scope: z.string() });
+const redeem = (client: GoogleClient, code: string, redirectUri: string) =>
+  tokenRequest(client, { grant_type: "authorization_code", code, redirect_uri: redirectUri });
+
+const GuestGrant = z.object({ access_token: z.string(), scope: z.string() });
+const Grant = GuestGrant.extend({ refresh_token: z.string() });
+
+/** Null when the guest did not allow the scope. */
+export async function guestToken(client: GoogleClient, code: string, redirectUri: string): Promise<string | null> {
+  const grant = await read(await redeem(client, code, redirectUri), GuestGrant);
+  return grant.scope.split(" ").includes(GUEST_SCOPE) ? grant.access_token : null;
+}
 
 export async function exchangeCode(client: GoogleClient, code: string, redirectUri: string) {
-  const res = await tokenRequest(client, { grant_type: "authorization_code", code, redirect_uri: redirectUri });
-  const grant = await read(res, Grant);
+  const grant = await read(await redeem(client, code, redirectUri), Grant);
   return { accessToken: grant.access_token, refreshToken: grant.refresh_token, scopes: grant.scope.split(" ") };
 }
 
@@ -144,6 +155,26 @@ export async function busyEvents(token: string, calendarId: string, window: Inte
     pageToken = page.nextPageToken;
   } while (pageToken);
   return busy;
+}
+
+const FreeBusy = z.object({
+  calendars: z.record(z.string(), z.object({ errors: z.array(z.unknown()).optional(), busy: z.array(z.object({ start: Instant, end: Instant })).default([]) })),
+});
+/** Google refuses a long range, and its documents do not say from what length. */
+const FREE_BUSY_RANGE = 60 * DAY;
+
+/** When the person's main calendar is busy. */
+export async function primaryBusy(token: string, window: Interval): Promise<Interval[]> {
+  const starts: number[] = [];
+  for (let start = window.start; start < window.end; start += FREE_BUSY_RANGE) starts.push(start);
+  const parts = await Promise.all(starts.map(async (start) => {
+    const timeMax = new Date(Math.min(start + FREE_BUSY_RANGE, window.end)).toISOString();
+    const res = await api(token, "/freeBusy", { timeMin: new Date(start).toISOString(), timeMax, items: [{ id: "primary" }] });
+    const calendar = Object.values((await read(res, FreeBusy)).calendars)[0];
+    if (!calendar || calendar.errors?.length) throw new GoogleError(null);
+    return calendar.busy;
+  }));
+  return parts.flat();
 }
 
 // --- Events -------------------------------------------------------------------------------------

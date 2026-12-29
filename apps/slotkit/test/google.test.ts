@@ -1,6 +1,6 @@
 import { env, exports } from "cloudflare:workers";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { SCOPES } from "../src/google";
+import { GUEST_SCOPE, SCOPES } from "../src/google";
 import { DAY, HOUR } from "../src/time";
 import { fakeGoogle, type FakeGoogle } from "./fake-google";
 import { as, base, clearDatabase, createPage, createPoll, get, guest, liveBookings, pageForm, post, TEN } from "./helpers";
@@ -465,5 +465,61 @@ describe("writing bookings", () => {
     await connect();
     await settled();
     expect(google.shown().map((e) => e.start.dateTime)).toEqual([new Date(TEN + HOUR).toISOString()]);
+  });
+});
+
+describe("a guest's own calendar", () => {
+  beforeEach(async () => {
+    await createPage();
+    google.scopes = [GUEST_SCOPE];
+    google.busy[PRIMARY] = [{ start: TEN, end: TEN + HOUR }, { start: TEN + 170 * DAY, end: TEN + 170 * DAY + HOUR }];
+  });
+  const start = async () => {
+    const res = await post("/google", { slug: "soudan" });
+    expect(res.status).toBe(302);
+    const setCookie = res.headers.get("set-cookie")!;
+    const to = new URL(res.headers.get("location")!);
+    return { to, state: to.searchParams.get("state")!, setCookie, cookie: setCookie.split(";")[0]! };
+  };
+  const back = (query: Record<string, string>, cookie: string) => get(`/google?${new URLSearchParams(query)}`, { cookie });
+
+  it("asks only for when the guest is busy, without lasting access", async () => {
+    expect(await (await get("/b/soudan")).text()).toContain("自分の Google カレンダーと合わせる");
+    const { to, setCookie } = await start();
+    expect(Object.fromEntries(to.searchParams)).toMatchObject({ scope: GUEST_SCOPE, access_type: "online", redirect_uri: `${base}/google` });
+    expect(setCookie).toMatch(/Path=\/google; HttpOnly; SameSite=Lax; Max-Age=600/);
+    expect((await post("/google", { slug: "missing" })).status).toBe(404);
+  });
+
+  it("gives the busy times of the whole period to the browser, and keeps nothing", async () => {
+    const { state, cookie } = await start();
+    const res = await back({ code: "good-code", state }, cookie);
+    expect([res.status, res.headers.get("cache-control")]).toEqual([200, "no-store"]);
+    expect(res.headers.get("set-cookie")).toContain("Max-Age=0");
+    const html = await res.text();
+    expect(html).toContain(String(TEN + HOUR));
+    expect(html).toContain(String(TEN + 170 * DAY + HOUR));
+    expect(html).not.toMatch(/access-|refresh-/);
+    expect(await account()).toBeNull();
+    // Revoking would also end the connection of a host who tries their own page.
+    expect(google.revokedTokens).toEqual([]);
+    expect(await (await get("/b/soudan")).text()).toContain(String(TEN));
+  });
+
+  it("goes back to the booking page with the reason when it does not work", async () => {
+    const landsOn = async (query: (state: string) => Record<string, string>) => {
+      const { state, cookie } = await start();
+      return (await back(query(state), cookie)).headers.get("location");
+    };
+    expect(await landsOn((state) => ({ code: "good-code", state: `${state}0` }))).toBe("/b/soudan?google=state");
+    expect(google.calls).toEqual([]);
+    expect(await landsOn((state) => ({ error: "access_denied", state }))).toBe("/b/soudan?google=denied");
+    expect(await landsOn((state) => ({ code: "bad-code", state }))).toBe("/b/soudan?google=failed");
+    google.unreadable.add(PRIMARY);
+    expect(await landsOn((state) => ({ code: "good-code", state }))).toBe("/b/soudan?google=failed");
+    google.scopes = [];
+    expect(await landsOn((state) => ({ code: "good-code", state }))).toBe("/b/soudan?google=scope");
+    expect((await back({ code: "good-code", state: "a" }, "")).status).toBe(404);
+    expect(await (await get("/b/soudan?google=denied")).text()).toContain("Google で許可されなかった");
   });
 });

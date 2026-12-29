@@ -5,7 +5,7 @@ import { data, Form, redirect, useNavigation } from "react-router";
 import { z } from "zod";
 import { notFound, parseForm, required } from "../../src/form";
 import { authUrl } from "../../src/google";
-import { calendarChoices, chooseCalendar, disconnect, googleAccount, googleClient, isConnected, redirectUri, stateCookie, syncBookings } from "../../src/google-sync";
+import { calendarChoices, chooseCalendar, disconnect, googleAccount, googleClient, isConnected, newState, redirectUri, stateCookie, syncBookings } from "../../src/google-sync";
 import { requireHost } from "../../src/host";
 import { addCalendar, listCalendars, removeCalendar } from "../../src/store";
 import { formatDate, formatTime } from "../../src/time";
@@ -55,7 +55,7 @@ export async function action({ request, context: { env, ctx } }: Route.ActionArg
   if (typeof intent === "string") {
     const client = googleClient(env) ?? notFound();
     if (intent === "connect") {
-      const state = Array.from(crypto.getRandomValues(new Uint8Array(32)), (b) => b.toString(16).padStart(2, "0")).join("");
+      const state = newState();
       return redirect(authUrl(client, redirectUri(request), state), { headers: { "set-cookie": stateCookie(request, state, 600) } });
     }
     if (intent === "disconnect") {
