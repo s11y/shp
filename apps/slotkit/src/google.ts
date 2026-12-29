@@ -1,4 +1,4 @@
-// The Google Calendar API, as far as Slotkit uses it. Google's error bodies are never kept: they can quote what was sent.
+// The Google Calendar API, as far as slotkit uses it. Google's error bodies are never kept: they can quote what was sent.
 import { z } from "zod";
 import type { CalendarEvent } from "./calendar-event";
 import { JST, type BusyTime, type Interval } from "./time";

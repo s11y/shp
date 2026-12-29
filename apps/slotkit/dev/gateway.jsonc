@@ -1,4 +1,4 @@
-// Local dev: the gateway with Slotkit bound as APP_SLOTKIT. Seed with dev/seed.sql.
+// Local dev: the gateway with slotkit bound as APP_SLOTKIT. Seed with dev/seed.sql.
 {
   "name": "shp-gateway",
   "main": "../../gateway/src/index.ts",
