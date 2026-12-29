@@ -23,6 +23,7 @@ export const ICONS = {
   pencil: "M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z",
   plus: "M12 5v14M5 12h14",
   right: "M9 6l6 6-6 6",
+  updown: "M8 9.5l4-4 4 4M8 14.5l4 4 4-4",
   trash: "M5 7h14M10 7V4.5h4V7M7 7l.8 12.5h8.4L17 7M10.5 11v5M13.5 11v5",
   upload: "M12 16V4M7 9l5-5 5 5M5 20h14",
 };
@@ -201,16 +202,22 @@ export function AdminShell({ brand, operator, nav, end, className, children }: S
     <div className={cx("ui-shell", className)}>
       <aside className="ui-side">
         {brand}
-        <p className="ui-who">
-          <strong className="ui-truncate">{operator.name}</strong>
-          <span className="ui-truncate">{operator.email}</span>
-        </p>
         <nav aria-label="管理メニュー" className="ui-nav">{nav}</nav>
         <div className="ui-side-end">
-          {end}
-          <form method="post" action="/_gateway/logout">
-            <button type="submit" className={NAV_ITEM}>ログアウト</button>
-          </form>
+          {end && <div className="ui-side-links">{end}</div>}
+          <button type="button" className={cx(NAV_ITEM, "ui-user")} popoverTarget="user-menu">
+            <span className="ui-user-text">
+              <strong className="ui-truncate">{operator.name}</strong>
+              <span className="ui-truncate">{operator.email}</span>
+            </span>
+            <Icon d={ICONS.updown} />
+          </button>
+          {/* A popover opens and closes without a script, which the gateway's pages need. */}
+          <div id="user-menu" popover="auto" className="ui-user-menu">
+            <form method="post" action="/_gateway/logout">
+              <button type="submit" className={NAV_ITEM}>ログアウト</button>
+            </form>
+          </div>
         </div>
       </aside>
       <main className="ui-main">{children}</main>

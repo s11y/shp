@@ -575,6 +575,9 @@ describe("本人情報", () => {
     const html = await (await get("/admin", auth)).text();
     expect(html).toContain('href="/_gateway/account"');
     expect(html).toMatch(/<form[^>]*method="post"[^>]*action="\/_gateway\/logout"|<form[^>]*action="\/_gateway\/logout"[^>]*method="post"/);
+    // Logging out is in the menu that the operator's own name opens.
+    const menu = html.match(/<button[^>]*popoverTarget="([^"]+)"[^>]*>(?:(?!<\/button>).)*@example\.com/i)![1];
+    expect(html).toMatch(new RegExp(`id="${menu}"[^>]*popover="auto"[^>]*><form[^>]*action="/_gateway/logout"`));
     expect(html).not.toContain("/admin/users");
     expect(html).not.toContain("/admin/account");
   });
