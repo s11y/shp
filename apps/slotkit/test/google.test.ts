@@ -37,11 +37,10 @@ async function connect(user = "alice") {
 
 const PRIMARY = "alice@gmail.example";
 const WORK = "work@group.example";
-const chooseCalendars = async (read: string[], write = PRIMARY) =>
-  post("/admin/calendars", new URLSearchParams([["intent", "choose"], ["write", write], ...read.map((id) => ["read", id])]), await as("alice"));
+const choose = async (calendar: string) => post("/admin/calendars", { intent: "choose", calendar }, await as("alice"));
 
 describe("connecting", () => {
-  it("asks Google for the three scopes, then writes to the main calendar", async () => {
+  it("asks Google for the two scopes, then uses the main calendar", async () => {
     expect(await page()).toContain("Google カレンダーとつなぐ");
     const { to, state, cookie, setCookie } = await startConnect();
     expect(to.origin + to.pathname).toBe("https://accounts.google.com/o/oauth2/v2/auth");
@@ -51,7 +50,7 @@ describe("connecting", () => {
     });
     expect(setCookie).toMatch(/Path=\/admin\/calendars; HttpOnly; SameSite=Lax; Max-Age=600/);
     expect(await comeBack({ code: "good-code", state }, cookie)).toBe("/admin/calendars");
-    expect(await account()).toMatchObject({ calendar_id: PRIMARY, read_ids: '["primary"]' });
+    expect(await account()).toMatchObject({ calendar_id: PRIMARY });
     expect(await page()).toContain("接続を解除する");
   });
 
@@ -85,20 +84,20 @@ describe("connecting", () => {
     expect(await account()).toEqual(before);
   });
 
-  it("forgets the token when disconnecting, and keeps the calendar to write to when connecting again", async () => {
+  it("forgets the token when disconnecting, and keeps the chosen calendar when connecting again", async () => {
     await connect();
-    await chooseCalendars(["primary"], WORK);
+    await choose(WORK);
     const token = (await account())!.refresh_token;
     await post("/admin/calendars", { intent: "disconnect" }, await as("alice"));
     expect(google.revokedTokens).toEqual([token]);
-    expect(await account()).toMatchObject({ refresh_token: null, read_ids: "[]", busy: "[]" });
+    expect(await account()).toMatchObject({ refresh_token: null, busy: "[]" });
     await connect();
-    expect(await account()).toMatchObject({ calendar_id: WORK, read_ids: '["primary"]' });
+    expect(await account()).toMatchObject({ calendar_id: WORK });
   });
 
-  it("writes to the main calendar when the account does not own the chosen one", async () => {
+  it("uses the main calendar when the account does not own the chosen one", async () => {
     await connect();
-    await chooseCalendars(["primary"], WORK);
+    await choose(WORK);
     google.calendars.find((c) => c.id === WORK)!.accessRole = "reader";
     await connect();
     expect((await account())!.calendar_id).toBe(PRIMARY);
@@ -128,34 +127,33 @@ describe("connecting", () => {
 });
 
 describe("busy times", () => {
-  const choose = (...ids: string[]) => chooseCalendars(ids);
   /** Makes the saved read old enough that the next page view asks Google again. */
   const age = () => env.DB.prepare("UPDATE google_accounts SET fetched_at = fetched_at - ?").bind(HOUR).run();
   const offered = async (at: number) => (await (await get("/b/soudan")).text()).includes(String(at));
 
   beforeEach(async () => {
-    google.busy.primary = [{ start: TEN, end: TEN + HOUR }];
-    google.busy["team@group.example"] = [{ start: TEN + DAY, end: TEN + DAY + HOUR }];
+    google.busy[PRIMARY] = [{ start: TEN, end: TEN + HOUR }];
+    google.busy[WORK] = [{ start: TEN + DAY, end: TEN + DAY + HOUR }];
     await createPage();
   });
 
-  it("removes the times that are busy in the chosen calendars", async () => {
+  it("removes the times that are busy in the chosen calendar", async () => {
     expect(await offered(TEN)).toBe(true);
     await connect();
     expect(await offered(TEN)).toBe(false);
     expect((await post("/b/soudan", guest(TEN))).status).toBe(409);
     expect(await offered(TEN + DAY)).toBe(true);
-    expect((await choose("primary", "team@group.example")).status).toBe(200);
+    expect((await choose(WORK)).status).toBe(200);
+    expect(await offered(TEN)).toBe(true);
     expect(await offered(TEN + DAY)).toBe(false);
   });
 
-  it("offers every calendar to read, and only the host's own to write to", async () => {
+  it("offers only the host's own calendars", async () => {
     await connect();
     const html = await page();
-    for (const id of ["primary", "team@group.example", WORK]) expect(html).toMatch(new RegExp(`<input[^>]*value="${id}"`));
     expect([...html.matchAll(/<option value="([^"]+)"/g)].map((m) => m[1])).toEqual([PRIMARY, WORK]);
     const before = await account();
-    for (const id of ["team@group.example", "nobody@group.example", ""]) expect((await chooseCalendars(["primary"], id)).status).toBe(400);
+    for (const id of ["team@group.example", "nobody@group.example", ""]) expect((await choose(id)).status).toBe(400);
     expect(await account()).toEqual(before);
   });
 
@@ -173,41 +171,27 @@ describe("busy times", () => {
     const edit = await createPage({ slug: "open", hours, skipAllDay: "on" });
     await createPage({ slug: "closed", hours });
     await connect();
-    const offers = async (slug: string, day = TEN) => {
+    const offers = async (slug: string) => {
       const html = await (await get(`/b/${slug}`)).text();
-      return [0, 1, 2, 3, 4].filter((h) => html.includes(String(day + h * HOUR)));
+      return [0, 1, 2, 3, 4].filter((h) => html.includes(String(TEN + h * HOUR)));
     };
     expect(await offers("open")).toEqual([0, 2, 3]);
     expect(await offers("closed")).toEqual([]);
     expect((await post("/b/closed", guest(TEN))).status).toBe(409);
     expect((await post("/b/open", guest(TEN))).status).toBe(302);
     expect(await (await get(edit, await as("alice"))).text()).toContain('<option value="on" selected="">受け付ける');
-    // Someone else's calendar can still be read, though not which of its events are all-day.
-    expect((await choose("primary", "team@group.example")).status).toBe(200);
-    expect(await offers("open", TEN + DAY)).toEqual([1, 2, 3, 4]);
     // Changing it back closes the days again.
     await post(edit, { ...pageForm, slug: "open", hours }, await as("alice"));
     expect(await offers("open")).toEqual([]);
   });
 
-  it("asks nothing when no calendar is chosen", async () => {
+  it("keeps the last good busy times when the calendar cannot be read", async () => {
     await connect();
-    await choose();
-    await age();
-    google.calls = [];
-    expect(await offered(TEN)).toBe(true);
-    expect(google.calls).toEqual([]);
-  });
-
-  it("keeps the last good busy times when one calendar cannot be read", async () => {
-    await connect();
-    await choose("primary", "team@group.example");
     google.busy = {};
-    google.unreadable.add("team@group.example");
+    google.unreadable.add(PRIMARY);
     await age();
     expect(await offered(TEN)).toBe(false);
-    expect(await offered(TEN + DAY)).toBe(false);
-    expect((await account())!.read_error).toBe("Google の応答がありませんでした");
+    expect((await account())!.read_error).toBe("Google カレンダーを読み込めませんでした(HTTP 503)");
     google.unreadable.clear();
     expect(await offered(TEN)).toBe(true);
     expect((await account())!.read_error).toBeNull();
@@ -216,10 +200,10 @@ describe("busy times", () => {
   it("changes nothing when the new choice cannot be read, and says so", async () => {
     await connect();
     const before = await account();
-    google.unreadable.add("team@group.example");
-    const res = await choose("team@group.example");
+    google.unreadable.add(WORK);
+    const res = await choose(WORK);
     expect(res.status).toBe(400);
-    expect(await res.text()).toContain("Google の応答がありませんでした");
+    expect(await res.text()).toContain("Google カレンダーを読み込めませんでした");
     expect(await account()).toEqual(before);
   });
 
@@ -231,16 +215,6 @@ describe("busy times", () => {
     const html = await page();
     expect(html).toContain("Google との接続が切れています。つなぎ直してください");
     expect(html).toContain("つなぎ直す");
-  });
-
-  it("keeps the chosen calendars when connecting again, unless this account cannot read them", async () => {
-    await connect();
-    await choose("team@group.example");
-    await connect();
-    expect((await account())!.read_ids).toBe('["team@group.example"]');
-    google.calendars = google.calendars.filter((c) => c.id !== "team@group.example");
-    await connect();
-    expect((await account())!.read_ids).toBe('["primary"]');
   });
 
   it("stops reading once disconnected", async () => {
@@ -263,7 +237,7 @@ describe("busy times", () => {
     google.down = true;
     await age();
     await collect();
-    seen.push(await (await choose("primary")).text());
+    seen.push(await (await choose(PRIMARY)).text());
     google.down = false;
     google.revoked = true;
     await collect();
@@ -414,7 +388,7 @@ describe("writing bookings", () => {
 
   it("asks the host to connect again when the calendar was deleted in Google, and writes to the main one", async () => {
     await connect();
-    await chooseCalendars(["primary"], WORK);
+    await choose(WORK);
     google.calendars = google.calendars.filter((c) => c.id !== WORK);
     await post("/b/soudan", guest(TEN));
     await vi.waitFor(async () => expect((await account())!.write_error).toContain("見つかりません"));
@@ -437,7 +411,7 @@ describe("writing bookings", () => {
     // Alice's calendar is gone, so every write for her fails.
     await env.DB.prepare("UPDATE google_accounts SET calendar_id = 'gone@group.example' WHERE host_id = 'alice'").run();
     await scheduled();
-    expect(await writeError()).toBe("予約を入れるカレンダーが Google に見つかりません。選び直してください");
+    expect(await writeError()).toBe("選んだカレンダーが Google に見つかりません。選び直してください");
     expect(google.shown()).toHaveLength(1);
     expect((await account("bob"))!.write_error).toBeNull();
   });
@@ -447,7 +421,7 @@ describe("writing bookings", () => {
     await connect();
     const id = await book();
     await settled();
-    await chooseCalendars(["primary"]);
+    await choose(PRIMARY);
     expect((await account())!.busy).toContain(String(TEN));
     await post(`/r/${id}`, {});
     await vi.waitFor(async () => expect(await offered()).toBe(true));
@@ -458,7 +432,7 @@ describe("writing bookings", () => {
     await connect();
     const first = await book(TEN);
     await settled();
-    expect((await chooseCalendars(["primary"], WORK)).status).toBe(200);
+    expect((await choose(WORK)).status).toBe(200);
     await book(TEN + HOUR);
     await settled();
     expect([at(PRIMARY), at(WORK)]).toEqual([1, 1]);
