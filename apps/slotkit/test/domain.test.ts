@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { parseBusy, writeCalendar } from "../src/ics";
-import { DEFAULT_RULES, openSlots, slotsAsText, suggestOptions, type Rules } from "../src/slots";
+import { busyWindow, DEFAULT_RULES, openSlots, slotsAsText, suggestOptions, type Rules } from "../src/slots";
 import { DAY, formatRange, formatTime, HOUR, MINUTE } from "../src/time";
 
 const at = (jst: string) => Date.parse(`${jst}:00+09:00`);
@@ -11,7 +11,7 @@ const show = (busy: { start: number; end: number }[]) => busy.map(formatRange);
 
 describe("openSlots", () => {
   const monday = at("2027-01-04T00:00");
-  const rules: Rules = { ...DEFAULT_RULES, hours: [[], [{ from: 600, to: 720 }], [], [], [], [], []], durationMin: 60, noticeHours: 0, horizonDays: 1 };
+  const rules: Rules = { ...DEFAULT_RULES, hours: [[], [{ from: 600, to: 720 }], [], [], [], [], []], durationMin: 60, noticeHours: 0, lastDay: "2027-01-04" };
   const times = (r: Rules, busy: { start: number; end: number }[] = [], now = monday) => openSlots(r, busy, now).map((s) => (s - monday) / MINUTE);
 
   it("offers starts every 30 minutes that finish inside the open hours", () => {
@@ -29,6 +29,20 @@ describe("openSlots", () => {
   });
   it("respects the notice period", () => {
     expect(times({ ...rules, noticeHours: 1 }, [], monday + 9.5 * HOUR)).toEqual([630, 660]);
+  });
+  it("offers the days from the first to the last, both included", () => {
+    const days = (r: Partial<Rules>, now = monday) =>
+      [...new Set(openSlots({ ...rules, hours: Array(7).fill([{ from: 600, to: 720 }]), ...r }, [], now).map((s) => formatRange({ start: s, end: s }).split(" ")[0]))];
+    expect(days({ firstDay: "2027-01-06", lastDay: "2027-01-07" })).toEqual(["1/6(水)", "1/7(木)"]);
+    expect(days({ firstDay: "2027-01-01", lastDay: "2027-01-05" })).toEqual(["1/4(月)", "1/5(火)"]);
+    expect(days({ lastDay: "2027-01-03" })).toEqual([]);
+  });
+  it("offers half a year without a last day, or with a later one, and reads busy times for all of it", () => {
+    for (const lastDay of [null, "2030-01-01"]) {
+      const all = openSlots({ ...rules, hours: Array(7).fill([{ from: 0, to: 1440 }]), bufferMin: 120, lastDay }, [], monday);
+      expect(formatRange({ start: all.at(-1)!, end: all.at(-1)! + HOUR })).toBe("7/3(土) 23:00〜7/4(日) 0:00");
+      expect(busyWindow(monday).end).toBeGreaterThanOrEqual(all.at(-1)! + 3 * HOUR);
+    }
   });
   it("lists a time once when two ranges of a day overlap", () => {
     expect(times({ ...rules, hours: [[], [{ from: 600, to: 720 }, { from: 630, to: 720 }], [], [], [], [], []] })).toEqual([600, 630, 660]);

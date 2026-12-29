@@ -13,6 +13,8 @@ export const WEEKDAYS = ["日", "月", "火", "水", "木", "金", "土"] as con
 export const startOfDay = (at: number) => Math.floor((at + JST) / DAY) * DAY - JST;
 /** "2027-01-10", Japan time. */
 export const isoDate = (at: number) => new Date(at + JST).toISOString().slice(0, 10);
+/** Midnight, Japan time, of a date like "2027-01-10". */
+export const midnight = (date: string) => Date.parse(date) - JST;
 export const weekday = (at: number) => new Date(at + JST).getUTCDay();
 export const minuteOfDay = (at: number) => Math.floor((at - startOfDay(at)) / MINUTE);
 

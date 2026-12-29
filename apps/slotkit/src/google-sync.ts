@@ -1,7 +1,8 @@
 // What slotkit keeps about a host's Google account, and when it talks to Google.
 import { bookingEvent } from "./calendar-event";
 import { accessToken, busyEvents, deleteEvent, exchangeCode, GoogleError, insertEvent, listCalendars, revoke, SCOPES, type GoogleClient } from "./google";
-import { Busy, DAY, type BusyTime, type Interval } from "./time";
+import { busyWindow } from "./slots";
+import { Busy, type BusyTime, type Interval } from "./time";
 
 /** Null unless the person who deployed slotkit set both values. Without them there is no Google feature. */
 export const googleClient = (env: Env): GoogleClient | null =>
@@ -38,7 +39,7 @@ export async function googleAccount(db: D1Database, hostId: string): Promise<Goo
 export const isConnected = (account: GoogleAccount | null): account is Connected => Boolean(account?.refreshToken);
 
 /** The same window as an iCal read. */
-const readBusy = (token: string, calendarId: string, now: number) => busyEvents(token, calendarId, { start: now - DAY, end: now + 70 * DAY });
+const readBusy = (token: string, calendarId: string, now: number) => busyEvents(token, calendarId, busyWindow(now));
 
 /** What the host is told. Nothing that Google answered is part of it. */
 function messageOf(error: unknown, failed: string): string {

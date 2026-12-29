@@ -1,10 +1,12 @@
 import { Breadcrumb, Button, Card, CheckField, ErrorNote, ICONS, IconButton, PageHead, SelectField, TextArea, TextField } from "@shp/ui";
-import { useEffect, useRef } from "react";
+import { DateField } from "@shp/ui/date-time";
+import { useEffect, useRef, useState } from "react";
 import { data, Form, Link, redirect, useNavigation } from "react-router";
 import { z } from "zod";
 import { json, notFound, parseForm, required, text, type FieldErrors } from "../../src/form";
 import { requireHost } from "../../src/host";
 import { DEFAULT_RULES, openSlots, Rules, slotsAsText } from "../../src/slots";
+import { DAY, isoDate } from "../../src/time";
 import { deletePage, loadBusy, pageById, savePage, type BookingPageInput } from "../../src/store";
 import { HoursEditor } from "../hours-editor";
 import { ShareCard } from "../ui";
@@ -14,12 +16,22 @@ const NEW: BookingPageInput = { slug: "", title: "", description: "", location: 
 
 export async function loader({ request, params, context: { env } }: Route.LoaderArgs) {
   const host = await requireHost(request, env);
-  if (params.id === "new") return { page: NEW, share: null };
-  const page = (await pageById(env.DB, host.id, params.id)) ?? notFound();
   const now = Date.now();
+  const today = isoDate(now);
+  if (params.id === "new") return { page: NEW, share: null, today };
+  const page = (await pageById(env.DB, host.id, params.id)) ?? notFound();
   const slots = openSlots(page.rules, await loadBusy(env, host.id, now), now);
-  return { page, share: { url: new URL(`/b/${page.slug}`, request.url).href, text: slotsAsText(slots, page.rules.durationMin) } };
+  // A page may offer half a year, which is too long for a message.
+  const pasted = slots.filter((slot) => slot < slots[0]! + 21 * DAY);
+  const share = {
+    url: new URL(`/b/${page.slug}`, request.url).href,
+    text: slotsAsText(pasted, page.rules.durationMin),
+    textTitle: pasted.length < slots.length ? "空き時間の文章（3週間分）" : "空き時間の文章",
+  };
+  return { page, share, today };
 }
+
+const day = z.literal("").transform(() => null).or(z.iso.date());
 
 const Submission = z.object({
   title: required("タイトル", 80),
@@ -30,10 +42,11 @@ const Submission = z.object({
   durationMin: z.coerce.number().pipe(Rules.shape.durationMin),
   bufferMin: z.coerce.number().pipe(Rules.shape.bufferMin),
   noticeHours: z.coerce.number().pipe(Rules.shape.noticeHours),
-  horizonDays: z.coerce.number().pipe(Rules.shape.horizonDays),
+  firstDay: day,
+  lastDay: day,
   skipAllDay: z.enum(["on", "off"]).transform((v) => v === "on"),
   isOpen: z.literal("on").optional(),
-});
+}).refine((p) => !p.firstDay || !p.lastDay || p.firstDay <= p.lastDay, { path: ["lastDay"], error: "受付終了日は、受付開始日以降にしてください" });
 
 export async function action({ request, params, context: { env } }: Route.ActionArgs) {
   const host = await requireHost(request, env);
@@ -55,16 +68,18 @@ export async function action({ request, params, context: { env } }: Route.Action
 
 const options = (values: readonly (readonly [number, string])[]) => values.map(([value, label]) => <option key={value} value={value}>{label}</option>);
 
-export default function EditPage({ loaderData: { page, share }, actionData, params }: Route.ComponentProps) {
+export default function EditPage({ loaderData: { page, share, today }, actionData, params }: Route.ComponentProps) {
   const sending = useNavigation().state !== "idle";
   const isNew = params.id === "new";
   const title = isNew ? "予約ページ作成" : page.title;
+  const [firstDay, setFirstDay] = useState(page.rules.firstDay ?? undefined);
+  const [lastDay, setLastDay] = useState(page.rules.lastDay ?? undefined);
   const formRef = useRef<HTMLFormElement>(null);
   useEffect(() => {
     if (actionData) formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
   }, [actionData]);
-  // The rules are picked from lists, so their errors have no field to stand under.
-  const { title: titleErrors, slug: slugErrors, location: locationErrors, description: descriptionErrors, ...others } = actionData?.errors ?? {};
+  // The other rules are picked from lists, so their errors have no field to stand under.
+  const { title: titleErrors, slug: slugErrors, location: locationErrors, description: descriptionErrors, firstDay: firstDayErrors, lastDay: lastDayErrors, ...others } = actionData?.errors ?? {};
   return (
     <>
       <Breadcrumb current={title}><Link to="/admin">予定</Link></Breadcrumb>
@@ -76,7 +91,7 @@ export default function EditPage({ loaderData: { page, share }, actionData, para
           </div>
         </PageHead>
         <ErrorNote>{Object.values(others)[0]?.[0]}</ErrorNote>
-        {share && <ShareCard {...share} textTitle="空き時間の文章" />}
+        {share && <ShareCard {...share} />}
         <div className="ui-card">
           <TextField name="title" label="タイトル" required maxLength={80} defaultValue={page.title} placeholder="30分オンライン相談" errors={titleErrors} />
           <TextField name="location" label="場所・会議の URL（任意）" maxLength={300} defaultValue={page.location} placeholder="https://meet.google.com/…" errors={locationErrors} />
@@ -86,10 +101,11 @@ export default function EditPage({ loaderData: { page, share }, actionData, para
         <Card title="受付時間" action={<CheckField label="予約を受け付ける" name="isOpen" defaultChecked={page.isOpen} />}>
           <HoursEditor initial={page.rules.hours} />
           <div className="grid">
+            <DateField name="firstDay" label="受付開始日" value={firstDay} onChange={setFirstDay} now={today} min={today} errors={firstDayErrors} />
+            <DateField name="lastDay" label="受付終了日" value={lastDay} onChange={setLastDay} now={today} min={firstDay && firstDay > today ? firstDay : today} errors={lastDayErrors} />
             <SelectField name="durationMin" label="1回の長さ" defaultValue={page.rules.durationMin}>{options([[15, "15分"], [30, "30分"], [45, "45分"], [60, "60分"], [90, "90分"], [120, "120分"]])}</SelectField>
             <SelectField name="bufferMin" label="前後に空ける時間" defaultValue={page.rules.bufferMin}>{options([[0, "なし"], [10, "10分"], [15, "15分"], [30, "30分"], [60, "60分"]])}</SelectField>
             <SelectField name="noticeHours" label="締め切り" defaultValue={page.rules.noticeHours}>{options([[0, "直前まで"], [1, "1時間前"], [4, "4時間前"], [24, "1日前"], [48, "2日前"], [72, "3日前"], [168, "1週間前"]])}</SelectField>
-            <SelectField name="horizonDays" label="受け付ける範囲" defaultValue={page.rules.horizonDays}>{options([[7, "1週間先まで"], [14, "2週間先まで"], [21, "3週間先まで"], [30, "30日先まで"], [60, "60日先まで"]])}</SelectField>
             <SelectField name="skipAllDay" label="終日の予定がある日" defaultValue={page.rules.skipAllDay ? "on" : "off"}>
               <option value="off">受け付けない</option>
               <option value="on">受け付ける</option>
