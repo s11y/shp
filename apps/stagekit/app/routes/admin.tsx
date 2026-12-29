@@ -1,6 +1,6 @@
-import { AdminShell, Icon, NAV_ITEM } from "@shp/ui";
+import { AdminShell, Brand, BRAND_LINK, Icon, NAV_ITEM } from "@shp/ui";
 import { FlashProvider } from "@shp/ui/flash";
-import { NavLink, Outlet } from "react-router";
+import { Link, NavLink, Outlet } from "react-router";
 import { adminLinks } from "../admin/chrome";
 import { requireOperator } from "../../src/auth/operator";
 import type { Route } from "./+types/admin";
@@ -22,7 +22,7 @@ const NAV = [
 export default function AdminLayout({ loaderData }: Route.ComponentProps) {
   return (
     <AdminShell
-      brand={loaderData.studioName}
+      brand={<Link to="/admin" className={BRAND_LINK}><Brand name={loaderData.studioName} /></Link>}
       operator={loaderData.operator}
       nav={NAV.map((item) => (
         <NavLink key={item.to} to={item.to} end={item.end} className={NAV_ITEM}>

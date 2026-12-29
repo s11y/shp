@@ -1,6 +1,6 @@
-import { AdminShell, Icon, NAV_ITEM, Page } from "@shp/ui";
+import { AdminShell, Brand, BRAND_LINK, Icon, NAV_ITEM, Page } from "@shp/ui";
 import { FlashProvider } from "@shp/ui/flash";
-import { NavLink, Outlet } from "react-router";
+import { Link, NavLink, Outlet } from "react-router";
 import { requireHost } from "../../src/host";
 import type { Route } from "./+types/admin";
 
@@ -18,7 +18,7 @@ const NAV: { to: string; label: string; end: boolean; icon: string; adminOnly?: 
 export default function Admin({ loaderData }: Route.ComponentProps) {
   return (
     <AdminShell
-      brand="Slotkit"
+      brand={<Link to="/admin" className={BRAND_LINK}><Brand name="Slotkit" /></Link>}
       operator={loaderData}
       nav={NAV.filter((item) => !item.adminOnly || loaderData.isAdmin).map((item) => (
         <NavLink key={item.to} to={item.to} end={item.end} className={NAV_ITEM}>
