@@ -1,7 +1,8 @@
 import { Breadcrumb, Button, Card, CheckField, ErrorNote, ICONS, IconButton, PageHead, SelectField, TextArea, TextField, buttonClass } from "@shp/ui";
+import { useEffect, useRef } from "react";
 import { data, Form, Link, redirect, useNavigation } from "react-router";
 import { z } from "zod";
-import { json, notFound, parseForm, required, text } from "../../src/form";
+import { json, notFound, parseForm, required, text, type FieldErrors } from "../../src/form";
 import { requireHost } from "../../src/host";
 import { DEFAULT_RULES, openSlots, Rules, slotsAsText } from "../../src/slots";
 import { deletePage, loadBusy, pageById, savePage, type BookingPageInput } from "../../src/store";
@@ -44,11 +45,11 @@ export async function action({ request, params, context: { env } }: Route.Action
     return redirect("/admin");
   }
   const form = parseForm(Submission, body);
-  if (!form.ok) return data({ error: form.error }, 400);
+  if (!form.ok) return data({ errors: form.errors }, 400);
   const { title, description, location, isOpen, slug, ...rules } = form.data;
   const id = isNew ? crypto.randomUUID() : params.id;
   const stored = await savePage(env.DB, host.id, id, { title, description, location, rules, slug: slug || crypto.randomUUID().slice(0, 8), isOpen: isOpen === "on" });
-  if (!stored) return data({ error: "そのリンクはもう使われています。別の文字にしてください。" }, 409);
+  if (!stored) return data({ errors: { slug: ["そのリンクはもう使われています。別の文字にしてください。"] } as FieldErrors }, 409);
   return redirect("/admin?saved");
 }
 
@@ -58,17 +59,23 @@ export default function EditPage({ loaderData: { page, freeText }, actionData, p
   const sending = useNavigation().state !== "idle";
   const isNew = params.id === "new";
   const title = isNew ? "予約ページ作成" : page.title;
+  const formRef = useRef<HTMLFormElement>(null);
+  useEffect(() => {
+    if (actionData) formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
+  }, [actionData]);
+  // The rules are picked from lists, so their errors have no field to stand under.
+  const { title: titleErrors, slug: slugErrors, location: locationErrors, description: descriptionErrors, ...others } = actionData?.errors ?? {};
   return (
     <>
       <Breadcrumb current={title}><Link to="/admin">予定</Link></Breadcrumb>
-      <Form method="post" className="stack" key={params.id}>
+      <Form method="post" className="stack" key={params.id} ref={formRef} noValidate>
         <PageHead title={title}>
           <div className="actions">
             {!isNew && <IconButton type="submit" form="delete" variant="danger" icon={ICONS.trash} label="予約ページを削除" name="intent" value="delete" />}
             <Button type="submit" variant="primary" disabled={sending}>{sending ? "保存しています…" : isNew ? "作成する" : "保存する"}</Button>
           </div>
         </PageHead>
-        <ErrorNote>{actionData?.error}</ErrorNote>
+        <ErrorNote>{Object.values(others)[0]?.[0]}</ErrorNote>
         {!isNew && (
           <Card title="相手に送る">
             <div className="actions">
@@ -79,10 +86,10 @@ export default function EditPage({ loaderData: { page, freeText }, actionData, p
           </Card>
         )}
         <div className="ui-card">
-          <TextField name="title" label="タイトル" required maxLength={80} defaultValue={page.title} placeholder="30分オンライン相談" />
-          <TextField name="location" label="場所・会議の URL（任意）" maxLength={300} defaultValue={page.location} placeholder="https://meet.google.com/…" />
-          <TextArea name="description" label="説明（任意）" rows={3} maxLength={1000} defaultValue={page.description} />
-          <TextField name="slug" label="リンク" prefix="/b/" maxLength={40} defaultValue={page.slug} placeholder="自動で決まります" autoCapitalize="none" />
+          <TextField name="title" label="タイトル" required maxLength={80} defaultValue={page.title} placeholder="30分オンライン相談" errors={titleErrors} />
+          <TextField name="location" label="場所・会議の URL（任意）" maxLength={300} defaultValue={page.location} placeholder="https://meet.google.com/…" errors={locationErrors} />
+          <TextArea name="description" label="説明（任意）" rows={3} maxLength={1000} defaultValue={page.description} errors={descriptionErrors} />
+          <TextField name="slug" label="リンク" prefix="/b/" maxLength={40} defaultValue={page.slug} placeholder="自動で決まります" autoCapitalize="none" errors={slugErrors} />
         </div>
         <Card title="受付時間" action={<CheckField label="予約を受け付ける" name="isOpen" defaultChecked={page.isOpen} />}>
           <HoursEditor initial={page.rules.hours} />
