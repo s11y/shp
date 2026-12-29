@@ -51,7 +51,7 @@ describe("connecting", () => {
     expect(setCookie).toMatch(/Path=\/admin\/calendars; HttpOnly; SameSite=Lax; Max-Age=600/);
     expect(await comeBack({ code: "good-code", state }, cookie)).toBe("/admin/calendars");
     expect(await account()).toMatchObject({ calendar_id: PRIMARY });
-    expect(await page()).toContain("接続を解除する");
+    expect(await page()).toContain("接続解除");
   });
 
   it("refuses an answer whose state is not the one it sent", async () => {
@@ -107,7 +107,7 @@ describe("connecting", () => {
     await connect();
     const before = await account();
     expect(await page("bob")).toContain("Google カレンダーとつなぐ");
-    expect(await page("bob")).not.toContain("接続を解除する");
+    expect(await page("bob")).not.toContain("接続解除");
     await post("/admin/calendars", { intent: "disconnect" }, await as("bob"));
     expect(await account()).toEqual(before);
     expect(google.revokedTokens).toEqual([]);

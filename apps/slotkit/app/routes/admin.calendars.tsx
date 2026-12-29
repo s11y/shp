@@ -119,7 +119,7 @@ function GoogleCard({ google: g, error }: { google: GoogleView; error: string | 
       hint={g.readError ? `${at(g.fetchedAt)} の予定で空きを計算しています` : `${at(g.fetchedAt)} 更新`}
       action={
         <Form method="post" onSubmit={(e) => { if (!confirm("Google カレンダーとの接続を解除しますか？ 書き込んだ予約は Google に残ります。")) e.preventDefault(); }}>
-          <Button type="submit" variant="danger" name="intent" value="disconnect">接続を解除する</Button>
+          <Button type="submit" variant="danger" name="intent" value="disconnect">接続解除</Button>
         </Form>
       }
     >
