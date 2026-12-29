@@ -1,4 +1,4 @@
-import { Badge, Breadcrumb, Button, Card, ErrorNote, ICONS, IconButton, Notice, PageHead, buttonClass } from "@shp/ui";
+import { Badge, Breadcrumb, Button, Card, ErrorNote, ICONS, IconButton, Notice, PageHead } from "@shp/ui";
 import { data, Form, Link, redirect, useNavigation } from "react-router";
 import { notFound } from "../../src/form";
 import { syncBookings } from "../../src/google-sync";
@@ -6,7 +6,7 @@ import { requireHost } from "../../src/host";
 import { overlaps } from "../../src/slots";
 import { book, bookingOfPoll, deletePoll, listAnswers, loadBusy, pollById } from "../../src/store";
 import { formatRange, MINUTE } from "../../src/time";
-import { CopyButton } from "../ui";
+import { ShareCard } from "../ui";
 import type { Route } from "./+types/admin.poll";
 
 async function ownPoll(env: Env, hostId: string, id: string) {
@@ -24,11 +24,11 @@ export async function loader({ request, params, context: { env } }: Route.Loader
   const score = (start: number) => answers.reduce((sum, a) => sum + { yes: 1, maybe: 0.5, no: 0 }[a.votes[start] ?? "no"], 0);
   const best = Math.max(...options.map((o) => score(o.start)));
   return {
-    id: poll.id,
     title: poll.title,
     answers,
     options: options.map((o) => ({ ...o, best: best > 0 && score(o.start) === best, conflict: !decided && busy.some((b) => overlaps(b, o)) })),
     decided: decided && { start: decided.start, end: decided.end },
+    url: new URL(`/p/${poll.id}`, request.url).href,
     message: `${poll.title}の日程について、ご都合を教えてください。\n${options.map((o) => `・${formatRange(o)}`).join("\n")}`,
   };
 }
@@ -67,13 +67,7 @@ export default function PollResult({ loaderData: p, actionData }: Route.Componen
           <IconButton type="submit" variant="danger" icon={ICONS.trash} label="日程調整を削除" name="intent" value="delete" />
         </Form>
       </PageHead>
-      <Card title="相手に送る">
-        <div className="actions">
-          <CopyButton label="リンクをコピー" path={`/p/${p.id}`} />
-          <CopyButton label="候補を文章でコピー" text={p.message} />
-          <a className={buttonClass()} href={`/p/${p.id}`} target="_blank" rel="noreferrer">相手の画面を見る</a>
-        </div>
-      </Card>
+      <ShareCard url={p.url} textTitle="候補の文章" text={p.message} />
       {p.decided && <div className="ui-card ticket"><span>この日時に決まりました</span><strong>{formatRange(p.decided)}</strong><span>同じリンクを開くと、決まった日時が見えます。通知は届かないので、相手に伝えてください。</span></div>}
       <ErrorNote>{actionData?.error}</ErrorNote>
       {p.answers.length === 0 && !p.decided && <Notice>まだ回答がありません。リンクを相手に送ってください。</Notice>}

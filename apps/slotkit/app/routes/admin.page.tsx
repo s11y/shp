@@ -1,4 +1,4 @@
-import { Breadcrumb, Button, Card, CheckField, ErrorNote, ICONS, IconButton, PageHead, SelectField, TextArea, TextField, buttonClass } from "@shp/ui";
+import { Breadcrumb, Button, Card, CheckField, ErrorNote, ICONS, IconButton, PageHead, SelectField, TextArea, TextField } from "@shp/ui";
 import { useEffect, useRef } from "react";
 import { data, Form, Link, redirect, useNavigation } from "react-router";
 import { z } from "zod";
@@ -7,18 +7,18 @@ import { requireHost } from "../../src/host";
 import { DEFAULT_RULES, openSlots, Rules, slotsAsText } from "../../src/slots";
 import { deletePage, loadBusy, pageById, savePage, type BookingPageInput } from "../../src/store";
 import { HoursEditor } from "../hours-editor";
-import { CopyButton } from "../ui";
+import { ShareCard } from "../ui";
 import type { Route } from "./+types/admin.page";
 
 const NEW: BookingPageInput = { slug: "", title: "", description: "", location: "", rules: DEFAULT_RULES, isOpen: true };
 
 export async function loader({ request, params, context: { env } }: Route.LoaderArgs) {
   const host = await requireHost(request, env);
-  if (params.id === "new") return { page: NEW, freeText: null };
+  if (params.id === "new") return { page: NEW, share: null };
   const page = (await pageById(env.DB, host.id, params.id)) ?? notFound();
   const now = Date.now();
   const slots = openSlots(page.rules, await loadBusy(env, host.id, now), now);
-  return { page, freeText: slotsAsText(slots, page.rules.durationMin) };
+  return { page, share: { url: new URL(`/b/${page.slug}`, request.url).href, text: slotsAsText(slots, page.rules.durationMin) } };
 }
 
 const Submission = z.object({
@@ -55,7 +55,7 @@ export async function action({ request, params, context: { env } }: Route.Action
 
 const options = (values: readonly (readonly [number, string])[]) => values.map(([value, label]) => <option key={value} value={value}>{label}</option>);
 
-export default function EditPage({ loaderData: { page, freeText }, actionData, params }: Route.ComponentProps) {
+export default function EditPage({ loaderData: { page, share }, actionData, params }: Route.ComponentProps) {
   const sending = useNavigation().state !== "idle";
   const isNew = params.id === "new";
   const title = isNew ? "予約ページ作成" : page.title;
@@ -76,15 +76,7 @@ export default function EditPage({ loaderData: { page, freeText }, actionData, p
           </div>
         </PageHead>
         <ErrorNote>{Object.values(others)[0]?.[0]}</ErrorNote>
-        {!isNew && (
-          <Card title="相手に送る">
-            <div className="actions">
-              <CopyButton label="リンクをコピー" path={`/b/${page.slug}`} />
-              {freeText && <CopyButton label="空き時間を文章でコピー" text={freeText} />}
-              <a className={buttonClass()} href={`/b/${page.slug}`} target="_blank" rel="noreferrer">相手の画面を見る</a>
-            </div>
-          </Card>
-        )}
+        {share && <ShareCard {...share} textTitle="空き時間の文章" />}
         <div className="ui-card">
           <TextField name="title" label="タイトル" required maxLength={80} defaultValue={page.title} placeholder="30分オンライン相談" errors={titleErrors} />
           <TextField name="location" label="場所・会議の URL（任意）" maxLength={300} defaultValue={page.location} placeholder="https://meet.google.com/…" errors={locationErrors} />
