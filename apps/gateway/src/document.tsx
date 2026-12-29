@@ -1,9 +1,13 @@
 import uiCss from "@shp/ui/ui.css";
 import { fontLinks } from "@shp/ui";
-import type { ReactElement, ReactNode } from "react";
+import type { Context } from "hono";
+import { createContext, useContext, type ReactElement, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
+import type { RouteEnv } from "./env.ts";
 import gatewayCss from "./gateway.css";
 import { passwordScript } from "./password-input.tsx";
+
+const TabTitle = createContext("shp");
 
 export function Document(props: { children: ReactNode }) {
   return (
@@ -12,7 +16,7 @@ export function Document(props: { children: ReactNode }) {
         <meta charSet="utf-8" />
         <meta name="viewport" content="width=device-width,initial-scale=1" />
         <meta name="robots" content="noindex" />
-        <title>shp</title>
+        <title>{useContext(TabTitle)}</title>
         {fontLinks.map((link) => <link key={link.href} {...link} />)}
         <style dangerouslySetInnerHTML={{ __html: uiCss + gatewayCss }} />
       </head>
@@ -24,4 +28,5 @@ export function Document(props: { children: ReactNode }) {
   );
 }
 
-export const renderPage = (page: ReactElement): string => `<!DOCTYPE html>${renderToStaticMarkup(page)}`;
+export const renderPage = (c: Context<RouteEnv>, page: ReactElement): string =>
+  `<!DOCTYPE html>${renderToStaticMarkup(<TabTitle value={c.get("tabTitle")}>{page}</TabTitle>)}`;

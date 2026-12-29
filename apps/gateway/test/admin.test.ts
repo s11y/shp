@@ -45,6 +45,15 @@ describe("ダッシュボード", () => {
     expect((await get("/_gateway/", cookie, GATEWAY)).status).toBe(200);
   });
 
+  it("タブ名は、アプリのホストではアプリの ID、ゲートウェイ自身のホストでは shp", async () => {
+    const title = async (path: string, cookie?: string, host?: string) => (await (await get(path, cookie, host)).text()).match(/<title>(.*?)<\/title>/)?.[1];
+    expect(await title("/_gateway/login")).toBe("alpha");
+    expect(await title("/_gateway/account", owner)).toBe("alpha");
+    expect(await title("/_gateway/login", undefined, GATEWAY)).toBe("shp");
+    const cookie = (await login(OWNER.email, OWNER.password, GATEWAY))!;
+    expect(await title("/_gateway/account", cookie, GATEWAY)).toBe("shp");
+  });
+
   it("役割を持たないユーザーは 403", async () => {
     await env.DB.prepare("DELETE FROM members WHERE role <> 'owner'").run();
     const c = await signedIn("x@example.com", "member");

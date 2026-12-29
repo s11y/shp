@@ -8,3 +8,6 @@ export type GatewayEnv = {
   /** Ed25519 private JWK as a JSON string. Signs the x-shp-identity token. */
   IDENTITY_PRIVATE_KEY: string;
 } & Record<string, unknown>;
+
+/** `tabTitle` names the browser tab of a gateway page after the host it is opened on. */
+export type RouteEnv = { Bindings: GatewayEnv; Variables: { tabTitle: string } };
