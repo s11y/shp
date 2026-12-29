@@ -74,7 +74,10 @@ describe("ページタイトル", () => {
     expect(html).toContain("<title>Hana のリンク集</title>");
     expect(html).toContain('<meta property="og:title" content="Hana のリンク集"/>');
     expect(html).toMatch(/<h1[^>]*>Hana<\/h1>/);
-    expect(await (await get("/admin", auth)).text()).toMatch(/<input[^>]*name="pageTitle"[^>]*value="Hana のリンク集"/);
+    const admin = await (await get("/admin", auth)).text();
+    expect(admin).toMatch(/<input[^>]*name="pageTitle"[^>]*value="Hana のリンク集"/);
+    // The admin's own tab does not take the public page's name.
+    expect(admin.match(/<title>.*?<\/title>/g)).toEqual(["<title>stagekit</title>"]);
   });
 
   it.each(["", "  "])("空（%j）に戻すと表示名を使う", async (pageTitle) => {
