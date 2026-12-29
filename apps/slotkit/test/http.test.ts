@@ -67,6 +67,22 @@ it("goes back to the list after saving a page, and stays when it cannot be saved
   expect(await refused.text()).toContain("そのリンクはもう使われています");
 });
 
+it("says what is wrong at each field of a page, in place of the browser", async () => {
+  const alice = await as("alice");
+  const path = await createPage();
+  const errorAt = (html: string, field: string) => html.match(new RegExp(`<p id="${field}-error"[^>]*>([^<]*)`))?.[1];
+  for (const at of ["/admin/pages/new", path]) {
+    expect(await (await get(at, alice)).text()).toMatch(/<form[^>]* noValidate=""/i);
+    const res = await post(at, { ...pageForm, title: " ", slug: "A!" }, alice);
+    expect(res.status).toBe(400);
+    const html = await res.text();
+    expect(errorAt(html, "title")).toBe("タイトルを入力してください");
+    expect(errorAt(html, "slug")).toContain("半角の英小文字");
+  }
+  const taken = await (await post("/admin/pages/new", pageForm, alice)).text();
+  expect(errorAt(taken, "slug")).toContain("もう使われています");
+});
+
 it("frees the time when the guest cancels", async () => {
   await createPage();
   const form = guest(TEN);
