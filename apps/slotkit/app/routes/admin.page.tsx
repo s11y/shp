@@ -97,13 +97,19 @@ export default function EditPage({ loaderData: { page, share, today }, actionDat
           <TextArea name="description" label="説明（任意）" rows={3} maxLength={1000} defaultValue={page.description} errors={descriptionErrors} />
           <TextField name="slug" label="リンク" prefix="/b/" maxLength={40} defaultValue={page.slug} placeholder="自動で決まります" autoCapitalize="none" errors={slugErrors} />
         </div>
+        <Card title="1回の予約">
+          <div className="settings">
+            <SelectField name="durationMin" label="長さ" defaultValue={page.rules.durationMin}>{options([[15, "15分"], [30, "30分"], [45, "45分"], [60, "60分"], [90, "90分"], [120, "120分"]])}</SelectField>
+            <SelectField name="bufferMin" label="前後に空ける時間" defaultValue={page.rules.bufferMin}>{options([[0, "なし"], [10, "10分"], [15, "15分"], [30, "30分"], [60, "60分"]])}</SelectField>
+          </div>
+        </Card>
         <Card title="受付時間" action={<CheckField label="予約を受け付ける" name="isOpen" defaultChecked={page.isOpen} />}>
           <HoursEditor initial={page.rules.hours} />
-          <DateRangeField names={{ start: "firstDay", end: "lastDay" }} label="受付期間" value={period} onChange={setPeriod} now={today} min={today} errors={firstDayErrors ?? lastDayErrors} />
-          <div className="grid">
-            <SelectField name="durationMin" label="1回の長さ" defaultValue={page.rules.durationMin}>{options([[15, "15分"], [30, "30分"], [45, "45分"], [60, "60分"], [90, "90分"], [120, "120分"]])}</SelectField>
-            <SelectField name="bufferMin" label="前後に空ける時間" defaultValue={page.rules.bufferMin}>{options([[0, "なし"], [10, "10分"], [15, "15分"], [30, "30分"], [60, "60分"]])}</SelectField>
-            <SelectField name="noticeHours" label="締め切り" defaultValue={page.rules.noticeHours}>{options([[0, "直前まで"], [1, "1時間前"], [4, "4時間前"], [24, "1日前"], [48, "2日前"], [72, "3日前"], [168, "1週間前"]])}</SelectField>
+        </Card>
+        <Card title="受付設定">
+          <div className="settings">
+            <DateRangeField names={{ start: "firstDay", end: "lastDay" }} label="受付期間" value={period} onChange={setPeriod} now={today} min={today} errors={firstDayErrors ?? lastDayErrors} />
+            <SelectField name="noticeHours" label="申し込みの締め切り" defaultValue={page.rules.noticeHours}>{options([[0, "直前まで"], [1, "1時間前"], [4, "4時間前"], [24, "1日前"], [48, "2日前"], [72, "3日前"], [168, "1週間前"]])}</SelectField>
             <SelectField name="skipAllDay" label="終日の予定がある日" defaultValue={page.rules.skipAllDay ? "on" : "off"}>
               <option value="off">受け付けない</option>
               <option value="on">受け付ける</option>
