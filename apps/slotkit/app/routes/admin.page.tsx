@@ -106,7 +106,7 @@ export default function EditPage({ loaderData: { page, share, today }, actionDat
         <Card title="受付時間" action={<CheckField label="予約を受け付ける" name="isOpen" defaultChecked={page.isOpen} />}>
           <HoursEditor initial={page.rules.hours} />
         </Card>
-        <Card title="受付の条件">
+        <Card title="受付設定">
           <div className="settings">
             <DateRangeField names={{ start: "firstDay", end: "lastDay" }} label="受付期間" value={period} onChange={setPeriod} now={today} min={today} errors={firstDayErrors ?? lastDayErrors} />
             <SelectField name="noticeHours" label="申し込みの締め切り" defaultValue={page.rules.noticeHours}>{options([[0, "直前まで"], [1, "1時間前"], [4, "4時間前"], [24, "1日前"], [48, "2日前"], [72, "3日前"], [168, "1週間前"]])}</SelectField>
