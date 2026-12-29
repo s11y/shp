@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { defineApp, matchesAny, parseManifest, resourceName, workerName } from "../src/index.ts";
 
-const valid = { id: "stagekit", name: "Stagekit", resources: { d1: ["DB"], r2: ["MEDIA"] }, protected: ["/admin/**"] };
+const valid = { id: "stagekit", name: "stagekit", resources: { d1: ["DB"], r2: ["MEDIA"] }, protected: ["/admin/**"] };
 
 describe("manifest", () => {
   it("accepts a valid manifest and defaults access to admins", () => {

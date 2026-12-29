@@ -24,7 +24,7 @@ export function DashboardPage(props: { operator: Operator; apps: InstalledApp[] 
           <Rows>
             {props.apps.map((app) => (
               <Row key={app.id} wrap>
-                <RowMain title={app.name} sub={app.id}>
+                <RowMain title={app.name} sub={app.name !== app.id && app.id}>
                   <span className="links">{app.hosts.map((host) => <a key={host.hostname} href={host.url}>{host.hostname}</a>)}</span>
                 </RowMain>
                 <Badge>v{app.version}</Badge>

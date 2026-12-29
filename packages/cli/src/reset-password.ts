@@ -1,5 +1,5 @@
 // `shp reset-password <email>`: issues a new one-time password for an operator who cannot log in,
-// for example the owner right after the move from the old Stagekit. It ends that operator's sessions.
+// for example the owner right after the move from the old stagekit. It ends that operator's sessions.
 import { randomBytes } from "node:crypto";
 import { hashPassword } from "better-auth/crypto";
 import { d1Execute, sqlString } from "./cloud.ts";

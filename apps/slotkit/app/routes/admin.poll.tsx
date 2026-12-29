@@ -48,7 +48,7 @@ export async function action({ request, params, context: { env, ctx } }: Route.A
     start, end: start + poll.durationMin * MINUTE, guestName: "", guestEmail: "", note: "",
   });
   if (booked) ctx.waitUntil(syncBookings(env, host.id));
-  return booked ? null : data({ error: "この時間には、Slotkit で決まった別の予定があります。先にそちらを取り消してください。" }, 409);
+  return booked ? null : data({ error: "この時間には、slotkit で決まった別の予定があります。先にそちらを取り消してください。" }, 409);
 }
 
 // A refused action means that this data is out of date, and React Router does not reload it after a 4xx by default.

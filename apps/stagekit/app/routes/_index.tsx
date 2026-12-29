@@ -30,7 +30,7 @@ export async function loader({ request, context }: Route.LoaderArgs) {
     sections: withExternalLinks(shownSections(sections, wallClock(now, timeZone)), openerFor(request.headers.get("user-agent") ?? "")),
     theme: theme ? { themeKey: theme.themeKey, settings: theme.settings } : DEFAULT_THEME,
     meta: buildMeta({
-      studioName: studio?.name ?? "Stagekit",
+      studioName: studio?.name ?? "stagekit",
       pageTitle: page?.title ?? "",
       sections,
       origin: new URL(request.url).origin,

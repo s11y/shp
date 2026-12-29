@@ -1,4 +1,4 @@
-/* What only Slotkit has. The rest is @shp/ui. */
+/* What only slotkit has. The rest is @shp/ui. */
 @import "@shp/ui/ui.css";
 
 .stack { display: grid; gap: 16px; }

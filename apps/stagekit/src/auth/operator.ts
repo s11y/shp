@@ -6,7 +6,7 @@ import { can, type Permission } from "../domain/member";
 export type Operator = { id: string; name: string; email: string; role: Role; studioId: string };
 
 // The gateway signs the operator's identity for this app only. Anything else, including a missing
-// header, is a 401: Stagekit has no login of its own.
+// header, is a 401: stagekit has no login of its own.
 export async function requireOperator(request: Request, env: Env): Promise<Operator> {
   const result = await verifyIdentity(request, {
     publicKeys: JSON.parse(env.SHP_IDENTITY_PUBLIC_KEYS),

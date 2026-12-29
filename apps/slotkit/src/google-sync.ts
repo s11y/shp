@@ -1,10 +1,10 @@
-// What Slotkit keeps about a host's Google account, and when it talks to Google.
+// What slotkit keeps about a host's Google account, and when it talks to Google.
 import { z } from "zod";
 import { bookingEvent } from "./calendar-event";
 import { accessToken, busyEvents, deleteEvent, exchangeCode, freeBusy, GoogleError, insertEvent, listCalendars, revoke, SCOPES, type GoogleClient } from "./google";
 import { Busy, DAY, type BusyTime, type Interval } from "./time";
 
-/** Null unless the person who deployed Slotkit set both values. Without them there is no Google feature. */
+/** Null unless the person who deployed slotkit set both values. Without them there is no Google feature. */
 export const googleClient = (env: Env): GoogleClient | null =>
   env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET ? { id: env.GOOGLE_CLIENT_ID, secret: env.GOOGLE_CLIENT_SECRET } : null;
 
@@ -44,7 +44,7 @@ async function readBusy(token: string, ids: string[], now: number): Promise<Busy
   const window = { start: now - DAY, end: now + 70 * DAY };
   const own = new Set(["primary"]);
   if (ids.some((id) => id !== "primary")) for (const c of await listCalendars(token)) if (c.owned) own.add(c.id);
-  // Slotkit may not list the events of a calendar that someone else owns, so nothing there is marked as all-day.
+  // slotkit may not list the events of a calendar that someone else owns, so nothing there is marked as all-day.
   const others = ids.filter((id) => !own.has(id));
   const busy = await Promise.all([others.length ? freeBusy(token, others, window) : [], ...ids.filter((id) => own.has(id)).map((id) => busyEvents(token, id, window))]);
   return busy.flat();

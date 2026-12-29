@@ -54,8 +54,8 @@ export function writeCalendar(events: readonly CalendarEvent[], now: number): st
   const utc = (at: number) => ICAL.Time.fromJSDate(new Date(at), true);
   const calendar = new ICAL.Component("vcalendar");
   calendar.addPropertyWithValue("version", "2.0");
-  calendar.addPropertyWithValue("prodid", "-//Slotkit//JA");
-  calendar.addPropertyWithValue("x-wr-calname", "Slotkit");
+  calendar.addPropertyWithValue("prodid", "-//slotkit//JA");
+  calendar.addPropertyWithValue("x-wr-calname", "slotkit");
   for (const e of events) {
     const event = new ICAL.Component("vevent");
     event.addPropertyWithValue("uid", `${e.id}@slotkit`);

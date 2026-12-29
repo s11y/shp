@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 
 const root = path.join(import.meta.dirname, "../../..");
 const files = globSync(["apps/*/{app,src}/**/*.{tsx,css}"], { cwd: root }).filter(
-  // What Stagekit's visitors see has the look of the theme they are given.
+  // What stagekit's visitors see has the look of the theme they are given.
   (file) => !/^apps\/stagekit\/app\/(themes|storefront)\/|^apps\/stagekit\/app\/routes\/(?!admin)/.test(file),
 );
 
@@ -33,7 +33,7 @@ const RULES: Rule[] = [
     name: "color",
     files: /\.(tsx|css)$/,
     pattern: /#(?:111111|111|333333|333|555555|555|666666|666|b3b3b3|d4d4d4|e5e5e5|eeeeee|eee|f5f5f5|fafafa|b42a16|c2341f|f0c4bd|fdf1ee|fdf1ef|8a5300)\b|-(?:gray|red|zinc|neutral)-\d{2,3}\b/i,
-    fix: "Use the token: var(--ui-…) in CSS, or bg-ink, text-soft and the like in Stagekit. See packages/ui/src/ui.css.",
+    fix: "Use the token: var(--ui-…) in CSS, or bg-ink, text-soft and the like in stagekit. See packages/ui/src/ui.css.",
   },
 ];
 

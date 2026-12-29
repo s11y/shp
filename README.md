@@ -1,4 +1,4 @@
-# Stagekit
+# stagekit
 
 Cloudflare Workers の上で動く、OSS のリンクまとめサイト（link-in-bio）です。データは D1、画像は R2 に置きます。
 
@@ -6,7 +6,7 @@ Cloudflare Workers の上で動く、OSS のリンクまとめサイト（link-i
 
 ## 公開までの手順
 
-Stagekit は shp ゲートウェイの下で動くアプリです。ドメインが無くても `workers.dev` で公開できます。
+stagekit は shp ゲートウェイの下で動くアプリです。ドメインが無くても `workers.dev` で公開できます。
 
 用意するものは、Cloudflare アカウント、Git、Node.js 26 以上、pnpm です。先に Cloudflare のダッシュボードで R2 を有効にし、workers.dev のサブドメインを登録してください。無料プランではログインに失敗することがあるため、Workers Paid（月 5 ドルから）を勧めます。
 
@@ -23,7 +23,7 @@ Stagekit は shp ゲートウェイの下で動くアプリです。ドメイン
 
 ## 開発
 
-ゲートウェイと Stagekit を手元の `wrangler dev` で動かします。
+ゲートウェイと stagekit を手元の `wrangler dev` で動かします。
 
 ```sh
 pnpm install
@@ -32,7 +32,7 @@ pnpm --filter @stagekit/web local
 ```
 
 1. `local:setup` は開発用の鍵と secret を `apps/stagekit/dev/.dev.vars` に作り、手元の D1 にマイグレーションと初期データを入れます。何度実行しても同じ状態になります。
-2. `local` は Stagekit をビルドし、ゲートウェイと一緒に起動します。
+2. `local` は stagekit をビルドし、ゲートウェイと一緒に起動します。
 3. `local:setup` が最後に表示する `http://stagekit.apps.localhost:8787/_gateway/setup?token=…` を開き、管理者を作ります。
 4. 公開ページは `http://stagekit.apps.localhost:8787/`、管理画面は `/admin` です。
 
@@ -42,7 +42,7 @@ pnpm --filter @stagekit/web local
 
 ## ほかのアプリ
 
-同じゲートウェイの下で、日程調整アプリ [Slotkit](apps/slotkit/README.md) も動きます。
+同じゲートウェイの下で、日程調整アプリ [slotkit](apps/slotkit/README.md) も動きます。
 
 ## ライセンス
 

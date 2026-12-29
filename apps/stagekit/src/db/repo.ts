@@ -147,7 +147,7 @@ export function deriveHandle(name: string): string {
   return slug || "studio";
 }
 
-// Stagekit has one studio. The first operator to open /admin creates it, with an empty home page
+// stagekit has one studio. The first operator to open /admin creates it, with an empty home page
 // and the default theme. Every statement inserts only while the studios table is empty (the studio)
 // or while this call's studio row exists (the rest), and D1 runs a batch as one transaction, so
 // concurrent first visits create exactly one studio. Returns the id of the studio that exists.

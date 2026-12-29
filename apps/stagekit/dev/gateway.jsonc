@@ -1,4 +1,4 @@
-// Local dev: the gateway with Stagekit bound as APP_STAGEKIT. Seed with dev/seed.sql.
+// Local dev: the gateway with stagekit bound as APP_STAGEKIT. Seed with dev/seed.sql.
 {
   "name": "shp-gateway",
   "main": "../../gateway/src/index.ts",

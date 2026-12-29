@@ -1,6 +1,6 @@
 # 公開ページに独自ドメインを付ける
 
-Stagekit の公開ページを `https://links.example.com` のような自分のドメインで開けるようにする手順です。先に「[デプロイ手順書](deploy.md)」で Stagekit を公開しておいてください。
+stagekit の公開ページを `https://links.example.com` のような自分のドメインで開けるようにする手順です。先に「[デプロイ手順書](deploy.md)」で stagekit を公開しておいてください。
 
 ドメインの状況に合わせて、始めるところを選びます。
 

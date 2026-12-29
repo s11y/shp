@@ -18,7 +18,7 @@ const NAV: { to: string; label: string; end: boolean; icon: string; adminOnly?: 
 export default function Admin({ loaderData }: Route.ComponentProps) {
   return (
     <AdminShell
-      brand={<Link to="/admin" className={BRAND_LINK}><Brand name="Slotkit" /></Link>}
+      brand={<Link to="/admin" className={BRAND_LINK}><Brand name="slotkit" /></Link>}
       operator={loaderData}
       nav={NAV.filter((item) => !item.adminOnly || loaderData.isAdmin).map((item) => (
         <NavLink key={item.to} to={item.to} end={item.end} className={NAV_ITEM}>
