@@ -13,11 +13,14 @@ export const json = <T extends z.ZodType>(schema: T) =>
     }
   }).pipe(schema);
 
-export type Parsed<T> = { ok: true; data: T } | { ok: false; error: string };
+/** What is wrong, by the name of the field. */
+export type FieldErrors = Record<string, string[] | undefined>;
+export type Parsed<T> = { ok: true; data: T } | { ok: false; error: string; errors: FieldErrors };
 
 export function parseForm<T extends z.ZodType>(schema: T, form: FormData): Parsed<z.infer<T>> {
   const result = schema.safeParse(Object.fromEntries(form));
-  return result.success ? { ok: true, data: result.data } : { ok: false, error: result.error.issues[0]!.message };
+  if (result.success) return { ok: true, data: result.data };
+  return { ok: false, error: result.error.issues[0]!.message, errors: z.flattenError(result.error).fieldErrors };
 }
 
 export function notFound(): never {

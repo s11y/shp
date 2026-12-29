@@ -3,6 +3,8 @@ import { must, parseJsonOutput, type Runner } from "./runner.ts";
 
 export const GATEWAY_DB = "shp-gateway";
 export const GATEWAY_WORKER = "shp-gateway";
+/** The first label of the gateway's host. AppId reserves it, so no app can have it. */
+export const GATEWAY_LABEL = "gateway";
 
 export type D1 = { name: string; uuid: string };
 export type Kv = { id: string; title: string };

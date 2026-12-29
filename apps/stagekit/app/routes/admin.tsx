@@ -9,9 +9,9 @@ export const links = adminLinks;
 
 export async function loader({ request, context }: Route.LoaderArgs) {
   const env = context.cloudflare.env;
-  const { studioId, name, email } = await requireOperator(request, env);
+  const { studioId, email } = await requireOperator(request, env);
   const studio = await env.DB.prepare("SELECT name FROM studios WHERE id = ?").bind(studioId).first<{ name: string }>();
-  return { studioName: studio?.name ?? "", operator: { name, email } };
+  return { studioName: studio?.name ?? "", operator: { email } };
 }
 
 const NAV = [
@@ -45,6 +45,7 @@ export default function AdminLayout({ loaderData }: Route.ComponentProps) {
         </>
       }
     >
+      <title>stagekit</title>
       <FlashProvider>
         <Outlet />
       </FlashProvider>

@@ -20,7 +20,7 @@
 
 For an account with no domain. `workers.dev` hostnames cannot be routed to another Worker, so:
 
-- the gateway deploys as `shp-gateway` with `workers_dev: true`, no routes, and `GATEWAY_HOST = shp-gateway.<subdomain>.workers.dev`;
+- the gateway deploys as `shp-gateway` with `workers_dev: true`, no routes, and `GATEWAY_HOST = gateway.<subdomain>.workers.dev`. That URL is an entry Worker named `gateway`, like the ones for apps below. `shp-gateway.<subdomain>.workers.dev` redirects to it (`GATEWAY_OLD_HOST`). If the account already has a Worker `gateway` that shp did not create, the command stops before it deploys the gateway. The `settings` row `gateway_entry` records that the Worker is ours;
 - each app `<id>` gets, besides its app Worker `shp-<id>` (`workers_dev: false`), an entry Worker named `<id>` (`workers_dev: true`) whose whole code is `env.GATEWAY.fetch(request)` (`src/entry-worker.ts`; `GATEWAY` is a service binding to `shp-gateway`). The request goes through unchanged, so the gateway sees the Host `<id>.<subdomain>.workers.dev` and finds the app in `app_hosts` (kind `subdomain`). Checked with a local multi-config `wrangler dev` (entry -> gateway -> app all saw the same Host);
 - install order: app Worker, registry rows and gateway (service bindings), then the entry Worker. `shp delete` removes the entry Worker first;
 - the subdomain is read from the URL `wrangler deploy` prints (wrangler has no command that shows it): the first `setup --workers-dev` deploys the gateway once to learn it, then deploys again with `GATEWAY_HOST`. `--subdomain` skips the first deploy. The account must already have a workers.dev subdomain registered;

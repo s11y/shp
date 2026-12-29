@@ -24,6 +24,7 @@ export default defineConfig(async () => {
             BETTER_AUTH_SECRET: "test-secret-test-secret-test-secret-0000",
             SETUP_TOKEN: "test-setup-token",
             GATEWAY_HOST: "gateway.apps.test",
+            GATEWAY_OLD_HOST: "old-gateway.apps.test",
             IDENTITY_PRIVATE_KEY: JSON.stringify(keys.privateKey),
             IDENTITY_PUBLIC_KEY: JSON.stringify(keys.publicKey),
           },

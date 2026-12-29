@@ -14,7 +14,7 @@ const NAV: { section: Section; href: string; label: string; icon: string; manage
 
 export function AdminLayout(props: { title: string; section: Section; operator: Operator; children: ReactNode }) {
   return (
-    <Document title={`${props.title} | shp`}>
+    <Document>
       <AdminShell
         brand={<a href="/_gateway/" className={BRAND_LINK}><Brand name="shp" /></a>}
         operator={props.operator}

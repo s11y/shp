@@ -74,7 +74,10 @@ describe("ページタイトル", () => {
     expect(html).toContain("<title>Hana のリンク集</title>");
     expect(html).toContain('<meta property="og:title" content="Hana のリンク集"/>');
     expect(html).toMatch(/<h1[^>]*>Hana<\/h1>/);
-    expect(await (await get("/admin", auth)).text()).toMatch(/<input[^>]*name="pageTitle"[^>]*value="Hana のリンク集"/);
+    const admin = await (await get("/admin", auth)).text();
+    expect(admin).toMatch(/<input[^>]*name="pageTitle"[^>]*value="Hana のリンク集"/);
+    // The admin's own tab does not take the public page's name.
+    expect(admin.match(/<title>.*?<\/title>/g)).toEqual(["<title>stagekit</title>"]);
   });
 
   it.each(["", "  "])("空（%j）に戻すと表示名を使う", async (pageTitle) => {
@@ -561,12 +564,11 @@ describe("本人情報", () => {
     expect((await get("/admin", await identityHeaders("owner", { aud: "other-app" }))).status).toBe(401);
   });
 
-  it("owner・admin・member のどれでも管理画面を開け、操作者の名前とメールが出る", async () => {
+  it("owner・admin・member のどれでも管理画面を開け、操作者のメールアドレスが出る", async () => {
     for (const role of ["owner", "admin", "member"] as const) {
       const res = await get("/admin", await identityHeaders(role));
       expect(res.status).toBe(200);
       const html = await res.text();
-      expect(html).toContain(`Test ${role}`);
       expect(html).toContain(`${role}@example.com`);
     }
   });
@@ -575,6 +577,9 @@ describe("本人情報", () => {
     const html = await (await get("/admin", auth)).text();
     expect(html).toContain('href="/_gateway/account"');
     expect(html).toMatch(/<form[^>]*method="post"[^>]*action="\/_gateway\/logout"|<form[^>]*action="\/_gateway\/logout"[^>]*method="post"/);
+    // Logging out is in the menu that the operator's own name opens.
+    const menu = html.match(/<button[^>]*popoverTarget="([^"]+)"[^>]*>(?:(?!<\/button>).)*@example\.com/i)![1];
+    expect(html).toMatch(new RegExp(`id="${menu}"[^>]*popover="auto"[^>]*><form[^>]*action="/_gateway/logout"`));
     expect(html).not.toContain("/admin/users");
     expect(html).not.toContain("/admin/account");
   });
