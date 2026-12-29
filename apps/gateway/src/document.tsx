@@ -29,4 +29,4 @@ export function Document(props: { children: ReactNode }) {
 }
 
 export const renderPage = (c: Context<RouteEnv>, page: ReactElement): string =>
-  `<!DOCTYPE html>${renderToStaticMarkup(<TabTitle value={c.get("tabTitle")}>{page}</TabTitle>)}`;
+  `<!DOCTYPE html>${renderToStaticMarkup(<TabTitle value={c.get("appId") ?? "shp"}>{page}</TabTitle>)}`;

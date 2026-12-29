@@ -2,7 +2,8 @@
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { bindingName, type AppManifest } from "@shp/app-sdk";
-import { d1Execute, GATEWAY_DB, GATEWAY_WORKER, sqlString } from "./cloud.ts";
+import { d1Execute, GATEWAY_DB, GATEWAY_LABEL, GATEWAY_WORKER, secretNames, sqlString } from "./cloud.ts";
+import { deployEntryWorker, writeEntryWorker } from "./entry-worker.ts";
 import { parseJsonc } from "./jsonc.ts";
 import { must, type Runner } from "./runner.ts";
 import type { State } from "./state.ts";
@@ -13,11 +14,11 @@ export const gatewayConfigPath = (home: string): string => path.join(home, "gate
 
 export type GatewayPaths = { home: string; gatewaySrcDir: string };
 
-/** The gateway's own host: `gateway.<domain>`, or `shp-gateway.<subdomain>.workers.dev` without a domain. */
-export const gatewayHostname = (state: State): string => (state.mode === "domain" ? `gateway.${state.domain}` : `${GATEWAY_WORKER}.${state.workersSubdomain}.workers.dev`);
-
 /** `<id>.<domain>`, or `<id>.<subdomain>.workers.dev` (the entry Worker `<id>` answers there). */
 export const appHostname = (id: string, state: State): string => (state.mode === "domain" ? `${id}.${state.domain}` : `${id}.${state.workersSubdomain}.workers.dev`);
+
+/** The gateway's own host. */
+export const gatewayHostname = (state: State): string => appHostname(GATEWAY_LABEL, state);
 
 /** Placeholder used only for the first gateway deploy, which has to run before the real subdomain is known. */
 export const UNKNOWN_SUBDOMAIN = "unknown";
@@ -54,7 +55,12 @@ export function writeGatewayConfig(p: GatewayPaths, state: State, apps: Installe
       ...(state.mode === "domain" ? [{ pattern: `*.${state.domain}/*`, zone_name: state.zone }] : []),
       ...[...new Set(customHosts)].sort().map((pattern) => ({ pattern, custom_domain: true })),
     ],
-    vars: { ...rest.vars, GATEWAY_HOST: gatewayHostname(state) },
+    vars: {
+      ...rest.vars,
+      GATEWAY_HOST: gatewayHostname(state),
+      // The Worker's own URL, which was the gateway's host before it had an entry Worker.
+      ...(state.mode === "workers-dev" ? { GATEWAY_OLD_HOST: appHostname(GATEWAY_WORKER, state) } : {}),
+    },
   };
   mkdirSync(path.dirname(file), { recursive: true });
   writeFileSync(file, `${JSON.stringify(config, null, 2)}\n`);
@@ -92,13 +98,25 @@ export const addCustomHost = (r: Runner, config: string, hostname: string, appId
 export const removeCustomHost = (r: Runner, config: string, hostname: string): void =>
   void d1Execute(r, config, `DELETE FROM app_hosts WHERE hostname = ${sqlString(hostname)} AND kind = 'custom'`);
 
+/** Refuses to replace a Worker `gateway` that shp did not create. */
+function claimGatewayEntry(r: Runner, p: GatewayPaths, config: string): void {
+  if (d1Execute(r, config, "SELECT 1 FROM settings WHERE key = 'gateway_entry'").length) return;
+  if (secretNames(r, writeEntryWorker(p.home, GATEWAY_LABEL)) !== null) {
+    throw new Error(`This account already has a Worker named "${GATEWAY_LABEL}", which shp did not create and needs for the gateway's URL. The gateway was not deployed. Rename or delete that Worker, then run this again.`);
+  }
+  d1Execute(r, config, "INSERT INTO settings (key, value) VALUES ('gateway_entry', 'true')");
+}
+
 /** Migrate the gateway's D1, which the code deployed here expects, rebuild its service bindings and custom-domain routes from the registry, then deploy. `extraHosts` are routes to add before their registry row exists. */
 export function syncGateway(r: Runner, p: GatewayPaths, state: State, log: (m: string) => void, extraHosts: string[] = []): void {
   const probe = writeGatewayConfig(p, state, []);
   must(r, ["d1", "migrations", "apply", GATEWAY_DB, "--remote", "-c", probe]);
+  const hasEntry = state.mode === "workers-dev" && state.workersSubdomain !== UNKNOWN_SUBDOMAIN;
+  if (hasEntry) claimGatewayEntry(r, p, probe);
   const apps = listApps(r, probe);
   const hosts = [...listCustomHosts(r, probe).map((h) => h.hostname), ...extraHosts];
   const config = writeGatewayConfig(p, state, apps, hosts);
   must(r, ["deploy", "-c", config]);
   log(`Deployed the gateway with ${apps.length} app binding(s): ${apps.map((a) => bindingName(a.id)).join(", ") || "none"}; ${new Set(hosts).size} custom domain(s).`);
+  if (hasEntry) deployEntryWorker(r, p.home, GATEWAY_LABEL, log);
 }

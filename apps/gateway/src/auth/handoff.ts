@@ -13,7 +13,7 @@ function randomToken(): string {
   return btoa(String.fromCharCode(...bytes)).replaceAll("+", "-").replaceAll("/", "_").replaceAll("=", "");
 }
 
-/** Stores a one-time token for `userId` to open `hostname` (an app host) and returns the raw token. */
+/** Stores a one-time token for `userId` to open `hostname` and returns the raw token. `appId` is the app at either end: the one being opened, or the one being left for the gateway. */
 export async function issueHandoff(db: D1Database, input: { userId: string; appId: string; hostname: string }): Promise<string> {
   const now = Math.floor(Date.now() / 1000);
   const token = randomToken();

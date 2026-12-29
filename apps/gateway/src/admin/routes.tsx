@@ -3,6 +3,7 @@ import { Hono } from "hono";
 import type { Context } from "hono";
 import { createAuth } from "../auth/auth.ts";
 import { actorOf, deleteMember, issueMember, listMembers, resetPassword, updateMember, updateOwnProfile, type MemberInput, type MemberResult } from "../auth/members.ts";
+import { issueHandoff } from "../auth/handoff.ts";
 import { getSession, type Operator } from "../auth/session.ts";
 import { appHosts, apps } from "../db/schema.ts";
 import { parseManifest } from "@shp/app-sdk";
@@ -16,9 +17,26 @@ type Ctx = Context<RouteEnv>;
 
 const originOf = (c: Ctx) => new URL(c.req.url).origin;
 
-// An operator, or the response that stops the request: sign-in redirect / 401, then 403.
+// These screens live on the gateway's host. Opened on an app's host, the browser goes there and takes its sign-in along.
+async function toGatewayHost(c: Ctx, appId: string, gatewayHost: string): Promise<Response> {
+  const target = new URL(c.req.url);
+  target.hostname = gatewayHost;
+  target.search = "";
+  const session = await getSession(createAuth(c.env, originOf(c)), c.env.DB, c.req.raw.headers);
+  if (session?.membership) {
+    const token = await issueHandoff(c.env.DB, { userId: session.id, appId, hostname: gatewayHost.toLowerCase() });
+    target.search = new URLSearchParams({ token, next: target.pathname }).toString();
+    target.pathname = "/_gateway/sso";
+  }
+  c.header("cache-control", "no-store");
+  return c.redirect(target.href, 303);
+}
+
+// An operator, or the response that stops the request: the gateway's host, sign-in redirect / 401, then 403.
 async function authorize(c: Ctx, allowed: (role: MemberRole) => boolean = () => true): Promise<Operator | Response> {
   const get = c.req.method === "GET";
+  const appId = c.get("appId");
+  if (appId !== null && c.env.GATEWAY_HOST) return get ? toGatewayHost(c, appId, c.env.GATEWAY_HOST) : c.text("Not found", 404);
   if (!get && !sameOrigin(c.req.header("origin"), originOf(c))) return c.text("Forbidden", 403);
   const session = await getSession(createAuth(c.env, originOf(c)), c.env.DB, c.req.raw.headers);
   if (!session) return get ? c.redirect("/_gateway/login") : c.text("Unauthorized", 401);

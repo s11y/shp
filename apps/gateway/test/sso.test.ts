@@ -119,9 +119,8 @@ describe("ダッシュボードから管理画面へ", () => {
     expect(res.headers.get("location")).toBe("/_gateway/login?next=%2F_gateway%2Fopen%2Falpha");
   });
 
-  it("open はゲートウェイのホスト以外では 404、sso はゲートウェイのホストでは 404", async () => {
+  it("open はゲートウェイのホスト以外では 404", async () => {
     expect((await get("/_gateway/open/alpha", ownerCookie, "a.apps.test")).status).toBe(404);
-    expect((await get("/_gateway/sso?token=x", ownerCookie, GATEWAY)).status).toBe(404);
   });
 
   it("Better Auth の HTTP からは handoff-session を呼べない", async () => {

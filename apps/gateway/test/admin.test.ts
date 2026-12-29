@@ -3,9 +3,14 @@ import { env } from "cloudflare:workers";
 import { beforeEach, describe, expect, it } from "vitest";
 import { issueMember } from "../src/auth/members.ts";
 import type { AppRole, MemberRole } from "../src/domain/member.ts";
-import { base, get, login, OWNER, ownerCount, post, resetDb, setupOwner, userId } from "./helpers";
+import * as helpers from "./helpers";
+import { cookieOf, count, HOST, OWNER, ownerCount, resetDb, setupOwner, userId } from "./helpers";
 
 const GATEWAY = "gateway.apps.test";
+const base = `https://${GATEWAY}`;
+const get = (path: string, cookie?: string, host = GATEWAY) => helpers.get(path, cookie, host);
+const post = (path: string, fields: Record<string, string>, cookie?: string, host = GATEWAY) => helpers.post(path, fields, cookie, host);
+const login = (email: string, password: string, host = GATEWAY) => helpers.login(email, password, host);
 
 async function signedIn(email: string, role: MemberRole, apps: Record<string, AppRole> = {}) {
   const r = await issueMember(env, base, { name: email, email, role, apps });
@@ -39,19 +44,11 @@ describe("ダッシュボード", () => {
     expect(html).toContain('href="https://hana.example/"');
   });
 
-  it("ゲートウェイ自身のホストでも開ける", async () => {
-    expect((await get("/_gateway/", undefined, GATEWAY)).status).toBe(302);
-    const cookie = (await login(OWNER.email, OWNER.password, GATEWAY))!;
-    expect((await get("/_gateway/", cookie, GATEWAY)).status).toBe(200);
-  });
-
   it("タブ名は、アプリのホストではアプリの ID、ゲートウェイ自身のホストでは shp", async () => {
     const title = async (path: string, cookie?: string, host?: string) => (await (await get(path, cookie, host)).text()).match(/<title>(.*?)<\/title>/)?.[1];
-    expect(await title("/_gateway/login")).toBe("alpha");
-    expect(await title("/_gateway/account", owner)).toBe("alpha");
-    expect(await title("/_gateway/login", undefined, GATEWAY)).toBe("shp");
-    const cookie = (await login(OWNER.email, OWNER.password, GATEWAY))!;
-    expect(await title("/_gateway/account", cookie, GATEWAY)).toBe("shp");
+    expect(await title("/_gateway/login", undefined, HOST)).toBe("alpha");
+    expect(await title("/_gateway/login")).toBe("shp");
+    expect(await title("/_gateway/account", owner)).toBe("shp");
   });
 
   it("役割を持たないユーザーは 403", async () => {
@@ -242,5 +239,81 @@ describe("アカウント", () => {
 
   it("ログインしていなければログイン画面へ送る", async () => {
     expect((await get("/_gateway/account")).headers.get("location")).toBe("/_gateway/login");
+  });
+});
+
+describe("アプリのホストで開いた管理画面", () => {
+  const follow = (res: Response, cookie?: string) => {
+    const url = new URL(res.headers.get("location")!);
+    return get(`${url.pathname}${url.search}`, cookie, url.host);
+  };
+  let onApp = "";
+  beforeEach(async () => {
+    await env.DB.prepare("DELETE FROM handoff_tokens").run();
+    onApp = (await login(OWNER.email, OWNER.password, HOST))!;
+  });
+
+  it.each(["/_gateway/", "/_gateway/members", "/_gateway/account"])("%s はゲートウェイのホストへ移り、ログインし直さずに開ける", async (path) => {
+    const moved = await get(path, onApp, HOST);
+    expect(moved.status).toBe(303);
+    expect(moved.headers.get("cache-control")).toBe("no-store");
+    expect(new URL(moved.headers.get("location")!).host).toBe(GATEWAY);
+    const arrived = await follow(moved);
+    expect(arrived.headers.get("location")).toBe(path);
+    expect((await get(path, cookieOf(arrived))).status).toBe(200);
+    expect((await follow(moved)).headers.get("set-cookie")).toBeNull(); // 2 回目は使えない
+  });
+
+  it("ログインしていなければトークンを作らず、ゲートウェイのホストの同じ画面へ送る", async () => {
+    const res = await get("/_gateway/account?x=1", undefined, HOST);
+    expect(res.headers.get("location")).toBe(`${base}/_gateway/account`);
+    expect(await count("handoff_tokens")).toBe(0);
+  });
+
+  it("members を開けない人は、移った先でも 403", async () => {
+    const r = await issueMember(env, base, { name: "m", email: "m@example.com", role: "member", apps: {} });
+    const arrived = await follow(await get("/_gateway/members", (await login("m@example.com", r.password!, HOST))!, HOST));
+    expect((await get("/_gateway/members", cookieOf(arrived))).status).toBe(403);
+  });
+
+  it("トークンを作ったあとで役割を外された人は、ログインできない", async () => {
+    const r = await issueMember(env, base, { name: "m", email: "m@example.com", role: "member", apps: {} });
+    const moved = await get("/_gateway/account", (await login("m@example.com", r.password!, HOST))!, HOST);
+    await env.DB.prepare("DELETE FROM members WHERE user_id = ?").bind(await userId("m@example.com")).run();
+    const arrived = await follow(moved);
+    expect(arrived.status).toBe(403);
+    expect(arrived.headers.get("set-cookie")).toBeNull();
+  });
+
+  it("ゲートウェイ行きのトークンは、アプリのホストでは使えない", async () => {
+    const url = new URL((await get("/_gateway/account", onApp, HOST)).headers.get("location")!);
+    expect((await get(`${url.pathname}${url.search}`, undefined, HOST)).headers.get("set-cookie")).toBeNull();
+  });
+
+  it.each(["https://evil.example/", "//evil.example", "/_gateway/logout", "/admin"])("next=%s には送らず、ダッシュボードを開く", async (next) => {
+    const url = new URL((await get("/_gateway/account", onApp, HOST)).headers.get("location")!);
+    url.searchParams.set("next", next);
+    expect((await get(`${url.pathname}${url.search}`)).headers.get("location")).toBe("/_gateway/");
+  });
+
+  it("POST は 404 で、何も変えない", async () => {
+    expect((await post("/_gateway/members", { name: "n", email: "n@example.com", role: "member" }, onApp, HOST)).status).toBe(404);
+    expect(await count("users")).toBe(1);
+  });
+
+  it("片方のホストでログアウトすると、両方のホストで終わる", async () => {
+    const onGateway = cookieOf(await follow(await get("/_gateway/account", onApp, HOST)));
+    await post("/_gateway/logout", {}, onApp, HOST);
+    expect((await get("/_gateway/account", onGateway)).headers.get("location")).toBe("/_gateway/login");
+  });
+});
+
+describe("ゲートウェイの前のホスト", () => {
+  it("どのパスも、クエリーを付けたまま今のホストへ送る", async () => {
+    for (const path of ["/", "/_gateway/account", "/_gateway/setup?token=x"]) {
+      const res = await get(path, undefined, "old-gateway.apps.test");
+      expect(res.status).toBe(302);
+      expect(res.headers.get("location")).toBe(`${base}${path}`);
+    }
   });
 });
