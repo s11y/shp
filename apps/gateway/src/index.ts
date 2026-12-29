@@ -7,14 +7,12 @@ import { dropGatewayCookies, stripGatewayCookies } from "./auth/cookies.ts";
 import { getSession } from "./auth/session.ts";
 import { appHosts, apps } from "./db/schema.ts";
 import { appRole } from "./domain/member.ts";
-import type { GatewayEnv } from "./env.ts";
+import type { RouteEnv } from "./env.ts";
 import { hostOf, isGatewayHost } from "./host.ts";
 import { gatewayRoutes } from "./gateway-routes.tsx";
 import { isProtectedPath, MalformedPathError } from "./path.ts";
 
-type Env = { Bindings: GatewayEnv };
-
-const app = new Hono<Env>({ strict: false });
+const app = new Hono<RouteEnv>({ strict: false });
 
 async function appForHost(db: D1Database, request: Request) {
   return drizzle(db)
@@ -39,7 +37,9 @@ app.get("/_gateway/healthz", (c) => c.text("ok"));
 // Gateway pages and the auth API answer only on the gateway's own host and on hosts registered in
 // app_hosts, so Better Auth's baseURL and trusted origin can never be an arbitrary Host header.
 app.all("/_gateway/*", async (c, next) => {
-  if (!isGatewayHost(c.env, c.req.raw) && !(await appForHost(c.env.DB, c.req.raw))) return c.text("Not found", 404);
+  const tabTitle = isGatewayHost(c.env, c.req.raw) ? "shp" : (await appForHost(c.env.DB, c.req.raw))?.id;
+  if (!tabTitle) return c.text("Not found", 404);
+  c.set("tabTitle", tabTitle);
   await next();
 });
 app.route("/_gateway", gatewayRoutes);

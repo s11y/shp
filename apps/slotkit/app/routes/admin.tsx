@@ -28,7 +28,7 @@ export default function Admin({ loaderData }: Route.ComponentProps) {
       ))}
       end={<a href="/_gateway/account" className={NAV_ITEM}>アカウント</a>}
     >
-      <title>Slotkit</title>
+      <title>slotkit</title>
       <FlashProvider>
         <Page>
           <Outlet />

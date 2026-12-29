@@ -32,7 +32,7 @@ export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
   const missing = isRouteErrorResponse(error) && error.status === 404;
   return (
     <main className="guest narrow">
-      <title>Slotkit</title>
+      <title>slotkit</title>
       <h1 className="ui-title">{missing ? "ページが見つかりません" : "うまく表示できませんでした"}</h1>
       <p>{missing ? "URL が正しいか、送ってくれた人に確認してください。" : "時間をおいて、もう一度開いてください。"}</p>
     </main>

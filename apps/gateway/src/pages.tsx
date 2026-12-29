@@ -5,7 +5,7 @@ import { PasswordField } from "./password-input.tsx";
 
 function Shell(props: { title: string; description?: string; error?: string; children: ReactNode }) {
   return (
-    <Document title={props.title}>
+    <Document>
       <div className="gate">
         <main>
           <Mark />

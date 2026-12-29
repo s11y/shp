@@ -45,6 +45,7 @@ export default function AdminLayout({ loaderData }: Route.ComponentProps) {
         </>
       }
     >
+      <title>stagekit</title>
       <FlashProvider>
         <Outlet />
       </FlashProvider>
