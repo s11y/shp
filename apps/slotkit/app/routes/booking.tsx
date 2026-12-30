@@ -1,10 +1,11 @@
 import { Button } from "@shp/ui";
+import { CopyButton } from "@shp/ui/copy";
 import { Form } from "react-router";
 import { notFound } from "../../src/form";
 import { syncBookings } from "../../src/google-sync";
 import { bookingById, cancelBooking } from "../../src/store";
 import { formatRange } from "../../src/time";
-import { AddToCalendar, CopyButton, Place } from "../ui";
+import { AddToCalendar, Place } from "../ui";
 import type { Route } from "./+types/booking";
 
 // The guest's own link. A booking made from a poll belongs to the whole group, so it has no such page.

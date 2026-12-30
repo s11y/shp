@@ -5,6 +5,7 @@
 - [src/index.tsx](src/index.tsx)：ボタン、入力欄、カード、一覧、パンくず、サイドバーなどの React 部品
 - [src/date-time.tsx](src/date-time.tsx)：月のカレンダーと、日時の入力欄。ブラウザの `type="datetime-local"` などは使いません
 - [src/add-menu.tsx](src/add-menu.tsx)：追加できるものをアイコンで並べるメニュー
+- [src/copy.tsx](src/copy.tsx)：文字や URL をコピーするボタン
 - [src/flash.tsx](src/flash.tsx)：「保存しました」のような、画面の下に出る通知
 - [src/ui.css](src/ui.css)：色、文字、余白。色は `--ui-ink` のような変数で使います
 
