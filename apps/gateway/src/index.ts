@@ -1,6 +1,6 @@
-import { bindingName, IDENTITY_HEADER, parseManifest, signIdentity } from "@shp/app-sdk";
+import { bindingName, IDENTITY_HEADER, parseManifest, PUBLIC_HOST_HEADER, signIdentity } from "@shp/app-sdk";
 import { drizzle } from "drizzle-orm/d1";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { createAuth } from "./auth/auth.ts";
 import { dropGatewayCookies, stripGatewayCookies } from "./auth/cookies.ts";
@@ -16,7 +16,14 @@ const app = new Hono<RouteEnv>({ strict: false });
 
 async function appForHost(db: D1Database, request: Request) {
   return drizzle(db)
-    .select({ id: apps.id, manifest: apps.manifest })
+    .select({
+      id: apps.id,
+      manifest: apps.manifest,
+      publicOnly: appHosts.publicOnly,
+      // Where the admin and sign-in are: the order /open uses.
+      mainHost: sql<string | null>`(select h.hostname from app_hosts h where h.app_id = app_hosts.app_id and h.public_only = 0 order by h.kind, h.hostname limit 1)`,
+      publicHost: sql<string | null>`(select h.hostname from app_hosts h where h.app_id = app_hosts.app_id and h.public_only = 1 order by h.hostname limit 1)`,
+    })
     .from(appHosts)
     .innerJoin(apps, eq(apps.id, appHosts.appId))
     .where(eq(appHosts.hostname, hostOf(request)))
@@ -45,7 +52,7 @@ app.get("/_gateway/healthz", (c) => c.text("ok"));
 // app_hosts, so Better Auth's baseURL and trusted origin can never be an arbitrary Host header.
 app.all("/_gateway/*", async (c, next) => {
   const app = isGatewayHost(c.env, c.req.raw) ? null : await appForHost(c.env.DB, c.req.raw);
-  if (app === undefined) return c.text("Not found", 404);
+  if (app === undefined || app?.publicOnly) return c.text("Not found", 404);
   c.set("appId", app && app.id);
   await next();
 });
@@ -73,7 +80,15 @@ app.all("*", async (c) => {
   }
 
   const original = c.req.raw;
+
+  if (isProtected && row.publicOnly) {
+    if (!row.mainHost || (original.method !== "GET" && original.method !== "HEAD")) return c.text("Not found", 404);
+    url.hostname = row.mainHost;
+    return c.redirect(url.href);
+  }
+
   const headers = stripShpHeaders(original.headers);
+  if (row.publicHost) headers.set(PUBLIC_HOST_HEADER, row.publicHost);
 
   if (isProtected) {
     const operator = await getSession(createAuth(c.env, url.origin), c.env.DB, original.headers);

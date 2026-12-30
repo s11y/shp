@@ -1,5 +1,5 @@
 import { parseManifest } from "@shp/app-sdk";
-import { asc, eq } from "drizzle-orm";
+import { and, asc, eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/d1";
 import { Hono, type Context } from "hono";
 import { createAuth } from "./auth/auth.ts";
@@ -44,7 +44,7 @@ ssoRoutes.get("/open/:appId", async (c) => {
   const host = await drizzle(c.env.DB)
     .select({ hostname: appHosts.hostname })
     .from(appHosts)
-    .where(eq(appHosts.appId, app.id))
+    .where(and(eq(appHosts.appId, app.id), eq(appHosts.publicOnly, false)))
     .orderBy(asc(appHosts.kind), asc(appHosts.hostname))
     .get();
   if (!host) return c.text("Not found", 404);

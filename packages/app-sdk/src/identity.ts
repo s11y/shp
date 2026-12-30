@@ -1,6 +1,8 @@
 import type { AppId } from "./manifest.ts";
 
 export const IDENTITY_HEADER = "x-shp-identity";
+/** The host for the app's public pages, set by the gateway when the app has a public-only host. */
+export const PUBLIC_HOST_HEADER = "x-shp-public-host";
 export const IDENTITY_ISSUER = "shp-gateway";
 export const IDENTITY_TTL_SECONDS = 60;
 const CLOCK_SKEW_SECONDS = 5;

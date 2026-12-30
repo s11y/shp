@@ -36,6 +36,13 @@
       "when": 1798370561612,
       "tag": "0004_member_apps",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "6",
+      "when": 1798619861177,
+      "tag": "0005_hot_gamma_corps",
+      "breakpoints": true
     }
   ]
 }

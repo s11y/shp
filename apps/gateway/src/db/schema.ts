@@ -18,6 +18,8 @@ export const appHosts = sqliteTable("app_hosts", {
     .notNull()
     .references(() => apps.id, { onDelete: "cascade" }),
   kind: text("kind", { enum: ["subdomain", "custom"] }).notNull(),
+  /** Serves the app's public pages only: no admin, no sign-in. */
+  publicOnly: integer("public_only", { mode: "boolean" }).notNull().default(false),
 });
 
 const timestamps = {
