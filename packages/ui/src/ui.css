@@ -152,12 +152,6 @@
   .ui-chart-tip > strong { color: var(--ui-ink); font-size: 14px; line-height: 20px; }
   .ui-chart-days { position: relative; height: 16px; margin-top: 8px; }
   .ui-chart-days > span { position: absolute; translate: -50%; white-space: nowrap; }
-  .ui-chart-numbers { font-size: 13px; line-height: 1.5; }
-  .ui-chart-numbers > summary { width: fit-content; border-radius: 4px; color: var(--ui-soft); cursor: pointer; }
-  .ui-chart-numbers > ol { margin-top: 8px; font-variant-numeric: tabular-nums; }
-  .ui-chart-numbers li { display: flex; justify-content: space-between; padding: 6px 0; }
-  .ui-chart-numbers li + li { border-top: 1px solid var(--ui-fill); }
-  .ui-chart-numbers time { color: var(--ui-soft); }
 
   .ui-mark { flex: none; width: 28px; height: 28px; }
   .ui-brand { display: flex; align-items: center; gap: 10px; min-width: 0; font-size: 15px; font-weight: 700; line-height: 1.5; }

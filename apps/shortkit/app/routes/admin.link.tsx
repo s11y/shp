@@ -1,6 +1,6 @@
 import { Breadcrumb, Button, buttonClass, Card, Icon, ICONS, IconButton, PageHead, Row, RowMain, Rows, TextField } from "@shp/ui";
 import { CopyIconButton } from "@shp/ui/copy";
-import { DailyChart } from "@shp/ui/line-chart";
+import { DailyChart, shortDate } from "@shp/ui/line-chart";
 import { rejected, saved, useFlash } from "@shp/ui/flash";
 import { data, Form, Link, redirect, useNavigation } from "react-router";
 import { z } from "zod";
@@ -56,6 +56,8 @@ export default function AdminLink({ loaderData: { link, days, address, href }, a
       </Form>
       <Card title="クリック数" hint={`全部で ${link.clicks}回・過去30日は ${days.reduce((sum, day) => sum + day.count, 0)}回`}>
         <DailyChart days={days} />
+        {/* The chart shows its values only to a pointer. This is for a screen reader. */}
+        <ol className="ui-sr-only">{days.map((day) => <li key={day.date}>{`${shortDate(day.date)} ${day.count}回`}</li>)}</ol>
       </Card>
       <Form method="post" id="delete" onSubmit={(e) => { if (!confirm("このリンクを削除しますか？ 短縮URLは開けなくなります。")) e.preventDefault(); }} />
     </>

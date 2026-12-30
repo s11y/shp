@@ -10,7 +10,7 @@ export function axisTicks(max: number): number[] {
 }
 
 // One series over consecutive days, oldest first. It shows values only on hover or tap,
-// so `DailyChart` also lists them as text.
+// so the screen that uses it must also list them as text.
 export function LineChart({ points }: { points: { label: string; value: number }[] }) {
   const [active, setActive] = useState<number | null>(null);
   const ticks = axisTicks(Math.max(...points.map((p) => p.value)));
@@ -86,27 +86,11 @@ export function LineChart({ points }: { points: { label: string; value: number }
   );
 }
 
-// "2026-12-05" -> "12/5". The date is already a local day, so no time zone applies.
-const shortDate = (date: string) => date.slice(5).split("-").map(Number).join("/");
+/** "2026-12-05" -> "12/5". The date is already a local day, so no time zone applies. */
+export const shortDate = (date: string) => date.slice(5).split("-").map(Number).join("/");
 
-/** One count a day, as a line and as numbers. `days` runs from the oldest to today. */
-export function DailyChart({ days }: { days: { date: string; count: number }[] }) {
-  return (
-    <>
-      {/* Today is still being counted, so its point is named rather than dated. A new period drops the marked day. */}
-      <LineChart key={days.length} points={days.map((day, i) => ({ label: i === days.length - 1 ? "今日" : shortDate(day.date), value: day.count }))} />
-      <details className="ui-chart-numbers">
-        <summary className="ui-focus">数字で見る</summary>
-        {/* Newest first, so that today needs no scrolling. */}
-        <ol>
-          {[...days].reverse().map((day) => (
-            <li key={day.date}>
-              <time dateTime={day.date}>{shortDate(day.date)}</time>
-              <span>{day.count.toLocaleString("ja-JP")}</span>
-            </li>
-          ))}
-        </ol>
-      </details>
-    </>
-  );
-}
+/** One count a day. `days` runs from the oldest to today, which is still being counted, so it is named rather than dated. */
+export const DailyChart = ({ days }: { days: { date: string; count: number }[] }) => (
+  // A new period drops the marked day.
+  <LineChart key={days.length} points={days.map((day, i) => ({ label: i === days.length - 1 ? "今日" : shortDate(day.date), value: day.count }))} />
+);
