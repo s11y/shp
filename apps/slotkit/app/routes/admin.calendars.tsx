@@ -1,4 +1,5 @@
 import { Button, Card, Empty, ErrorNote, ICONS, IconButton, PageHead, Row, RowMain, Rows, SelectField, TextField } from "@shp/ui";
+import { CopyIconButton } from "@shp/ui/copy";
 import { saved, useFlash } from "@shp/ui/flash";
 import { useState } from "react";
 import { data, Form, redirect, useNavigation } from "react-router";
@@ -9,7 +10,6 @@ import { calendarChoices, chooseCalendar, disconnect, googleAccount, googleClien
 import { requireHost } from "../../src/host";
 import { addCalendar, listCalendars, removeCalendar } from "../../src/store";
 import { formatDate, formatTime } from "../../src/time";
-import { CopyIconButton } from "../ui";
 import type { Route } from "./+types/admin.calendars";
 
 export async function loader({ request, context: { env } }: Route.LoaderArgs) {

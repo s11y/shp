@@ -1,43 +1,6 @@
-import { Button, buttonClass, Card, Icon, ICONS, IconButton, Row, RowMain, Rows } from "@shp/ui";
-import { useState } from "react";
+import { buttonClass, Card, Icon, ICONS, Row, RowMain, Rows } from "@shp/ui";
+import { CopyIconButton } from "@shp/ui/copy";
 import { googleCalendarUrl, type CalendarEvent } from "../src/calendar-event";
-
-type CopySource = { text: string } | { path: string };
-
-/** Copies `text`, or the full URL of `path`. */
-function useCopy(source: CopySource) {
-  const [state, setState] = useState<"idle" | "done" | "failed">("idle");
-  const copy = async () => {
-    try {
-      await navigator.clipboard.writeText("text" in source ? source.text : new URL(source.path, location.href).href);
-      setState("done");
-    } catch {
-      setState("failed");
-    }
-    setTimeout(() => setState("idle"), 2000);
-  };
-  return { state, copy, result: { idle: null, done: "コピーしました", failed: "コピーできませんでした" }[state] };
-}
-
-export function CopyButton({ label, ...source }: { label: string } & CopySource) {
-  const { copy, result } = useCopy(source);
-  return (
-    <Button onClick={copy}>
-      <span aria-live="polite">{result ?? label}</span>
-    </Button>
-  );
-}
-
-/** For a list, where `label` also names the row. */
-export function CopyIconButton({ label, title, ...source }: { label: string; title: string } & CopySource) {
-  const { state, copy, result } = useCopy(source);
-  return (
-    <>
-      <IconButton icon={{ idle: ICONS.copy, done: ICONS.check, failed: ICONS.alert }[state]} label={label} title={result ?? title} onClick={copy} />
-      <span role="status" className="ui-sr-only">{result}</span>
-    </>
-  );
-}
 
 /** What a host sends to a guest: the link, and the same times as `text` to paste into a message. */
 export function ShareCard({ url, textTitle, text }: { url: string; textTitle: string; text: string }) {

@@ -1,4 +1,5 @@
 import { Card, Empty, ErrorNote, ICONS, Icon, IconButton, Notice, PageHead, Row, RowMain, Rows, buttonClass } from "@shp/ui";
+import { CopyIconButton } from "@shp/ui/copy";
 import { saved, useFlash } from "@shp/ui/flash";
 import { useEffect, useState } from "react";
 import { Form, Link, useSearchParams } from "react-router";
@@ -6,7 +7,7 @@ import { googleAccount, googleClient, isConnected, syncBookings } from "../../sr
 import { requireHost } from "../../src/host";
 import { cancelBookingAsHost, listCalendars, listPages, listPolls, upcomingBookings } from "../../src/store";
 import { formatRange, formatDate, formatTime } from "../../src/time";
-import { CopyIconButton, Place } from "../ui";
+import { Place } from "../ui";
 import type { Route } from "./+types/admin.home";
 
 export async function loader({ request, context: { env } }: Route.LoaderArgs) {

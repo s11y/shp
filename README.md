@@ -42,7 +42,7 @@ pnpm --filter @stagekit/web local
 
 ## ほかのアプリ
 
-同じゲートウェイの下で、日程調整アプリ [slotkit](apps/slotkit/README.md) も動きます。
+同じゲートウェイの下で、日程調整アプリ [slotkit](apps/slotkit/README.md) と、URL 短縮アプリ [shortkit](apps/shortkit/README.md) も動きます。
 
 ## ライセンス
 
