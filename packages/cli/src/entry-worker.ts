@@ -7,6 +7,7 @@ import { must, type Runner } from "./runner.ts";
 // tiny Worker named `<id>` whose service binding GATEWAY points at `shp-gateway`. The request is
 // passed on unchanged, so the gateway still sees `<id>.<subdomain>.workers.dev` as the Host.
 // The gateway's own URL, `gateway.<subdomain>.workers.dev`, is an entry Worker too.
+// An app or gateway with a custom domain has no entry Worker.
 export const ENTRY_WORKER_SOURCE = `export default {
   fetch(request, env) {
     return env.GATEWAY.fetch(request);

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { test } from "node:test";
-import { domainAdd, install, remove, setup } from "../src/commands.ts";
+import { domainAdd, domainList, domainRemove, install, remove, setup } from "../src/commands.ts";
 import { wranglerRunner } from "../src/runner.ts";
 import { appDir, creates, makeCtx, saved, tempDir } from "./helpers.ts";
 
@@ -112,6 +112,89 @@ test("custom domains still work, workers.dev hostnames are refused for them", as
   await domainAdd(t.ctx, "dummy", "hana.example");
   assert.deepEqual(t.cloud.workers.get("shp-gateway")!.config.routes, [{ pattern: "hana.example", custom_domain: true }]);
   await assert.rejects(() => domainAdd(t.ctx, "dummy", `x.${SUB}.workers.dev`), /workers\.dev/);
+});
+
+test("an app with a custom domain leaves workers.dev, also after another install, and returns when the last domain goes", async () => {
+  const t = await ready();
+  await install(t.ctx, appDir());
+  const onWorkersDev = { hostname: `dummy.${SUB}.workers.dev`, app_id: "dummy", kind: "subdomain" };
+  const custom = (hostname: string) => ({ hostname, app_id: "dummy", kind: "custom" });
+
+  await domainAdd(t.ctx, "dummy", "a.example");
+  await domainAdd(t.ctx, "dummy", "b.example");
+  assert.ok(!t.cloud.workers.has("dummy"));
+  assert.deepEqual(hosts(t), [custom("a.example"), custom("b.example")]);
+
+  t.logs.length = 0;
+  await install(t.ctx, appDir());
+  assert.ok(!t.cloud.workers.has("dummy"));
+  assert.deepEqual(hosts(t), [custom("a.example"), custom("b.example")]);
+  assert.ok(t.logs.some((l) => l.includes("Installed dummy: https://a.example")));
+
+  domainRemove(t.ctx, "a.example");
+  assert.ok(!t.cloud.workers.has("dummy"));
+  domainRemove(t.ctx, "b.example");
+  assert.ok(t.cloud.workers.has("dummy"));
+  assert.deepEqual(hosts(t), [onWorkersDev]);
+});
+
+test("an app that got its domain from an older version leaves workers.dev on the next install", async () => {
+  const t = await ready();
+  await install(t.ctx, appDir());
+  t.cloud.d1.get("shp-gateway")!.db.exec("INSERT INTO app_hosts (hostname, app_id, kind) VALUES ('hana.example', 'dummy', 'custom')");
+  await install(t.ctx, appDir());
+  assert.ok(!t.cloud.workers.has("dummy"));
+  assert.deepEqual(hosts(t), [{ hostname: "hana.example", app_id: "dummy", kind: "custom" }]);
+});
+
+test("a Worker made under the app's name after it left workers.dev is not touched", async () => {
+  const t = await ready();
+  await install(t.ctx, appDir());
+  await domainAdd(t.ctx, "dummy", "hana.example");
+  t.cloud.workers.set("dummy", { config: { name: "dummy", main: "theirs.js" } });
+  await install(t.ctx, appDir());
+  remove(t.ctx, "dummy", {});
+  assert.equal(t.cloud.workers.get("dummy")!.config.main, "theirs.js");
+});
+
+test("the gateway with a custom domain leaves workers.dev, also after setup, and returns when the domain goes", async () => {
+  const t = await ready();
+  await install(t.ctx, appDir());
+  await assert.rejects(domainAdd({ ...t.ctx, findDomainConflict: async () => ({ kind: "dns" }) }, "gateway", "gateway.example"), /already has a DNS record/);
+  assert.ok(t.cloud.workers.has("gateway"));
+
+  const own = () => {
+    const { workers_dev, routes, vars } = t.cloud.workers.get("shp-gateway")!.config;
+    return { workers_dev, routes, vars };
+  };
+  const moved = { workers_dev: false, routes: [{ pattern: "gateway.example", custom_domain: true }], vars: { GATEWAY_HOST: "gateway.example" } };
+  await domainAdd(t.ctx, "gateway", "gateway.example");
+  assert.deepEqual(own(), moved);
+  assert.ok(!t.cloud.workers.has("gateway"));
+
+  t.logs.length = 0;
+  await setup(t.ctx, { workersDev: true, newToken: true });
+  assert.deepEqual(own(), moved);
+  assert.ok(!t.cloud.workers.has("gateway"));
+  assert.ok(t.logs.some((l) => l.includes("https://gateway.example/_gateway/setup?token=")));
+
+  t.logs.length = 0;
+  domainList(t.ctx);
+  assert.deepEqual(t.logs, ["gateway.example\tgateway"]);
+  await assert.rejects(domainAdd(t.ctx, "dummy", "gateway.example"), /already belongs to the gateway/);
+
+  domainRemove(t.ctx, "gateway.example");
+  assert.equal(own().workers_dev, true);
+  assert.deepEqual(own().routes, []);
+  assert.equal(own().vars.GATEWAY_HOST, `gateway.${SUB}.workers.dev`);
+  assert.ok(t.cloud.workers.has("gateway"));
+});
+
+test("the gateway cannot take a hostname an app has", async () => {
+  const t = await ready();
+  await install(t.ctx, appDir());
+  await domainAdd(t.ctx, "dummy", "hana.example");
+  await assert.rejects(domainAdd(t.ctx, "gateway", "hana.example"), /already belongs to app "dummy"/);
 });
 
 test("the generated entry and gateway configs pass `wrangler deploy --dry-run`", async () => {

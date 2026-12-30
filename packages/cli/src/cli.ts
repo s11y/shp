@@ -19,9 +19,9 @@ const USAGE = `Usage:
   shp install <release URL | app dir | shp-app.tar.gz> [--use-d1 BINDING=name] [--use-r2 BINDING=name] [--use-kv BINDING=title]
   shp deploy [app dir] [--use-d1 ...] [--use-r2 ...] [--use-kv ...]
   shp delete <id> [--purge]
-  shp domain add <app id> <hostname>
+  shp domain add <app id | gateway> <hostname>   (it then stops answering on workers.dev)
   shp domain remove <hostname>
-  shp domain list [app id]
+  shp domain list [app id | gateway]
   shp release [app dir] [--version <v>] [--out <file>]
   shp reset-password <email>   (new one-time password for an operator; ends their sessions)
 Global: --home <dir> for generated files (default <repo>/.shp)  --dry-run (print the wrangler commands against an in-memory fake account, started from the real settings read-only)`;
@@ -95,7 +95,7 @@ async function main(argv: string[]): Promise<void> {
       if (arg === "add" && positionals[2] && positionals[3]) return domainAdd(ctx, positionals[2], positionals[3]);
       if (arg === "remove" && arg2) return domainRemove(ctx, arg2);
       if (arg === "list") return domainList(ctx, arg2);
-      throw new Error("usage: shp domain add <app id> <hostname> | remove <hostname> | list [app id]");
+      throw new Error("usage: shp domain add <app id | gateway> <hostname> | remove <hostname> | list [app id | gateway]");
     case "release":
       await release(ctx, arg ?? ".", { version: values.version, out: values.out });
       return;

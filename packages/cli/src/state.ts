@@ -9,8 +9,8 @@ export type Adoption = { d1?: Record<string, string>; r2?: Record<string, string
 
 export type Placement =
   | { mode: "domain"; domain: string; zone: string }
-  /** No domain: every host is `<name>.<workersSubdomain>.workers.dev` and apps get an entry Worker. */
-  | { mode: "workers-dev"; workersSubdomain: string };
+  /** Whatever has no custom domain answers at `<name>.<workersSubdomain>.workers.dev`, through an entry Worker. `gatewayHost` is the gateway's own custom domain. */
+  | { mode: "workers-dev"; workersSubdomain: string; gatewayHost?: string };
 
 export type Settings = Placement & {
   /** Newest first. Apps verify against all of them so a key rotation does not log anyone out. */
@@ -40,7 +40,7 @@ export function readSettings(r: Runner, config: string): Settings | undefined {
 
 /** One statement, so placement and keys are saved together or not at all. */
 export function writeSettings(r: Runner, config: string, s: Settings): void {
-  const placement: Placement = s.mode === "domain" ? { mode: s.mode, domain: s.domain, zone: s.zone } : { mode: s.mode, workersSubdomain: s.workersSubdomain };
+  const placement: Placement = s.mode === "domain" ? { mode: s.mode, domain: s.domain, zone: s.zone } : { mode: s.mode, workersSubdomain: s.workersSubdomain, gatewayHost: s.gatewayHost };
   const row = (key: string, value: unknown) => `(${sqlString(key)}, ${sqlString(JSON.stringify(value))})`;
   d1Execute(r, config, `INSERT INTO settings (key, value) VALUES ${row("placement", placement)}, ${row("public_keys", s.publicKeys)} ON CONFLICT(key) DO UPDATE SET value = excluded.value`);
 }

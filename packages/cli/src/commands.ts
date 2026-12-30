@@ -2,10 +2,10 @@ import { randomBytes } from "node:crypto";
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { AppId, generateKeyPair, parseManifest, resourceName, workerName, type AppManifest } from "@shp/app-sdk";
-import { adoptD1, adoptKv, adoptR2, ensureD1, ensureKv, ensureR2, GATEWAY_DB, GATEWAY_WORKER, listD1, listKv, listR2, putSecret, secretNames } from "./cloud.ts";
+import { adoptD1, adoptKv, adoptR2, ensureD1, ensureKv, ensureR2, GATEWAY_DB, GATEWAY_LABEL, GATEWAY_WORKER, listD1, listKv, listR2, putSecret, secretNames } from "./cloud.ts";
 import type { DomainConflict, FindDomainConflict } from "./custom-domain.ts";
 import { deleteEntryWorker, deployEntryWorker } from "./entry-worker.ts";
-import { addCustomHost, appHostname, findHost, gatewayConfigPath, listCustomHosts, removeCustomHost, gatewayHostname, listApps, registerApp, syncGateway, unregisterApp, UNKNOWN_SUBDOMAIN, writeDbConfig, writeGatewayConfig, type GatewayPaths } from "./gateway.ts";
+import { addCustomHost, addSubdomainHost, appHostname, findHost, gatewayConfigPath, gatewayCustomHost, listCustomHosts, removeCustomHost, removeSubdomainHost, gatewayHostname, listApps, registerApp, retireGatewayEntry, syncGateway, unregisterApp, UNKNOWN_SUBDOMAIN, writeDbConfig, writeGatewayConfig, type GatewayPaths } from "./gateway.ts";
 import { parseJsonc } from "./jsonc.ts";
 import { must, type Runner } from "./runner.ts";
 import { fromDir, PACKAGE_NAME, resolveSource, toTarGz, type Source } from "./source.ts";
@@ -68,7 +68,7 @@ export async function setup(ctx: Ctx, opts: SetupOptions): Promise<void> {
   let state: State =
     placement.mode === "domain"
       ? { mode: "domain", domain: placement.domain, zone: placement.zone, ...carried }
-      : { mode: "workers-dev", workersSubdomain: placement.workersSubdomain ?? knownSubdomain ?? UNKNOWN_SUBDOMAIN, ...carried };
+      : { mode: "workers-dev", workersSubdomain: placement.workersSubdomain ?? knownSubdomain ?? UNKNOWN_SUBDOMAIN, gatewayHost: previous?.mode === "workers-dev" ? previous.gatewayHost : undefined, ...carried };
   const config = writeGatewayConfig(ctx, state, []);
   // Rotation redeploys every installed app from its package on this machine, so check they are all here before touching the key.
   const redeploy = opts.rotateKey ? stagedInstalledApps(ctx, config) : [];
@@ -195,7 +195,8 @@ export async function install(ctx: Ctx, arg: string, opts: InstallOptions = {}):
     saveAdoption(ctx.runner, writeDbConfig(ctx, state.gatewayDbId), manifest.id, opts.adopt);
   }
   await deployStaged(ctx, state, manifest.id, { gateway: true, entry: true });
-  ctx.log(`\nInstalled ${manifest.id}: https://${appHostname(manifest.id, state)}`);
+  const [custom] = listCustomHosts(ctx.runner, writeDbConfig(ctx, state.gatewayDbId), manifest.id);
+  ctx.log(`\nInstalled ${manifest.id}: https://${custom?.hostname ?? appHostname(manifest.id, state)}`);
   const missing = (manifest.secrets ?? []).filter((s) => !(secretNames(ctx.runner, appConfigPath(ctx.home, manifest.id)) ?? []).includes(s));
   if (missing.length) ctx.log(`Set these app secrets: ${missing.map((s) => `wrangler secret put ${s} --name ${workerName(manifest.id)}`).join("; ")}`);
 }
@@ -265,9 +266,27 @@ export async function deployStaged(ctx: Ctx, state: State, id: string, opts: { g
   must(runner, ["deploy", "-c", configFile]);
   log(`Deployed ${config.name}.`);
 
-  registerApp(runner, writeGatewayConfig(ctx, state, []), { manifest, workerName: config.name, version, hostname: appHostname(manifest.id, state) });
+  registerApp(runner, writeGatewayConfig(ctx, state, []), { manifest, workerName: config.name, version, hostname: state.mode === "domain" ? appHostname(manifest.id, state) : undefined });
   if (opts.gateway) syncGateway(runner, ctx, state, log);
-  if (opts.entry && state.mode === "workers-dev") deployEntryWorker(runner, ctx.home, manifest.id, log);
+  if (opts.entry) syncAppEntry(ctx, state, manifest.id, listCustomHosts(runner, writeDbConfig(ctx, state.gatewayDbId), manifest.id).length > 0);
+}
+
+/**
+ * In workers.dev mode an app answers on workers.dev only while it has no custom domain. The `subdomain`
+ * row says that the Worker `<id>` is ours, so without the row a Worker with that name is left alone.
+ */
+function syncAppEntry(ctx: Ctx, state: State, id: string, hasCustomHost: boolean): void {
+  if (state.mode !== "workers-dev") return;
+  const { runner, log } = ctx;
+  const config = writeDbConfig(ctx, state.gatewayDbId);
+  const hostname = appHostname(id, state);
+  if (!hasCustomHost) {
+    addSubdomainHost(runner, config, hostname, id);
+    deployEntryWorker(runner, ctx.home, id, log);
+  } else if (findHost(runner, config, hostname)) {
+    deleteEntryWorker(runner, id, log);
+    removeSubdomainHost(runner, config, hostname);
+  }
 }
 
 // ---------------------------------------------------------------- delete
@@ -279,7 +298,7 @@ export function remove(ctx: Ctx, rawId: string, opts: { purge?: boolean }): void
   const state = requireState(runner, ctx);
   const config = writeGatewayConfig(ctx, state, []);
 
-  if (state.mode === "workers-dev") deleteEntryWorker(runner, id, log); // first: it is the public door
+  if (state.mode === "workers-dev" && findHost(runner, config, appHostname(id, state))) deleteEntryWorker(runner, id, log); // first: it is the public door
   unregisterApp(runner, config, id);
   syncGateway(runner, ctx, state, log); // the gateway must stop binding the Worker before it can be deleted
 
@@ -320,19 +339,28 @@ const conflictMessage = (hostname: string, conflict: DomainConflict): string =>
 
 /** Deploys the gateway with the route first, then records the host, so a failed deploy (zone not on this account) leaves no row. */
 export async function domainAdd(ctx: Ctx, rawId: string, rawHost: string): Promise<void> {
-  const id = AppId.parse(rawId);
+  const id = rawId === GATEWAY_LABEL ? GATEWAY_LABEL : AppId.parse(rawId);
   const { runner, log } = ctx;
   must(runner, ["whoami"]);
   const state = requireState(runner, ctx);
   const hostname = validateCustomHostname(rawHost, state);
   const config = writeGatewayConfig(ctx, state, []);
-  if (!listApps(runner, config).some((a) => a.id === id)) throw new Error(`App "${id}" is not installed`);
-  const owner = findHost(runner, config, hostname);
-  if (owner && owner.app_id !== id) throw new Error(`${hostname} already belongs to app "${owner.app_id}"`);
+  if (id === GATEWAY_LABEL && state.mode === "domain") throw new Error(`The gateway already answers at ${gatewayHostname(state)}`);
+  if (id !== GATEWAY_LABEL && !listApps(runner, config).some((a) => a.id === id)) throw new Error(`App "${id}" is not installed`);
+  const owner = hostname === gatewayCustomHost(state) ? GATEWAY_LABEL : findHost(runner, config, hostname)?.app_id;
+  if (owner && owner !== id) throw new Error(`${hostname} already belongs to ${owner === GATEWAY_LABEL ? "the gateway" : `app "${owner}"`}`);
   const conflict = await ctx.findDomainConflict(hostname);
   if (conflict) throw new Error(conflictMessage(hostname, conflict));
-  syncGateway(runner, ctx, state, log, [hostname]);
-  addCustomHost(runner, config, hostname, id);
+  if (id === GATEWAY_LABEL) {
+    const next = { ...state, gatewayHost: hostname };
+    syncGateway(runner, ctx, next, log);
+    writeSettings(runner, config, next);
+    retireGatewayEntry(runner, config, log);
+  } else {
+    syncGateway(runner, ctx, state, log, [hostname]);
+    addCustomHost(runner, config, hostname, id);
+    syncAppEntry(ctx, state, id, true);
+  }
   log(`${hostname} -> ${id}`);
 }
 
@@ -342,15 +370,27 @@ export function domainRemove(ctx: Ctx, rawHost: string): void {
   const state = requireState(runner, ctx);
   const hostname = validateCustomHostname(rawHost, state);
   const config = writeGatewayConfig(ctx, state, []);
+  if (hostname === gatewayCustomHost(state)) {
+    const next = { ...state, gatewayHost: undefined };
+    syncGateway(runner, ctx, next, log);
+    writeSettings(runner, config, next);
+    return;
+  }
   const row = findHost(runner, config, hostname);
+  // Its last custom domain: bring workers.dev back first, so the app always has a host.
+  if (row && listCustomHosts(runner, config, row.app_id).length === 1) syncAppEntry(ctx, state, row.app_id, false);
   if (!row) log(`${hostname} is not registered; redeploying to make sure no route remains.`);
   removeCustomHost(runner, config, hostname);
   syncGateway(runner, ctx, state, log);
 }
 
 export function domainList(ctx: Ctx, rawId?: string): void {
-  const config = writeGatewayConfig(ctx, requireState(ctx.runner, ctx), []);
-  const rows = listCustomHosts(ctx.runner, config, rawId ? AppId.parse(rawId) : undefined);
+  const state = requireState(ctx.runner, ctx);
+  const own = gatewayCustomHost(state);
+  const rows = [
+    ...(own && (!rawId || rawId === GATEWAY_LABEL) ? [{ hostname: own, app_id: GATEWAY_LABEL }] : []),
+    ...(rawId === GATEWAY_LABEL ? [] : listCustomHosts(ctx.runner, writeGatewayConfig(ctx, state, []), rawId ? AppId.parse(rawId) : undefined)),
+  ];
   ctx.log(rows.length ? rows.map((r) => `${r.hostname}\t${r.app_id}`).join("\n") : "No custom domains.");
 }
 
