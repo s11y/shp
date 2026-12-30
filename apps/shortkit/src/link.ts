@@ -12,6 +12,9 @@ export const Slug = z
   .brand<"Slug">();
 export type Slug = z.infer<typeof Slug>;
 
+/** What the owner calls a link. Empty when it has no title. */
+export const Title = z.string().trim().max(80, "80文字以内で入力してください").default("");
+
 // Without 0, o, 1, i and l, which look alike.
 const ALPHABET = "23456789abcdefghjkmnpqrstuvwxyz";
 // Bytes from here up would make the first letters more likely than the others.

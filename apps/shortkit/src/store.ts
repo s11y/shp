@@ -8,13 +8,13 @@ export const ensureOwner = (db: D1Database, id: string, name: string) =>
 
 // --- Links --------------------------------------------------------------------------------------
 
-export type Link = { slug: string; url: string; ownerName: string; clicks: number };
+export type Link = { slug: string; url: string; title: string; ownerName: string; clicks: number };
 
 // Who reaches a link: its owner, and every admin. ?1 and ?2 are bound by `reach`.
 const REACHABLE = "(?1 OR owner_id = ?2)";
 const reach = (viewer: Viewer) => [viewer.isAdmin ? 1 : 0, viewer.id] as const;
 
-const LINK = `SELECT l.slug, l.url, o.name AS ownerName, (SELECT COALESCE(SUM(count), 0) FROM clicks c WHERE c.slug = l.slug) AS clicks
+const LINK = `SELECT l.slug, l.url, l.title, o.name AS ownerName, (SELECT COALESCE(SUM(count), 0) FROM clicks c WHERE c.slug = l.slug) AS clicks
   FROM links l JOIN owners o ON o.id = l.owner_id WHERE ${REACHABLE}`;
 
 export async function listLinks(db: D1Database, viewer: Viewer): Promise<Link[]> {
@@ -24,23 +24,25 @@ export async function listLinks(db: D1Database, viewer: Viewer): Promise<Link[]>
 export const linkFor = (db: D1Database, viewer: Viewer, slug: string) =>
   db.prepare(`${LINK} AND l.slug = ?3`).bind(...reach(viewer), slug).first<Link>();
 
-async function insert(db: D1Database, ownerId: string, url: string, slug: Slug) {
-  const sql = "INSERT INTO links (slug, owner_id, url, created_at) VALUES (?, ?, ?, ?) ON CONFLICT DO NOTHING";
-  return (await db.prepare(sql).bind(slug, ownerId, url, Date.now()).run()).meta.changes > 0;
+type LinkInput = Pick<Link, "url" | "title">;
+
+async function insert(db: D1Database, ownerId: string, { url, title }: LinkInput, slug: Slug) {
+  const sql = "INSERT INTO links (slug, owner_id, url, title, created_at) VALUES (?, ?, ?, ?, ?) ON CONFLICT DO NOTHING";
+  return (await db.prepare(sql).bind(slug, ownerId, url, title, Date.now()).run()).meta.changes > 0;
 }
 
 /** Makes a link and returns its slug, or null when the chosen one is taken. Without a choice, a free one is found. */
-export async function createLink(db: D1Database, ownerId: string, url: string, slug: Slug | null): Promise<Slug | null> {
-  if (slug) return (await insert(db, ownerId, url, slug)) ? slug : null;
+export async function createLink(db: D1Database, ownerId: string, link: LinkInput, slug: Slug | null): Promise<Slug | null> {
+  if (slug) return (await insert(db, ownerId, link, slug)) ? slug : null;
   for (let tries = 0; tries < 5; tries++) {
     const random = randomSlug();
-    if (await insert(db, ownerId, url, random)) return random;
+    if (await insert(db, ownerId, link, random)) return random;
   }
   throw new Error("No free slug found");
 }
 
-export const updateUrl = (db: D1Database, viewer: Viewer, slug: string, url: string) =>
-  db.prepare(`UPDATE links SET url = ?4 WHERE slug = ?3 AND ${REACHABLE}`).bind(...reach(viewer), slug, url).run();
+export const updateLink = (db: D1Database, viewer: Viewer, slug: string, { url, title }: LinkInput) =>
+  db.prepare(`UPDATE links SET url = ?4, title = ?5 WHERE slug = ?3 AND ${REACHABLE}`).bind(...reach(viewer), slug, url, title).run();
 
 /** Its clicks go with it. */
 export const deleteLink = (db: D1Database, viewer: Viewer, slug: string) =>

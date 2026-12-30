@@ -179,3 +179,22 @@ it("shows short links on the public host when the gateway names one", async () =
   }
   expect(await linkCount()).toBe(1);
 });
+
+it("names a link with its title, which can be changed and taken away", async () => {
+  const alice = await as("alice");
+  await post("/admin?index", { url: "https://example.org/", slug: "named", title: " 春のセール " }, alice);
+  const heading = async () => (await linkPage("named")).match(/<h1[^>]*>([^<]*)/)?.[1];
+  const listed = async () => (await (await get("/admin", alice)).text()).match(/ui-row-title">([^<]*)/)?.[1];
+  expect([await heading(), await listed()]).toEqual(["春のセール", "春のセール"]);
+
+  expect((await post("/admin/links/named", { url: "https://example.org/", title: "夏のセール" }, alice)).status).toBe(200);
+  expect(await heading()).toBe("夏のセール");
+
+  const refused = await post("/admin/links/named", { url: "https://example.org/new", title: "あ".repeat(81) }, alice);
+  expect(refused.status).toBe(400);
+  expect(errorAt(await refused.text(), "title")).toContain("80文字以内");
+  expect([await heading(), await location("/named")]).toEqual(["夏のセール", "https://example.org/"]);
+
+  await post("/admin/links/named", { url: "https://example.org/", title: "" }, alice);
+  expect([await heading(), await listed()]).toEqual(["named", "example.com/named"]);
+});
