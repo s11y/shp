@@ -140,7 +140,7 @@
   .ui-row-sub { color: var(--ui-muted); font-size: 12px; line-height: 16px; }
   .ui-row-foot { display: flex; justify-content: space-between; padding-top: 12px; border-top: 1px solid var(--ui-line); }
 
-  .ui-mark { display: flex; flex: none; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 8px; background: var(--ui-ink); color: #fff; font-size: 14px; font-weight: 700; line-height: 20px; }
+  .ui-mark { flex: none; width: 28px; height: 28px; }
   .ui-brand { display: flex; align-items: center; gap: 10px; min-width: 0; font-size: 15px; font-weight: 700; line-height: 1.5; }
   .ui-brand-link { min-width: 0; border-radius: 8px; color: inherit; text-decoration: none; }
   .ui-truncate { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
