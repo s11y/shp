@@ -104,12 +104,14 @@ describe("編集画面のタブ", () => {
 });
 
 describe("未保存のまま離れるとき", () => {
-  const leavingAsks = () => !window.dispatchEvent(new Event("beforeunload", { cancelable: true }));
+  it("再読み込みやタブを閉じるときは、ブラウザに確認を出させない", async () => {
+    await typeName("New");
+    expect(window.dispatchEvent(new Event("beforeunload", { cancelable: true }))).toBe(true);
+  });
 
   it("変更がなければ確認しない", async () => {
     const confirm = vi.fn();
     vi.stubGlobal("confirm", confirm);
-    expect(leavingAsks()).toBe(false);
     await click('a[href="/admin/stats"]');
     expect(confirm).not.toHaveBeenCalled();
     expect(document.body.textContent).toBe("stats");
@@ -119,7 +121,6 @@ describe("未保存のまま離れるとき", () => {
     const confirm = vi.fn().mockReturnValueOnce(false).mockReturnValueOnce(true);
     vi.stubGlobal("confirm", confirm);
     await typeName("New");
-    expect(leavingAsks()).toBe(true);
     await click('a[href="/admin/stats"]');
     expect(name().value).toBe("New");
     await click('a[href="/admin/stats"]');
