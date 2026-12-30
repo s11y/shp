@@ -10,7 +10,7 @@ export function axisTicks(max: number): number[] {
 }
 
 // One series over consecutive days, oldest first. It shows values only on hover or tap,
-// so the screen that uses it must also list them as text.
+// so `DailyChart` also lists them as text.
 export function LineChart({ points }: { points: { label: string; value: number }[] }) {
   const [active, setActive] = useState<number | null>(null);
   const ticks = axisTicks(Math.max(...points.map((p) => p.value)));
@@ -31,26 +31,24 @@ export function LineChart({ points }: { points: { label: string; value: number }
   };
 
   return (
-    <div aria-hidden="true" className="flex gap-3 pt-2 pr-2 text-xs text-soft tabular-nums">
-      <div className="flex h-48 flex-col-reverse justify-between text-right">
+    <div aria-hidden="true" className="ui-chart">
+      <div className="ui-chart-ticks">
         {ticks.map((tick) => (
-          <span key={tick} className="flex h-0 items-center justify-end">
-            {tick.toLocaleString("ja-JP")}
-          </span>
+          <span key={tick}>{tick.toLocaleString("ja-JP")}</span>
         ))}
       </div>
-      <div className="min-w-0 flex-1">
+      <div className="ui-chart-main">
         <div
           data-plot
-          className="relative h-48 touch-pan-y"
+          className="ui-chart-plot"
           onPointerDown={select}
           onPointerMove={select}
           // A tap also ends with a leave, and its value should stay up.
           onPointerLeave={(event) => event.pointerType === "mouse" && setActive(null)}
         >
           {/* Widens the pointer area, so that all of the first and last dots react. */}
-          <div className="absolute inset-y-0 -inset-x-2" />
-          <svg viewBox="0 0 100 100" preserveAspectRatio="none" className="absolute inset-0 size-full overflow-visible">
+          <div className="ui-chart-reach" />
+          <svg viewBox="0 0 100 100" preserveAspectRatio="none">
             {ticks.map((tick) => (
               <line key={tick} x1="0" x2="100" y1={y(tick)} y2={y(tick)} stroke={tick === 0 ? "var(--ui-edge)" : "var(--ui-fill)"} vectorEffect="non-scaling-stroke" />
             ))}
@@ -59,25 +57,25 @@ export function LineChart({ points }: { points: { label: string; value: number }
             <polyline points={line} fill="none" stroke="var(--ui-ink)" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
           </svg>
           <span
-            className="absolute size-2 -translate-1/2 rounded-full bg-ink ring-2 ring-white"
+            className="ui-chart-dot"
             style={{ left: `${x(marked)}%`, top: `${y(points[marked]!.value)}%` }}
           />
           {active !== null && (
             <div
               data-tooltip
-              className="pointer-events-none absolute top-0 flex items-baseline gap-2 rounded-lg border border-edge bg-white px-2.5 py-1.5 whitespace-nowrap shadow-sm"
+              className="ui-chart-tip"
               // Shifted by its own share of the width, so it stays inside the plot at both ends.
               style={{ left: `${x(active)}%`, transform: `translateX(-${x(active)}%)` }}
             >
-              <strong className="text-sm text-ink">{points[active]!.value.toLocaleString("ja-JP")}</strong>
+              <strong>{points[active]!.value.toLocaleString("ja-JP")}</strong>
               <span>{points[active]!.label}</span>
             </div>
           )}
         </div>
-        <div className="relative mt-2 h-4">
+        <div className="ui-chart-days">
           {points.map(({ label }, i) =>
             (last - i) % labelEvery === 0 ? (
-              <span key={i} className="absolute -translate-x-1/2 whitespace-nowrap" style={{ left: `${x(i)}%` }}>
+              <span key={i} style={{ left: `${x(i)}%` }}>
                 {label}
               </span>
             ) : null,
@@ -85,5 +83,30 @@ export function LineChart({ points }: { points: { label: string; value: number }
         </div>
       </div>
     </div>
+  );
+}
+
+// "2026-12-05" -> "12/5". The date is already a local day, so no time zone applies.
+const shortDate = (date: string) => date.slice(5).split("-").map(Number).join("/");
+
+/** One count a day, as a line and as numbers. `days` runs from the oldest to today. */
+export function DailyChart({ days }: { days: { date: string; count: number }[] }) {
+  return (
+    <>
+      {/* Today is still being counted, so its point is named rather than dated. A new period drops the marked day. */}
+      <LineChart key={days.length} points={days.map((day, i) => ({ label: i === days.length - 1 ? "今日" : shortDate(day.date), value: day.count }))} />
+      <details className="ui-chart-numbers">
+        <summary className="ui-focus">数字で見る</summary>
+        {/* Newest first, so that today needs no scrolling. */}
+        <ol>
+          {[...days].reverse().map((day) => (
+            <li key={day.date}>
+              <time dateTime={day.date}>{shortDate(day.date)}</time>
+              <span>{day.count.toLocaleString("ja-JP")}</span>
+            </li>
+          ))}
+        </ol>
+      </details>
+    </>
   );
 }

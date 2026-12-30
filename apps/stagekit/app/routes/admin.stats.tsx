@@ -1,11 +1,11 @@
 import { Card, Page, PageHead } from "@shp/ui";
+import { DailyChart } from "@shp/ui/line-chart";
 import { eq } from "drizzle-orm";
 import { Link } from "react-router";
 import { requireOperator } from "../../src/auth/operator";
 import { createDb, getHomePage, getHourlyCounts } from "../../src/db/repo";
 import { studios } from "../../src/db/schema";
 import { clickRows, firstHour, summarize } from "../../src/domain/stats";
-import { LineChart } from "../admin/line-chart";
 import { snsLabel } from "../storefront/icons";
 import type { Route } from "./+types/admin.stats";
 
@@ -35,9 +35,6 @@ function Total({ label, value }: { label: string; value: number }) {
   );
 }
 
-// "2026-12-05" -> "12/5". The date is already a local day, so no time zone applies.
-const shortDate = (date: string) => date.slice(5).split("-").map(Number).join("/");
-
 export default function AdminStats({ loaderData }: Route.ComponentProps) {
   const { days, daily, views, clicks, links } = loaderData;
   return (
@@ -63,22 +60,7 @@ export default function AdminStats({ loaderData }: Route.ComponentProps) {
       </dl>
 
       <Card id="h-daily" title="日ごとの閲覧数">
-        {/* Today is still being counted, so its point is named rather than dated. */}
-        <LineChart key={days} points={daily.map((d, i) => ({ label: i === daily.length - 1 ? "今日" : shortDate(d.date), value: d.views }))} />
-        <details className="text-[13px]">
-          <summary className="ui-focus w-fit cursor-pointer rounded text-soft">数字で見る</summary>
-          {/* Newest first, so that today needs no scrolling. */}
-          <ol className="m-0 mt-2 flex list-none flex-col p-0 tabular-nums">
-            {[...daily].reverse().map((day) => (
-              <li key={day.date} className="flex justify-between border-t border-fill py-1.5 first:border-t-0">
-                <time dateTime={day.date} className="text-soft">
-                  {shortDate(day.date)}
-                </time>
-                <span>{day.views.toLocaleString("ja-JP")}</span>
-              </li>
-            ))}
-          </ol>
-        </details>
+        <DailyChart days={daily.map(({ date, views }) => ({ date, count: views }))} />
       </Card>
 
       <Card id="h-links" title="リンクごとのクリック数">

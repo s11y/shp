@@ -7,6 +7,7 @@
     ".": "./src/index.tsx",
     "./add-menu": "./src/add-menu.tsx",
     "./copy": "./src/copy.tsx",
+    "./line-chart": "./src/line-chart.tsx",
     "./flash": "./src/flash.tsx",
     "./date-time": "./src/date-time.tsx",
     "./ui.css": "./src/ui.css"

@@ -1,5 +1,6 @@
 import { Breadcrumb, Button, buttonClass, Card, Icon, ICONS, IconButton, PageHead, Row, RowMain, Rows, TextField } from "@shp/ui";
 import { CopyIconButton } from "@shp/ui/copy";
+import { DailyChart } from "@shp/ui/line-chart";
 import { rejected, saved, useFlash } from "@shp/ui/flash";
 import { data, Form, Link, redirect, useNavigation } from "react-router";
 import { z } from "zod";
@@ -13,7 +14,7 @@ export async function loader({ request, params, context: { env } }: Route.Loader
   const viewer = await requireViewer(request, env);
   const link = (await linkFor(env.DB, viewer, params.slug)) ?? notFound();
   const { host, origin } = shortHost(request);
-  return { link, days: await dailyClicks(env.DB, link.slug, Date.now()), address: `${host}/${link.slug}`, href: `${origin}/${link.slug}`, isAdmin: viewer.isAdmin };
+  return { link, days: await dailyClicks(env.DB, link.slug, Date.now()), address: `${host}/${link.slug}`, href: `${origin}/${link.slug}` };
 }
 
 export async function action({ request, params, context: { env } }: Route.ActionArgs) {
@@ -30,9 +31,7 @@ export async function action({ request, params, context: { env } }: Route.Action
   return { ...saved(), url: form.data.url };
 }
 
-const monthDay = (date: string) => `${Number(date.slice(5, 7))}月${Number(date.slice(8))}日`;
-
-export default function AdminLink({ loaderData: { link, days, address, href, isAdmin }, actionData }: Route.ComponentProps) {
+export default function AdminLink({ loaderData: { link, days, address, href }, actionData }: Route.ComponentProps) {
   const sending = useNavigation().state !== "idle";
   useFlash(actionData?.flash);
   return (
@@ -44,7 +43,7 @@ export default function AdminLink({ loaderData: { link, days, address, href, isA
       <Card title="短縮URL">
         <Rows>
           <Row>
-            <RowMain title={address} sub={isAdmin && `作った人：${link.ownerName}`} />
+            <RowMain title={address} />
             <a className={buttonClass("secondary", true)} href={href} target="_blank" rel="noreferrer" aria-label="リンクを開く" title="リンクを開く"><Icon d={ICONS.open} /></a>
             <CopyIconButton label="リンクをコピー" title="リンクをコピー" text={href} />
           </Row>
@@ -56,14 +55,7 @@ export default function AdminLink({ loaderData: { link, days, address, href, isA
         <div className="actions"><Button type="submit" variant="primary" disabled={sending}>保存する</Button></div>
       </Form>
       <Card title="クリック数" hint={`全部で ${link.clicks}回・過去30日は ${days.reduce((sum, day) => sum + day.count, 0)}回`}>
-        <Rows>
-          {days.map((day) => (
-            <Row key={day.date}>
-              <RowMain title={monthDay(day.date)} />
-              <span>{day.count}回</span>
-            </Row>
-          ))}
-        </Rows>
+        <DailyChart days={days} />
       </Card>
       <Form method="post" id="delete" onSubmit={(e) => { if (!confirm("このリンクを削除しますか？ 短縮URLは開けなくなります。")) e.preventDefault(); }} />
     </>
