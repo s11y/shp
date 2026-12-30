@@ -116,6 +116,12 @@ pnpm shp deploy apps/stagekit
 
 - **セットアップ URL を失くした。** 管理者を作る前なら、`pnpm shp setup --workers-dev --new-token` で新しい URL を表示できます。自分のドメインで始めた場合は、`--workers-dev` を最初と同じ `--domain` に替えます。
 - **パスワードを忘れた。** `pnpm shp reset-password <メールアドレス>` を実行すると、新しいパスワードが 1 回だけ表示されます。ログインしたあと、ダッシュボードの「アカウント」で変更してください。
+- **ログインに使うメールアドレスを忘れた。** 次のコマンドで、登録されているメンバーのメールアドレス、名前、役割を表示できます。`owner` がオーナーです。データは変わりません。
+
+  ```sh
+  npx wrangler d1 execute shp-gateway --remote --command "SELECT users.email, users.name, members.role FROM users JOIN members ON members.user_id = users.id"
+  ```
+
 - **管理者の作成やログインで `1102` のエラーが出る。** CPU 時間の上限を超えています。Workers Paid に切り替えてください。
 - **`already has a Worker named "gateway"` と出る。** ゲートウェイの URL に使う名前の Worker が、すでにアカウントにあります。その Worker の名前を変えるか削除してから、もう一度実行します。
 - **`R2 is not enabled` と出る。** 事前準備の 1 を済ませ、もう一度実行します。
