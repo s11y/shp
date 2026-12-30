@@ -1,0 +1,11 @@
+// Local dev: the gateway with shortkit bound as APP_SHORTKIT. Seed with dev/seed.sql.
+{
+  "name": "shp-gateway",
+  "main": "../../gateway/src/index.ts",
+  "compatibility_date": "2026-11-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "rules": [{ "type": "Text", "globs": ["**/*.css"], "fallthrough": true }],
+  "d1_databases": [{ "binding": "DB", "database_name": "shp-gateway", "database_id": "00000000-0000-0000-0000-000000000000", "migrations_dir": "../../gateway/migrations" }],
+  "vars": { "GATEWAY_HOST": "gateway.apps.localhost" },
+  "services": [{ "binding": "APP_SHORTKIT", "service": "shp-shortkit" }]
+}

@@ -1,0 +1,10 @@
+/* What only shortkit has. The rest is @shp/ui. */
+@import "@shp/ui/ui.css";
+
+.stack { display: grid; gap: 16px; }
+.actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.row-link { flex: 1; min-width: 0; text-decoration: none; }
+.row-link:hover .ui-row-title { text-decoration: underline; }
+
+.guest { display: grid; gap: 16px; margin: 0 auto; padding: 40px 16px 64px; }
+.narrow { max-width: 560px; }
