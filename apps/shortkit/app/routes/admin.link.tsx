@@ -41,7 +41,7 @@ export default function AdminLink({ loaderData: { link, days, address, href, isA
       <PageHead title={link.slug}>
         <IconButton type="submit" form="delete" variant="danger" icon={ICONS.trash} label="リンクを削除" name="intent" value="delete" />
       </PageHead>
-      <Card title="短いリンク">
+      <Card title="短縮URL">
         <Rows>
           <Row>
             <RowMain title={address} sub={isAdmin && `作った人：${link.ownerName}`} />
@@ -50,13 +50,11 @@ export default function AdminLink({ loaderData: { link, days, address, href, isA
           </Row>
         </Rows>
       </Card>
-      <Card title="飛び先">
-        {/* A new key shows the address as it was stored. A refused one stays as typed. */}
-        <Form method="post" className="stack" key={`${link.slug} ${link.url}`} noValidate>
-          <TextField name="url" label="長い URL" inputMode="url" autoCapitalize="none" defaultValue={actionData?.ok === false ? actionData.url : link.url} errors={actionData?.errors.url} />
-          <div className="actions"><Button type="submit" variant="primary" disabled={sending}>保存する</Button></div>
-        </Form>
-      </Card>
+      {/* A new key shows the address as it was stored. A refused one stays as typed. */}
+      <Form method="post" className="ui-card" key={`${link.slug} ${link.url}`} noValidate>
+        <TextField name="url" label="リンク元" inputMode="url" autoCapitalize="none" defaultValue={actionData?.ok === false ? actionData.url : link.url} errors={actionData?.errors.url} />
+        <div className="actions"><Button type="submit" variant="primary" disabled={sending}>保存する</Button></div>
+      </Form>
       <Card title="クリック数" hint={`全部で ${link.clicks}回・過去30日は ${days.reduce((sum, day) => sum + day.count, 0)}回`}>
         <Rows>
           {days.map((day) => (
@@ -67,7 +65,7 @@ export default function AdminLink({ loaderData: { link, days, address, href, isA
           ))}
         </Rows>
       </Card>
-      <Form method="post" id="delete" onSubmit={(e) => { if (!confirm("このリンクを削除しますか？ 短いリンクは開けなくなります。")) e.preventDefault(); }} />
+      <Form method="post" id="delete" onSubmit={(e) => { if (!confirm("このリンクを削除しますか？ 短縮URLは開けなくなります。")) e.preventDefault(); }} />
     </>
   );
 }
