@@ -36,7 +36,7 @@ slotkit を公開した人が Google Cloud で次の準備をすると、管理�
    1. 「API とサービス」の「[認証情報](https://console.cloud.google.com/apis/credentials)」を開き、画面上部の「認証情報を作成」から「OAuth クライアント ID」を選びます。
    2. 「アプリケーションの種類」で「ウェブ アプリケーション」を選びます。「名前」は「slotkit」など、自分が見分けられるものにします。
    3. 「承認済みの JavaScript 生成元」は空のままにします。
-   4. 「承認済みのリダイレクト URI」の「URI を追加」を押し、`https://slotkit.<サブドメイン>.workers.dev/admin/calendars/google` を入れます。独自ドメインを使うときは `https://slotkit.<ドメイン>/admin/calendars/google` です。1 文字でも違うとつながりません。
+   4. 「承認済みのリダイレクト URI」の「URI を追加」を押し、`https://slotkit.<サブドメイン>.workers.dev/admin/calendars/google` を入れます。独自ドメインを使うときは `https://slotkit.<ドメイン>/admin/calendars/google` です。1 文字でも違うとつながりません。あとから独自ドメインを付けたときは、独自ドメインの URI を追加してください。
    5. 「作成」を押し、表示されたクライアント ID とクライアント シークレットを控えます。シークレットはあとから表示できないことがあるので、画面を閉じる前にコピーするか、JSON をダウンロードします。シークレットはリポジトリに入れません。
 6. slotkit を公開したあと、クライアント ID とシークレットを登録します。リポジトリの一番上で、次の 2 つを 1 つずつ実行します。
 

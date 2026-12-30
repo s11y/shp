@@ -10,22 +10,23 @@
 | `shp deploy [dir]` | `install` from a built app directory. `apps/stagekit` works as is after `pnpm --filter @stagekit/web build` (`build/server` becomes `worker/`, `build/client` becomes `worker/client/`) |
 | `shp delete <id> [--purge]` | (workers.dev: delete the entry Worker,) unregister, redeploy gateway, delete the Worker; `--purge` also deletes D1/R2/KV named `shp-<id>--<binding>`, never adopted ones |
 | `shp reset-password <email>` | new one-time password for an operator (printed once); ends their sessions |
-| `shp domain add <app-id> <hostname>` | Custom Domain for an app: validates the hostname, refuses one owned by another app, refuses one that already has a DNS record or belongs to another Worker (see "Routing and DNS"), deploys the gateway with route `{ pattern, custom_domain: true }`, then inserts the `app_hosts` row (kind `custom`). Repeating converges |
-| `shp domain remove <hostname>` / `shp domain list [app-id]` | drop the row and route, redeploy / list custom hosts |
+| `shp domain add <app-id \| gateway> <hostname>` | Custom Domain for an app or the gateway, which then stops answering on workers.dev: validates the hostname, refuses one owned by another app, refuses one that already has a DNS record or belongs to another Worker (see "Routing and DNS"), deploys the gateway with route `{ pattern, custom_domain: true }`, then inserts the `app_hosts` row (kind `custom`), or for the gateway saves `gatewayHost` in the setting `placement`. Repeating converges |
+| `shp domain remove <hostname>` / `shp domain list [app-id \| gateway]` | drop the row and route, redeploy; removing the last one brings workers.dev back / list custom hosts |
 | `shp release [dir] [--version v] [--out file]` | write `shp-app.tar.gz` |
 
 `--home <dir>` moves the directory for generated files (default `<repo>/.shp`, gitignored). `--dry-run` prints every wrangler command and runs it against an in-memory fake account. That account starts from the real settings and adopted resources, which are only read; if they cannot be read (not logged in, offline) it says so and starts empty. Nothing is carried from one dry run to the next.
 
 ## workers.dev mode
 
-For an account with no domain. `workers.dev` hostnames cannot be routed to another Worker, so:
+For an account with no domain, or with one that is given to each app by `shp domain add`. `workers.dev` hostnames cannot be routed to another Worker, so:
 
 - the gateway deploys as `shp-gateway` with `workers_dev: true`, no routes, and `GATEWAY_HOST = gateway.<subdomain>.workers.dev`. That URL is an entry Worker named `gateway`, like the ones for apps below. `shp-gateway.<subdomain>.workers.dev` redirects to it (`GATEWAY_OLD_HOST`). If the account already has a Worker `gateway` that shp did not create, the command stops before it deploys the gateway. The `settings` row `gateway_entry` records that the Worker is ours;
 - each app `<id>` gets, besides its app Worker `shp-<id>` (`workers_dev: false`), an entry Worker named `<id>` (`workers_dev: true`) whose whole code is `env.GATEWAY.fetch(request)` (`src/entry-worker.ts`; `GATEWAY` is a service binding to `shp-gateway`). The request goes through unchanged, so the gateway sees the Host `<id>.<subdomain>.workers.dev` and finds the app in `app_hosts` (kind `subdomain`). Checked with a local multi-config `wrangler dev` (entry -> gateway -> app all saw the same Host);
 - install order: app Worker, registry rows and gateway (service bindings), then the entry Worker. `shp delete` removes the entry Worker first;
 - the subdomain is read from the URL `wrangler deploy` prints (wrangler has no command that shows it): the first `setup --workers-dev` deploys the gateway once to learn it, then deploys again with `GATEWAY_HOST`. `--subdomain` skips the first deploy. The account must already have a workers.dev subdomain registered;
 - app ids starting with `shp-` are refused (the entry Worker `<id>` would collide with `shp-gateway` or an app Worker);
-- `shp domain add` still works (custom domains need a zone on the account), but not for `*.workers.dev` hosts.
+- `shp domain add` works here too (custom domains need a zone on the account), but not for `*.workers.dev` hosts;
+- an app with a custom domain has no entry Worker and no `subdomain` row, and the gateway with one deploys with `workers_dev: false` and no entry Worker. The row (for the gateway, `gateway_entry`) marks the entry Worker as ours, so a Worker with that name is deleted only while the row exists. An app that got its domain from an older version loses its entry Worker on the next `shp install` or `shp deploy`.
 
 ## Adopting existing resources
 
@@ -35,7 +36,7 @@ For an account with no domain. `workers.dev` hostnames cannot be routed to anoth
 
 Everything the CLI remembers is in the gateway's own D1 `shp-gateway`, so another machine or CI needs only access to the Cloudflare account:
 
-- table `settings`: `placement` (`domain` + zone, or `workers-dev` + subdomain) and `public_keys` (identity public keys, newest first);
+- table `settings`: `placement` (`domain` + zone, or `workers-dev` + subdomain and the gateway's custom domain) and `public_keys` (identity public keys, newest first);
 - table `adoptions`: one row per adopted binding.
 
 `shp setup` creates the database and writes the settings; every other command reads them and fails with "run `shp setup` first" when they are not there. The D1 id is not stored: it is looked up by name on each run.

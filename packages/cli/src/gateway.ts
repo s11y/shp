@@ -3,7 +3,7 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { bindingName, type AppManifest } from "@shp/app-sdk";
 import { d1Execute, GATEWAY_DB, GATEWAY_LABEL, GATEWAY_WORKER, secretNames, sqlString } from "./cloud.ts";
-import { deployEntryWorker, writeEntryWorker } from "./entry-worker.ts";
+import { deleteEntryWorker, deployEntryWorker, writeEntryWorker } from "./entry-worker.ts";
 import { parseJsonc } from "./jsonc.ts";
 import { must, type Runner } from "./runner.ts";
 import type { State } from "./state.ts";
@@ -17,8 +17,11 @@ export type GatewayPaths = { home: string; gatewaySrcDir: string };
 /** `<id>.<domain>`, or `<id>.<subdomain>.workers.dev` (the entry Worker `<id>` answers there). */
 export const appHostname = (id: string, state: State): string => (state.mode === "domain" ? `${id}.${state.domain}` : `${id}.${state.workersSubdomain}.workers.dev`);
 
+/** The custom domain given to the gateway with `shp domain add gateway`. */
+export const gatewayCustomHost = (state: State): string | undefined => (state.mode === "workers-dev" ? state.gatewayHost : undefined);
+
 /** The gateway's own host. */
-export const gatewayHostname = (state: State): string => appHostname(GATEWAY_LABEL, state);
+export const gatewayHostname = (state: State): string => gatewayCustomHost(state) ?? appHostname(GATEWAY_LABEL, state);
 
 /** Placeholder used only for the first gateway deploy, which has to run before the real subdomain is known. */
 export const UNKNOWN_SUBDOMAIN = "unknown";
@@ -43,6 +46,8 @@ export function writeGatewayConfig(p: GatewayPaths, state: State, apps: Installe
   const file = gatewayConfigPath(p.home);
   const rel = (target: string) => path.relative(path.dirname(file), path.join(p.gatewaySrcDir, target));
   const { $schema: _schema, ...rest } = base;
+  const ownHost = gatewayCustomHost(state);
+  const onWorkersDev = state.mode === "workers-dev" && !ownHost;
   const config = {
     ...rest,
     name: GATEWAY_WORKER,
@@ -50,16 +55,16 @@ export function writeGatewayConfig(p: GatewayPaths, state: State, apps: Installe
     d1_databases: [d1Binding(p, state.gatewayDbId)],
     services: [...apps].sort((a, b) => (a.id < b.id ? -1 : 1)).map((a) => ({ binding: bindingName(a.id), service: a.worker_name })),
     // Custom Domains take a bare hostname; wrangler finds the zone itself and fails if it is not on this account.
-    ...(state.mode === "workers-dev" ? { workers_dev: true, preview_urls: false } : {}),
+    ...(state.mode === "workers-dev" ? { workers_dev: onWorkersDev, preview_urls: false } : {}),
     routes: [
       ...(state.mode === "domain" ? [{ pattern: `*.${state.domain}/*`, zone_name: state.zone }] : []),
-      ...[...new Set(customHosts)].sort().map((pattern) => ({ pattern, custom_domain: true })),
+      ...[...new Set(ownHost ? [ownHost, ...customHosts] : customHosts)].sort().map((pattern) => ({ pattern, custom_domain: true })),
     ],
     vars: {
       ...rest.vars,
       GATEWAY_HOST: gatewayHostname(state),
       // The Worker's own URL, which was the gateway's host before it had an entry Worker.
-      ...(state.mode === "workers-dev" ? { GATEWAY_OLD_HOST: appHostname(GATEWAY_WORKER, state) } : {}),
+      ...(onWorkersDev ? { GATEWAY_OLD_HOST: appHostname(GATEWAY_WORKER, state) } : {}),
     },
   };
   mkdirSync(path.dirname(file), { recursive: true });
@@ -69,17 +74,26 @@ export function writeGatewayConfig(p: GatewayPaths, state: State, apps: Installe
 
 export const listApps = (r: Runner, config: string): InstalledApp[] => d1Execute(r, config, "SELECT id, worker_name, version FROM apps ORDER BY id") as InstalledApp[];
 
-export function registerApp(r: Runner, config: string, app: { manifest: AppManifest; workerName: string; version: string; hostname: string }): void {
+export function registerApp(r: Runner, config: string, app: { manifest: AppManifest; workerName: string; version: string; hostname?: string }): void {
   const m = app.manifest;
   d1Execute(
     r,
     config,
     `INSERT INTO apps (id, name, worker_name, manifest, version) VALUES (${sqlString(m.id)}, ${sqlString(m.name)}, ${sqlString(app.workerName)}, ${sqlString(JSON.stringify(m))}, ${sqlString(app.version)}) ` +
-      `ON CONFLICT(id) DO UPDATE SET name = excluded.name, worker_name = excluded.worker_name, manifest = excluded.manifest, version = excluded.version; ` +
-      `INSERT INTO app_hosts (hostname, app_id, kind) VALUES (${sqlString(app.hostname)}, ${sqlString(m.id)}, 'subdomain') ` +
-      `ON CONFLICT(hostname) DO UPDATE SET app_id = excluded.app_id, kind = excluded.kind`,
+      `ON CONFLICT(id) DO UPDATE SET name = excluded.name, worker_name = excluded.worker_name, manifest = excluded.manifest, version = excluded.version`,
   );
+  if (app.hostname) addSubdomainHost(r, config, app.hostname, m.id);
 }
+
+export const addSubdomainHost = (r: Runner, config: string, hostname: string, appId: string): void =>
+  void d1Execute(
+    r,
+    config,
+    `INSERT INTO app_hosts (hostname, app_id, kind) VALUES (${sqlString(hostname)}, ${sqlString(appId)}, 'subdomain') ON CONFLICT(hostname) DO UPDATE SET app_id = excluded.app_id, kind = excluded.kind`,
+  );
+
+export const removeSubdomainHost = (r: Runner, config: string, hostname: string): void =>
+  void d1Execute(r, config, `DELETE FROM app_hosts WHERE hostname = ${sqlString(hostname)} AND kind = 'subdomain'`);
 
 export const unregisterApp = (r: Runner, config: string, id: string): void =>
   void d1Execute(r, config, `DELETE FROM app_hosts WHERE app_id = ${sqlString(id)}; DELETE FROM apps WHERE id = ${sqlString(id)}`);
@@ -107,11 +121,18 @@ function claimGatewayEntry(r: Runner, p: GatewayPaths, config: string): void {
   d1Execute(r, config, "INSERT INTO settings (key, value) VALUES ('gateway_entry', 'true')");
 }
 
+/** Deletes the Worker `gateway`, if it is the one shp created. */
+export function retireGatewayEntry(r: Runner, config: string, log: (m: string) => void): void {
+  if (!d1Execute(r, config, "SELECT 1 FROM settings WHERE key = 'gateway_entry'").length) return;
+  deleteEntryWorker(r, GATEWAY_LABEL, log);
+  d1Execute(r, config, "DELETE FROM settings WHERE key = 'gateway_entry'");
+}
+
 /** Migrate the gateway's D1, which the code deployed here expects, rebuild its service bindings and custom-domain routes from the registry, then deploy. `extraHosts` are routes to add before their registry row exists. */
 export function syncGateway(r: Runner, p: GatewayPaths, state: State, log: (m: string) => void, extraHosts: string[] = []): void {
   const probe = writeGatewayConfig(p, state, []);
   must(r, ["d1", "migrations", "apply", GATEWAY_DB, "--remote", "-c", probe]);
-  const hasEntry = state.mode === "workers-dev" && state.workersSubdomain !== UNKNOWN_SUBDOMAIN;
+  const hasEntry = state.mode === "workers-dev" && state.workersSubdomain !== UNKNOWN_SUBDOMAIN && !state.gatewayHost;
   if (hasEntry) claimGatewayEntry(r, p, probe);
   const apps = listApps(r, probe);
   const hosts = [...listCustomHosts(r, probe).map((h) => h.hostname), ...extraHosts];

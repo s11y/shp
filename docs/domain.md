@@ -1,6 +1,6 @@
-# 公開ページに独自ドメインを付ける
+# 独自ドメインを付ける
 
-stagekit の公開ページを `https://links.example.com` のような自分のドメインで開けるようにする手順です。先に「[デプロイ手順書](deploy.md)」で stagekit を公開しておいてください。
+stagekit の公開ページを `https://links.example.com` のような自分のドメインで開けるようにする手順です。ゲートウェイのダッシュボードにも同じ方法で付けられます。先に「[デプロイ手順書](deploy.md)」で stagekit を公開しておいてください。
 
 ドメインの状況に合わせて、始めるところを選びます。
 
@@ -63,7 +63,24 @@ Cloudflare で取る手順は次のとおりです。
 
 4. `https://links.example.com` を開き、公開ページが出ることを確かめます。
 
-DNS レコードと HTTPS の証明書は Cloudflare が作ります。自分で追加する必要はありません。元の `stagekit.<サブドメイン>.workers.dev` の URL も、そのまま使えます。
+DNS レコードと HTTPS の証明書は Cloudflare が作ります。自分で追加する必要はありません。
+
+> [!IMPORTANT]
+> ドメインを付けると、元の `stagekit.<サブドメイン>.workers.dev` の URL は開けなくなります。プロフィール欄などに元の URL を貼っているなら、新しい URL に貼り替えてください。証明書ができるまでの数分は、どちらの URL でも開けないことがあります。
+
+古い版の shp でドメインを付けた場合は、元の URL がまだ使えます。[新しい版にする](deploy.md#新しい版にする)手順で更新すると、開けなくなります。
+
+## ゲートウェイに付ける
+
+メンバーの追加などに使うダッシュボードも、`gateway` という名前を指定すると自分のドメインに移せます。公開ページとは別のホスト名を選びます。
+
+```sh
+pnpm shp domain add gateway gateway.example.com
+```
+
+`https://gateway.example.com` を開き、ログインできることを確かめます。元の `gateway.<サブドメイン>.workers.dev` は開けなくなります。
+
+`--domain` で始めた場合は、ダッシュボードがすでに `gateway.<ドメイン>` にあるので、この手順は要りません。
 
 ## 確認する、外す
 
@@ -72,7 +89,7 @@ pnpm shp domain list
 pnpm shp domain remove links.example.com
 ```
 
-`list` は付けたドメインの一覧を表示します。`remove` は公開ページからドメインを外します。ドメインの契約は残ります。
+`list` は付けたドメインの一覧を表示します。`remove` は公開ページやゲートウェイからドメインを外します。最後のドメインを外すと、`workers.dev` の URL がまた使えるようになります。ドメインの契約は残ります。
 
 ## うまくいかないとき
 
