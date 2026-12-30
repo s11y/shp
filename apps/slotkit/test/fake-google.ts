@@ -1,6 +1,7 @@
 // Google, in memory: the endpoints of src/google.ts with the status codes the real ones answer with.
 import { vi } from "vitest";
 import { SCOPES } from "../src/google";
+import { DAY } from "../src/time";
 
 type Event = { id: string; summary: string; description: string; location: string; start: { dateTime: string }; end: { dateTime: string }; attendees?: unknown; cancelled?: true };
 
@@ -50,6 +51,15 @@ export function fakeGoogle() {
     if (!request.headers.get("authorization")?.startsWith("Bearer access-")) return json({}, 401);
     const path = url.pathname.replace("/calendar/v3", "").split("/").slice(1).map(decodeURIComponent);
     const body = request.method === "POST" ? await request.json<any>() : undefined;
+
+    if (path[0] === "freeBusy") {
+      const [start, end] = [Date.parse(body.timeMin), Date.parse(body.timeMax)];
+      if (end - start > 60 * DAY) return json({ error: "timeRangeTooLong" }, 400);
+      const primary = g.calendars.find((c) => c.primary)!.id;
+      if (g.unreadable.has(primary)) return json({ calendars: { primary: { errors: [{ reason: "notFound" }], busy: [] } } });
+      const busy = (g.busy[primary] ?? []).filter((b) => b.start < end && b.end > start);
+      return json({ calendars: { primary: { busy: busy.map((b) => ({ start: new Date(b.start).toISOString(), end: new Date(b.end).toISOString() })) } } });
+    }
 
     // One calendar a page, so that only a client that follows the pages sees them all.
     if (path[0] === "users") {

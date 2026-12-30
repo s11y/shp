@@ -30,6 +30,7 @@
 .times { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 8px; }
 .time { min-height: 44px; border: 1px solid var(--ui-edge); border-radius: 8px; background: #fff; font-weight: 600; font-variant-numeric: tabular-nums; }
 .time:hover { background: var(--ui-ground); }
+.time[data-mine] { border-style: dashed; color: var(--ui-muted); font-weight: 400; }
 .time[aria-pressed=true] { background: var(--ui-ink); border-color: var(--ui-ink); color: #fff; }
 
 .options { gap: 0; padding: 0; }
