@@ -3,14 +3,14 @@ import { CopyIconButton } from "@shp/ui/copy";
 import { data, Form, Link, redirect, useNavigation } from "react-router";
 import { z } from "zod";
 import { parseForm, type FieldErrors } from "../../src/form";
-import { requireViewer } from "../../src/host";
+import { ownHostnames, requireViewer, shortHost } from "../../src/host";
 import { destination, Slug } from "../../src/link";
 import { createLink, listLinks } from "../../src/store";
 import type { Route } from "./+types/admin.home";
 
 export async function loader({ request, context: { env } }: Route.LoaderArgs) {
   const viewer = await requireViewer(request, env);
-  return { links: await listLinks(env.DB, viewer), host: new URL(request.url).host, isAdmin: viewer.isAdmin };
+  return { links: await listLinks(env.DB, viewer), ...shortHost(request), isAdmin: viewer.isAdmin };
 }
 
 export async function action({ request, context: { env } }: Route.ActionArgs) {
@@ -19,7 +19,7 @@ export async function action({ request, context: { env } }: Route.ActionArgs) {
   const values = { url: String(body.get("url") ?? ""), slug: String(body.get("slug") ?? "") };
   const refused = (errors: FieldErrors, status: number) => data({ errors, values }, status);
   const form = parseForm(z.object({
-    url: destination(new URL(request.url).hostname),
+    url: destination(ownHostnames(request)),
     // Left empty, one is made up.
     slug: z.string().trim().transform((text) => text || null).pipe(Slug.nullable()),
   }), body);
@@ -29,7 +29,7 @@ export async function action({ request, context: { env } }: Route.ActionArgs) {
   return redirect(`/admin/links/${slug}`);
 }
 
-export default function AdminHome({ loaderData: { links, host, isAdmin }, actionData }: Route.ComponentProps) {
+export default function AdminHome({ loaderData: { links, host, origin, isAdmin }, actionData }: Route.ComponentProps) {
   const sending = useNavigation().state !== "idle";
   return (
     <>
@@ -51,7 +51,7 @@ export default function AdminHome({ loaderData: { links, host, isAdmin }, action
                     <span className="ui-row-sub">クリック {link.clicks}回{isAdmin && `・${link.ownerName}`}</span>
                   </RowMain>
                 </Link>
-                <CopyIconButton label={`${host}/${link.slug} をコピー`} title="リンクをコピー" path={`/${link.slug}`} />
+                <CopyIconButton label={`${host}/${link.slug} をコピー`} title="リンクをコピー" text={`${origin}/${link.slug}`} />
               </Row>
             ))}
           </Rows>

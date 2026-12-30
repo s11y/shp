@@ -1,3 +1,4 @@
+import { PUBLIC_HOST_HEADER } from "@shp/app-sdk";
 import { env } from "cloudflare:workers";
 import { beforeEach, expect, it } from "vitest";
 import { as, base, clearDatabase, createLink, expectClicks, get, linkPage, post } from "./helpers";
@@ -160,4 +161,21 @@ it("says a link is not found when there is none, whatever was asked for", async 
     expect([path, (await get(path)).status]).toEqual([path, 404]);
   }
   expect(await (await get("/nothing")).text()).toContain("ページが見つかりません");
+});
+
+it("shows short links on the public host when the gateway names one", async () => {
+  await createLink("https://example.org/", "split");
+  const admin = { ...(await as("alice")), [PUBLIC_HOST_HEADER]: "s.example" };
+  for (const path of ["/admin", "/admin/links/split"]) {
+    const html = await (await get(path, admin)).text();
+    expect(html).toContain("s.example/split");
+    expect(html).not.toContain("example.com/split");
+  }
+  expect(await (await get("/admin", await as("alice"))).text()).toContain("example.com/split");
+
+  for (const url of ["https://s.example/split", `${base}/split`]) {
+    expect((await post("/admin?index", { url, slug: "loop" }, admin)).status).toBe(400);
+    expect((await post("/admin/links/split", { url }, admin)).status).toBe(400);
+  }
+  expect(await linkCount()).toBe(1);
 });

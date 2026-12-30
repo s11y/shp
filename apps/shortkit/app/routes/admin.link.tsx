@@ -4,7 +4,7 @@ import { rejected, saved, useFlash } from "@shp/ui/flash";
 import { data, Form, Link, redirect, useNavigation } from "react-router";
 import { z } from "zod";
 import { notFound, parseForm } from "../../src/form";
-import { requireViewer } from "../../src/host";
+import { ownHostnames, requireViewer, shortHost } from "../../src/host";
 import { destination } from "../../src/link";
 import { dailyClicks, deleteLink, linkFor, updateUrl } from "../../src/store";
 import type { Route } from "./+types/admin.link";
@@ -12,7 +12,7 @@ import type { Route } from "./+types/admin.link";
 export async function loader({ request, params, context: { env } }: Route.LoaderArgs) {
   const viewer = await requireViewer(request, env);
   const link = (await linkFor(env.DB, viewer, params.slug)) ?? notFound();
-  const { host, origin } = new URL(request.url);
+  const { host, origin } = shortHost(request);
   return { link, days: await dailyClicks(env.DB, link.slug, Date.now()), address: `${host}/${link.slug}`, href: `${origin}/${link.slug}`, isAdmin: viewer.isAdmin };
 }
 
@@ -24,7 +24,7 @@ export async function action({ request, params, context: { env } }: Route.Action
     await deleteLink(env.DB, viewer, params.slug);
     return redirect("/admin");
   }
-  const form = parseForm(z.object({ url: destination(new URL(request.url).hostname) }), body);
+  const form = parseForm(z.object({ url: destination(ownHostnames(request)) }), body);
   if (!form.ok) return data({ ...rejected(form.errors), url: String(body.get("url") ?? "") }, 400);
   await updateUrl(env.DB, viewer, params.slug, form.data.url);
   return { ...saved(), url: form.data.url };

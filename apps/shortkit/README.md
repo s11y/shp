@@ -20,14 +20,21 @@ pnpm shp deploy apps/shortkit
 
 ## 短いドメインを付ける
 
-ドメインを持っていれば、短縮URLをそのドメインにできます。ドメインの準備は「[独自ドメインを付ける](../../docs/domain.md)」と同じです。
+ドメインを持っていれば、短縮URLだけを短いドメインにできます。ドメインの準備は「[独自ドメインを付ける](../../docs/domain.md)」と同じです。
 
 ```sh
-pnpm shp domain add shortkit s.example.com
+pnpm shp domain add shortkit s.example.com --public
 ```
 
-- `--workers-dev` で始めた場合、ドメインを付けると元の `workers.dev` の URL は開けなくなります。配ったあとの短縮URLも使えなくなるので、配る前に付けてください。
-- 管理画面に出る短縮URLは、管理画面を開いているホスト名になります。短いドメインのリンクをコピーするには、そのドメインの `/admin` を開きます。
+管理画面の URL は変わりません。管理画面にも自分のドメインを付けるときは、`--public` を付けずに別のホスト名を渡します。
+
+```sh
+pnpm shp domain add shortkit shortkit.example.com
+```
+
+- `--public` を付けたドメインでは、ログインできません。`/admin` を開くと、管理画面のドメインに移ります。
+- 管理画面に出る短縮URLは、`--public` を付けたドメインになります。2 つ以上あるときは、名前順で最初のものです。無ければ、管理画面と同じドメインになります。
+- `--workers-dev` で始めた場合、`--public` を付けずにドメインを付けると、元の `workers.dev` の URL は開けなくなります。そこで配った短縮URLも使えなくなるので、配る前に付けてください。
 
 ## 手元で動かす
 
@@ -37,7 +44,7 @@ pnpm --filter @shortkit/web local:setup
 pnpm --filter @shortkit/web local
 ```
 
-`local:setup` が最後に表示する URL を開いて管理者を作ると、`http://shortkit.apps.localhost:8787/admin` を使えます。
+`local:setup` が最後に表示する URL を開いて管理者を作ると、`http://shortkit.apps.localhost:8787/admin` を使えます。短縮URLは `http://s.apps.localhost:8787/<文字>` です。
 
 ## 知っておくこと
 
