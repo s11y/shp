@@ -20,6 +20,7 @@ const USAGE = `Usage:
   shp deploy [app dir] [--use-d1 ...] [--use-r2 ...] [--use-kv ...]
   shp delete <id> [--purge]
   shp domain add <app id | gateway> <hostname>   (it then stops answering on workers.dev)
+  shp domain add <app id> <hostname> --public    (public pages only, no admin or sign-in there; workers.dev stays)
   shp domain remove <hostname>
   shp domain list [app id | gateway]
   shp release [app dir] [--version <v>] [--out <file>]
@@ -53,6 +54,7 @@ async function main(argv: string[]): Promise<void> {
       "rotate-key": { type: "boolean" },
       "new-token": { type: "boolean" },
       purge: { type: "boolean" },
+      public: { type: "boolean" },
       version: { type: "string" },
       out: { type: "string" },
       home: { type: "string" },
@@ -92,10 +94,10 @@ async function main(argv: string[]): Promise<void> {
       if (!arg) throw new Error("delete needs an app id");
       return remove(ctx, arg, { purge: values.purge });
     case "domain":
-      if (arg === "add" && positionals[2] && positionals[3]) return domainAdd(ctx, positionals[2], positionals[3]);
+      if (arg === "add" && positionals[2] && positionals[3]) return domainAdd(ctx, positionals[2], positionals[3], { public: values.public });
       if (arg === "remove" && arg2) return domainRemove(ctx, arg2);
       if (arg === "list") return domainList(ctx, arg2);
-      throw new Error("usage: shp domain add <app id | gateway> <hostname> | remove <hostname> | list [app id | gateway]");
+      throw new Error("usage: shp domain add <app id | gateway> <hostname> [--public] | remove <hostname> | list [app id | gateway]");
     case "release":
       await release(ctx, arg ?? ".", { version: values.version, out: values.out });
       return;

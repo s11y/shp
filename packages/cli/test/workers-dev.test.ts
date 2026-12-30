@@ -247,3 +247,42 @@ test("the first setup deploys the gateway before putting its secrets", async () 
   const firstPut = t.cloud.calls.findIndex((a) => a[0] === "secret" && a[1] === "put");
   assert.ok(firstDeploy >= 0 && firstDeploy < firstPut);
 });
+
+const onWorkersDev = { hostname: `dummy.${SUB}.workers.dev`, app_id: "dummy", kind: "subdomain" };
+const customHost = (hostname: string) => ({ hostname, app_id: "dummy", kind: "custom" });
+
+test("an app with only public-only domains stays on workers.dev, also after another install", async () => {
+  const t = await ready();
+  await install(t.ctx, appDir());
+  await domainAdd(t.ctx, "dummy", "s.example", { public: true });
+  assert.ok(t.cloud.workers.has("dummy"));
+  assert.deepEqual(hosts(t), [onWorkersDev, customHost("s.example")]);
+
+  t.logs.length = 0;
+  await install(t.ctx, appDir());
+  assert.ok(t.cloud.workers.has("dummy"));
+  assert.ok(t.logs.some((l) => l.includes(`Installed dummy: https://dummy.${SUB}.workers.dev`)));
+});
+
+test("workers.dev follows the last domain that is not public only", async () => {
+  const t = await ready();
+  await install(t.ctx, appDir());
+  await domainAdd(t.ctx, "dummy", "s.example", { public: true });
+  await domainAdd(t.ctx, "dummy", "a.example");
+  assert.ok(!t.cloud.workers.has("dummy"));
+
+  await domainAdd(t.ctx, "dummy", "a.example", { public: true });
+  assert.ok(t.cloud.workers.has("dummy"), "turned public, it is no longer a main host");
+  assert.deepEqual(hosts(t), [customHost("a.example"), onWorkersDev, customHost("s.example")]);
+
+  await domainAdd(t.ctx, "dummy", "a.example");
+  assert.ok(!t.cloud.workers.has("dummy"));
+  domainRemove(t.ctx, "a.example");
+  assert.ok(t.cloud.workers.has("dummy"), "only the public-only domain is left");
+  assert.deepEqual(hosts(t), [onWorkersDev, customHost("s.example")]);
+
+  await domainAdd(t.ctx, "dummy", "a.example");
+  domainRemove(t.ctx, "s.example");
+  assert.ok(!t.cloud.workers.has("dummy"), "a main domain is still there");
+  assert.deepEqual(hosts(t), [customHost("a.example")]);
+});

@@ -1,7 +1,7 @@
 import { expect, it } from "vitest";
 import { destination, randomSlug, Slug } from "../src/link";
 
-const parse = (typed: string) => destination("s.example").safeParse(typed);
+const parse = (typed: string) => destination(["admin.example", "s.example"]).safeParse(typed);
 
 it.each([
   ["example.com/a?b=1#c", "https://example.com/a?b=1#c"],
@@ -25,6 +25,7 @@ it.each([
   "user:pass@example.com",
   "not a url",
   "https://s.example/abc",
+  "https://admin.example/abc",
   "S.EXAMPLE./abc",
   "s.example:8787/abc",
   `https://example.com/${"a".repeat(2048)}`,

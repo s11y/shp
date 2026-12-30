@@ -80,7 +80,7 @@ adminRoutes.get("/", async (c) => {
   const db = drizzle(c.env.DB);
   const [appRows, hostRows] = await Promise.all([
     db.select({ id: apps.id, name: apps.name, version: apps.version, manifest: apps.manifest }).from(apps).orderBy(apps.name).all(),
-    db.select().from(appHosts).orderBy(appHosts.kind, appHosts.hostname).all(),
+    db.select().from(appHosts).orderBy(appHosts.publicOnly, appHosts.kind, appHosts.hostname).all(),
   ]);
   const base = new URL(c.req.url);
   const visible = appRows

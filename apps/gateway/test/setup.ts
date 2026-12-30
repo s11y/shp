@@ -17,5 +17,5 @@ await env.DB.batch([
       JSON.stringify({ id, name: id, resources: {}, protected: prot, access: id === "gamma" ? "members" : "admins", ...(admin ? { admin } : {}) }),
     ),
   ),
-  env.DB.prepare("INSERT INTO app_hosts VALUES ('a.apps.test','alpha','subdomain'),('hana.example','alpha','custom'),('b.apps.test','beta-site','subdomain'),('o.apps.test','orphan','subdomain'),('c.apps.test','gamma','subdomain')"),
+  env.DB.prepare("INSERT INTO app_hosts (hostname, app_id, kind) VALUES ('a.apps.test','alpha','subdomain'),('hana.example','alpha','custom'),('b.apps.test','beta-site','subdomain'),('o.apps.test','orphan','subdomain'),('c.apps.test','gamma','subdomain')"),
 ]);

@@ -98,16 +98,24 @@ export const removeSubdomainHost = (r: Runner, config: string, hostname: string)
 export const unregisterApp = (r: Runner, config: string, id: string): void =>
   void d1Execute(r, config, `DELETE FROM app_hosts WHERE app_id = ${sqlString(id)}; DELETE FROM apps WHERE id = ${sqlString(id)}`);
 
-export type CustomHost = { hostname: string; app_id: string };
+export type CustomHost = { hostname: string; app_id: string; publicOnly: boolean };
 
+/** `SELECT *` because `domain list` and `domain remove` read before the gateway D1 is migrated, when there is no `public_only`. */
 export const listCustomHosts = (r: Runner, config: string, appId?: string): CustomHost[] =>
-  d1Execute(r, config, `SELECT hostname, app_id FROM app_hosts WHERE kind = 'custom'${appId ? ` AND app_id = ${sqlString(appId)}` : ""} ORDER BY hostname`) as CustomHost[];
+  (d1Execute(r, config, `SELECT * FROM app_hosts WHERE kind = 'custom'${appId ? ` AND app_id = ${sqlString(appId)}` : ""} ORDER BY hostname`) as { hostname: string; app_id: string; public_only?: number }[]).map(
+    ({ hostname, app_id, public_only }) => ({ hostname, app_id, publicOnly: !!public_only }),
+  );
 
 export const findHost = (r: Runner, config: string, hostname: string): { app_id: string; kind: string } | undefined =>
   d1Execute(r, config, `SELECT app_id, kind FROM app_hosts WHERE hostname = ${sqlString(hostname)}`)[0];
 
-export const addCustomHost = (r: Runner, config: string, hostname: string, appId: string): void =>
-  void d1Execute(r, config, `INSERT INTO app_hosts (hostname, app_id, kind) VALUES (${sqlString(hostname)}, ${sqlString(appId)}, 'custom') ON CONFLICT(hostname) DO NOTHING`);
+/** Needs a migrated gateway D1. Adding a host again sets whether it is public only. */
+export const addCustomHost = (r: Runner, config: string, hostname: string, appId: string, publicOnly: boolean): void =>
+  void d1Execute(
+    r,
+    config,
+    `INSERT INTO app_hosts (hostname, app_id, kind, public_only) VALUES (${sqlString(hostname)}, ${sqlString(appId)}, 'custom', ${Number(publicOnly)}) ON CONFLICT(hostname) DO UPDATE SET public_only = excluded.public_only`,
+  );
 
 export const removeCustomHost = (r: Runner, config: string, hostname: string): void =>
   void d1Execute(r, config, `DELETE FROM app_hosts WHERE hostname = ${sqlString(hostname)} AND kind = 'custom'`);

@@ -26,8 +26,8 @@ export function randomSlug(): Slug {
   return slug.success ? slug.data : randomSlug();
 }
 
-/** The URL a short link goes to, from what was typed. `ownHostname` is where the short links are: going there would loop. */
-export const destination = (ownHostname: string) =>
+/** The URL a short link goes to, from what was typed. `ownHostnames` answer short links: going there could loop. */
+export const destination = (ownHostnames: string[]) =>
   z
     .string()
     .trim()
@@ -42,7 +42,7 @@ export const destination = (ownHostname: string) =>
       if (!url) return refuse("URL の形が正しくありません");
       if (url.protocol !== "https:" && url.protocol !== "http:") return refuse("http か https の URL を入力してください");
       if (url.username || url.password) return refuse("ユーザー名やパスワードが入った URL は使えません");
-      if (url.hostname.replace(/\.$/, "") === ownHostname) return refuse("短縮URL自身のドメインは指定できません");
+      if (ownHostnames.includes(url.hostname.replace(/\.$/, ""))) return refuse("短縮URL自身のドメインは指定できません");
       if (url.href.length > 2048) return refuse("URL が長すぎます");
       return url.href;
     });

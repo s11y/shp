@@ -1,0 +1,1 @@
+ALTER TABLE `app_hosts` ADD `public_only` integer DEFAULT false NOT NULL;

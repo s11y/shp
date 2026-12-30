@@ -11,7 +11,8 @@
 | `shp delete <id> [--purge]` | (workers.dev: delete the entry Worker,) unregister, redeploy gateway, delete the Worker; `--purge` also deletes D1/R2/KV named `shp-<id>--<binding>`, never adopted ones |
 | `shp reset-password <email>` | new one-time password for an operator (printed once); ends their sessions |
 | `shp domain add <app-id \| gateway> <hostname>` | Custom Domain for an app or the gateway, which then stops answering on workers.dev: validates the hostname, refuses one owned by another app, refuses one that already has a DNS record or belongs to another Worker (see "Routing and DNS"), deploys the gateway with route `{ pattern, custom_domain: true }`, then inserts the `app_hosts` row (kind `custom`), or for the gateway saves `gatewayHost` in the setting `placement`. Repeating converges |
-| `shp domain remove <hostname>` / `shp domain list [app-id \| gateway]` | drop the row and route, redeploy; removing the last one brings workers.dev back / list custom hosts |
+| `shp domain add <app-id> <hostname> --public` | the same for a public-only host: the app's public pages and nothing else, no admin or sign-in (`app_hosts.public_only`). Protected paths there redirect to the app's main host, and the app gets the name in `x-shp-public-host`. It does not take the app off workers.dev. Repeating the command with or without `--public` sets the mark |
+| `shp domain remove <hostname>` / `shp domain list [app-id \| gateway]` | drop the row and route, redeploy; removing an app's last domain that is not public-only brings workers.dev back / list custom hosts, marking public-only ones `public` |
 | `shp release [dir] [--version v] [--out file]` | write `shp-app.tar.gz` |
 
 `--home <dir>` moves the directory for generated files (default `<repo>/.shp`, gitignored). `--dry-run` prints every wrangler command and runs it against an in-memory fake account. That account starts from the real settings and adopted resources, which are only read; if they cannot be read (not logged in, offline) it says so and starts empty. Nothing is carried from one dry run to the next.
@@ -26,7 +27,7 @@ For an account with no domain, or with one that is given to each app by `shp dom
 - the subdomain is read from the URL `wrangler deploy` prints (wrangler has no command that shows it): the first `setup --workers-dev` deploys the gateway once to learn it, then deploys again with `GATEWAY_HOST`. `--subdomain` skips the first deploy. The account must already have a workers.dev subdomain registered;
 - app ids starting with `shp-` are refused (the entry Worker `<id>` would collide with `shp-gateway` or an app Worker);
 - `shp domain add` works here too (custom domains need a zone on the account), but not for `*.workers.dev` hosts;
-- an app with a custom domain has no entry Worker and no `subdomain` row, and the gateway with one deploys with `workers_dev: false` and no entry Worker. The row (for the gateway, `gateway_entry`) marks the entry Worker as ours, so a Worker with that name is deleted only while the row exists. An app that got its domain from an older version loses its entry Worker on the next `shp install` or `shp deploy`.
+- an app with a custom domain that is not public-only has no entry Worker and no `subdomain` row, and the gateway with one deploys with `workers_dev: false` and no entry Worker. The row (for the gateway, `gateway_entry`) marks the entry Worker as ours, so a Worker with that name is deleted only while the row exists. An app that got its domain from an older version loses its entry Worker on the next `shp install` or `shp deploy`.
 
 ## Adopting existing resources
 
