@@ -1,0 +1,11 @@
+{
+  "$schema": "https://unpkg.com/wrangler/config-schema.json",
+  // Not `shp-*`: the CLI gives those names to the gateway and the app Workers.
+  "name": "lp-shp",
+  "compatibility_date": "2026-11-01",
+  "workers_dev": false,
+  "preview_urls": false,
+  "routes": [{ "pattern": "shp-app.com", "custom_domain": true }],
+  // Everything here is published except what .assetsignore lists.
+  "assets": { "directory": "." }
+}
