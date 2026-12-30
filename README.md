@@ -2,7 +2,7 @@
 
 Cloudflare Workers の上で動く、OSS のリンクまとめサイト（link-in-bio）です。データは D1、画像は R2 に置きます。
 
-画面と機能の紹介は [s11y.github.io/shp](https://s11y.github.io/shp/) にあります。
+画面と機能の紹介は [shp-app.com](https://shp-app.com/) にあります。
 
 ## 公開までの手順
 
@@ -38,7 +38,7 @@ pnpm --filter @stagekit/web local
 
 `pnpm typecheck` と `pnpm test` で検査します。
 
-紹介ページは [site/index.html](site/index.html) です。コミットしたあと `pnpm site:deploy` を実行すると、`gh-pages` ブランチ経由で GitHub Pages に出ます。
+紹介ページは [site/index.html](site/index.html) です。`pnpm site:deploy` を実行すると、Cloudflare Workers の静的配信で [shp-app.com](https://shp-app.com/) に出ます。
 
 ## ほかのアプリ
 
