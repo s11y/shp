@@ -100,7 +100,7 @@ describe("リンクの検証", () => {
     expect(res.status).toBe(200);
     const html = await res.text();
     expect(html).toContain('id="blocks.0.url-error"');
-    expect(html).toContain("URL の形式で入力してください");
+    expect(html).toContain("URL、電話番号、メールアドレスのいずれかを入力してください");
     expect(await storedSections()).toEqual([]);
   });
 
@@ -122,6 +122,35 @@ describe("リンクの検証", () => {
   it("javascript: URL も保存できない", async () => {
     await save({ blocks: [asLink({ id: "a", label: "x", url: "javascript:alert(1)" })] });
     expect(await storedSections()).toEqual([]);
+  });
+});
+
+describe("予約の動線の保存", () => {
+  const pinned = (id: string) => asLink({ id, label: id, url: `https://example.com/${id}`, pinned: true });
+
+  it("電話番号とメールアドレスはそのまま入力でき、電話とメールのリンクになる", async () => {
+    await save({
+      blocks: [
+        asLink({ id: "t", label: "電話", url: "03-1234-5678", openInBrowser: true }),
+        asLink({ id: "m", label: "メール", url: "hana@example.com" }),
+      ],
+    });
+    const [, section] = (await storedSections()) as any[];
+    expect(section.blocks).toEqual([
+      { kind: "link", id: "t", label: "電話", url: "tel:0312345678" },
+      { kind: "link", id: "m", label: "メール", url: "mailto:hana@example.com" },
+    ]);
+  });
+
+  it("3 つまで固定でき、4 つ目は保存せず、その行にエラーを出す", async () => {
+    await save({ blocks: ["a", "b", "c"].map(pinned) });
+    const before = (await storedSections()) as any[];
+    expect(before[1].blocks.map((b: any) => b.pinned)).toEqual([true, true, true]);
+    const html = await (await save({ blocks: ["a", "b", "c", "d"].map(pinned) })).text();
+    expect(html).toContain("画面下に固定できるリンクは 3 つまでです");
+    expect(html).toContain('id="blocks.3.url"');
+    expect(html).not.toContain('id="blocks.2.url"');
+    expect(await storedSections()).toEqual(before);
   });
 });
 

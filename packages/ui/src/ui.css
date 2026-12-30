@@ -83,6 +83,13 @@
   .ui-check { display: flex; align-items: center; gap: 10px; font-size: 13px; font-weight: 600; line-height: 1.5; cursor: pointer; }
   .ui-check input { flex: none; width: 16px; height: 16px; margin: 0; accent-color: var(--ui-ink); }
 
+  .ui-add-menu { position: relative; width: fit-content; }
+  .ui-add-panel { scroll-margin: 8px; position: absolute; top: 100%; z-index: 10; display: grid; grid-template-columns: repeat(3, 80px); gap: 4px; margin-top: 6px; padding: 6px; border: 1px solid var(--ui-edge); border-radius: 12px; background: #fff; box-shadow: 0 10px 15px -3px #0000001a, 0 4px 6px -4px #0000001a; }
+  .ui-add-panel-start { left: 0; }
+  .ui-add-panel-end { right: 0; }
+  .ui-add-item { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 8px 4px; border-radius: 8px; color: var(--ui-strong); font-size: 11px; font-weight: 600; line-height: 1.4; }
+  .ui-add-item:hover { background: var(--ui-ground); }
+
   .ui-card { display: flex; flex-direction: column; gap: 16px; min-width: 0; padding: 20px; border: 1px solid var(--ui-line); border-radius: 12px; background: #fff; }
   .ui-card-strong { border: 1.5px solid var(--ui-ink); }
   .ui-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }

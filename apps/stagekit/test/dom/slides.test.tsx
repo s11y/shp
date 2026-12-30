@@ -93,7 +93,7 @@ describe("画像スライドの編集", () => {
 
   it("追加メニューから作り、まとめて選んだ画像とドロップした画像がスライドになってプレビューに出る", async () => {
     await click('[data-add="blocks"]');
-    await click('[data-kind="slides"]');
+    await click('[data-add-item="slides"]');
     const added = () => payload()[1]!;
     const newRow = `[data-row="${added().id}"]`;
     expect(document.activeElement).toBe($(`${newRow} ${tile}`));
