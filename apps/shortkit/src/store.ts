@@ -17,8 +17,15 @@ const reach = (viewer: Viewer) => [viewer.isAdmin ? 1 : 0, viewer.id] as const;
 const LINK = `SELECT l.slug, l.url, l.title, o.name AS ownerName, (SELECT COALESCE(SUM(count), 0) FROM clicks c WHERE c.slug = l.slug) AS clicks
   FROM links l JOIN owners o ON o.id = l.owner_id WHERE ${REACHABLE}`;
 
-export async function listLinks(db: D1Database, viewer: Viewer): Promise<Link[]> {
-  return (await db.prepare(`${LINK} ORDER BY l.created_at DESC`).bind(...reach(viewer)).all<Link>()).results;
+const PAGE_SIZE = 20;
+
+/** One page of the links, newest first. A page past the end is the last one, as after deleting its only link. */
+export async function listLinks(db: D1Database, viewer: Viewer, wanted: number): Promise<{ links: Link[]; page: number; pages: number }> {
+  const total = await db.prepare(`SELECT COUNT(*) AS n FROM links WHERE ${REACHABLE}`).bind(...reach(viewer)).first<number>("n");
+  const pages = Math.max(1, Math.ceil(total! / PAGE_SIZE));
+  const page = Math.min(wanted, pages);
+  const { results } = await db.prepare(`${LINK} ORDER BY l.created_at DESC, l.slug LIMIT ?3 OFFSET ?4`).bind(...reach(viewer), PAGE_SIZE, (page - 1) * PAGE_SIZE).all<Link>();
+  return { links: results, page, pages };
 }
 
 export const linkFor = (db: D1Database, viewer: Viewer, slug: string) =>
