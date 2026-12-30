@@ -344,3 +344,46 @@ test("the generated gateway config with custom domains passes `wrangler deploy -
   assert.ok(res.ok, res.out);
   assert.ok(JSON.parse(readFileSync(config, "utf8")).routes.some((r: any) => r.pattern === "hana.example" && r.custom_domain));
 });
+
+test("domain add --public marks the host, and repeating the command sets or clears the mark", async () => {
+  const t = await ready();
+  await install(t.ctx, appDir());
+  const listed = () => {
+    t.logs.length = 0;
+    domainList(t.ctx);
+    return t.logs;
+  };
+  await domainAdd(t.ctx, "dummy", "s.example", { public: true });
+  assert.deepEqual(listed(), ["s.example\tdummy\tpublic"]);
+  assert.deepEqual(customRoutes(t), [{ pattern: "s.example", custom_domain: true }]);
+  await domainAdd(t.ctx, "dummy", "s.example");
+  assert.deepEqual(listed(), ["s.example\tdummy"]);
+  await domainAdd(t.ctx, "dummy", "s.example", { public: true });
+  assert.deepEqual(listed(), ["s.example\tdummy\tpublic"]);
+
+  t.logs.length = 0;
+  await install(t.ctx, appDir());
+  assert.ok(t.logs.some((l) => l.includes(`Installed dummy: https://dummy.${DOMAIN}`)), "a public-only host is not where the app is");
+});
+
+test("domain add gateway --public is refused before anything happens", async () => {
+  const t = await ready();
+  t.cloud.calls.length = 0;
+  await assert.rejects(domainAdd(t.ctx, "gateway", "s.example", { public: true }), /--public/);
+  assert.deepEqual(t.cloud.calls, []);
+});
+
+test("domain list and remove work on a gateway D1 without the public_only migration", async () => {
+  const t = await ready();
+  await install(t.ctx, appDir());
+  await domainAdd(t.ctx, "dummy", "hana.example");
+  const d1 = t.cloud.d1.get("shp-gateway")!;
+  d1.db.exec("ALTER TABLE app_hosts DROP COLUMN public_only");
+  for (const file of d1.applied) if (file.startsWith("0005")) d1.applied.delete(file);
+
+  t.logs.length = 0;
+  domainList(t.ctx);
+  assert.deepEqual(t.logs, ["hana.example\tdummy"]);
+  domainRemove(t.ctx, "hana.example");
+  assert.deepEqual(customRoutes(t), []);
+});

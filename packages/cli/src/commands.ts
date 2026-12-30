@@ -195,7 +195,7 @@ export async function install(ctx: Ctx, arg: string, opts: InstallOptions = {}):
     saveAdoption(ctx.runner, writeDbConfig(ctx, state.gatewayDbId), manifest.id, opts.adopt);
   }
   await deployStaged(ctx, state, manifest.id, { gateway: true, entry: true });
-  const [custom] = listCustomHosts(ctx.runner, writeDbConfig(ctx, state.gatewayDbId), manifest.id);
+  const custom = listCustomHosts(ctx.runner, writeDbConfig(ctx, state.gatewayDbId), manifest.id).find((h) => !h.publicOnly);
   ctx.log(`\nInstalled ${manifest.id}: https://${custom?.hostname ?? appHostname(manifest.id, state)}`);
   const missing = (manifest.secrets ?? []).filter((s) => !(secretNames(ctx.runner, appConfigPath(ctx.home, manifest.id)) ?? []).includes(s));
   if (missing.length) ctx.log(`Set these app secrets: ${missing.map((s) => `wrangler secret put ${s} --name ${workerName(manifest.id)}`).join("; ")}`);
@@ -268,19 +268,23 @@ export async function deployStaged(ctx: Ctx, state: State, id: string, opts: { g
 
   registerApp(runner, writeGatewayConfig(ctx, state, []), { manifest, workerName: config.name, version, hostname: state.mode === "domain" ? appHostname(manifest.id, state) : undefined });
   if (opts.gateway) syncGateway(runner, ctx, state, log);
-  if (opts.entry) syncAppEntry(ctx, state, manifest.id, listCustomHosts(runner, writeDbConfig(ctx, state.gatewayDbId), manifest.id).length > 0);
+  if (opts.entry) syncAppEntry(ctx, state, manifest.id, hasMainCustomHost(ctx, state, manifest.id));
 }
 
+/** Whether the app has a custom domain that serves the whole app, not only its public pages. `except` leaves one host out. */
+const hasMainCustomHost = (ctx: Ctx, state: State, id: string, except?: string): boolean =>
+  listCustomHosts(ctx.runner, writeDbConfig(ctx, state.gatewayDbId), id).some((h) => !h.publicOnly && h.hostname !== except);
+
 /**
- * In workers.dev mode an app answers on workers.dev only while it has no custom domain. The `subdomain`
+ * In workers.dev mode an app answers on workers.dev only while it has no main custom domain. The `subdomain`
  * row says that the Worker `<id>` is ours, so without the row a Worker with that name is left alone.
  */
-function syncAppEntry(ctx: Ctx, state: State, id: string, hasCustomHost: boolean): void {
+function syncAppEntry(ctx: Ctx, state: State, id: string, hasMainDomain: boolean): void {
   if (state.mode !== "workers-dev") return;
   const { runner, log } = ctx;
   const config = writeDbConfig(ctx, state.gatewayDbId);
   const hostname = appHostname(id, state);
-  if (!hasCustomHost) {
+  if (!hasMainDomain) {
     addSubdomainHost(runner, config, hostname, id);
     deployEntryWorker(runner, ctx.home, id, log);
   } else if (findHost(runner, config, hostname)) {
@@ -338,8 +342,10 @@ const conflictMessage = (hostname: string, conflict: DomainConflict): string =>
     : `${hostname} already has a DNS record, and adding it here would replace that record. Nothing was changed. If nothing uses the record, delete it in the Cloudflare dashboard (DNS > Records) and run this again. Otherwise choose another hostname.`;
 
 /** Deploys the gateway with the route first, then records the host, so a failed deploy (zone not on this account) leaves no row. */
-export async function domainAdd(ctx: Ctx, rawId: string, rawHost: string): Promise<void> {
+export async function domainAdd(ctx: Ctx, rawId: string, rawHost: string, opts: { public?: boolean } = {}): Promise<void> {
   const id = rawId === GATEWAY_LABEL ? GATEWAY_LABEL : AppId.parse(rawId);
+  const publicOnly = opts.public ?? false;
+  if (id === GATEWAY_LABEL && publicOnly) throw new Error("--public is for an app's domain: the gateway has no public pages");
   const { runner, log } = ctx;
   must(runner, ["whoami"]);
   const state = requireState(runner, ctx);
@@ -358,10 +364,13 @@ export async function domainAdd(ctx: Ctx, rawId: string, rawHost: string): Promi
     retireGatewayEntry(runner, config, log);
   } else {
     syncGateway(runner, ctx, state, log, [hostname]);
-    addCustomHost(runner, config, hostname, id);
-    syncAppEntry(ctx, state, id, true);
+    const main = !publicOnly || hasMainCustomHost(ctx, state, id, hostname);
+    // A main domain turned public: bring workers.dev back first, so the app always has a main host.
+    if (!main) syncAppEntry(ctx, state, id, false);
+    addCustomHost(runner, config, hostname, id, publicOnly);
+    if (main) syncAppEntry(ctx, state, id, true);
   }
-  log(`${hostname} -> ${id}`);
+  log(`${hostname} -> ${id}${publicOnly ? " (public pages only)" : ""}`);
 }
 
 export function domainRemove(ctx: Ctx, rawHost: string): void {
@@ -377,8 +386,8 @@ export function domainRemove(ctx: Ctx, rawHost: string): void {
     return;
   }
   const row = findHost(runner, config, hostname);
-  // Its last custom domain: bring workers.dev back first, so the app always has a host.
-  if (row && listCustomHosts(runner, config, row.app_id).length === 1) syncAppEntry(ctx, state, row.app_id, false);
+  // Its last main custom domain: bring workers.dev back first, so the app always has a main host.
+  if (row && !hasMainCustomHost(ctx, state, row.app_id, hostname)) syncAppEntry(ctx, state, row.app_id, false);
   if (!row) log(`${hostname} is not registered; redeploying to make sure no route remains.`);
   removeCustomHost(runner, config, hostname);
   syncGateway(runner, ctx, state, log);
@@ -388,10 +397,10 @@ export function domainList(ctx: Ctx, rawId?: string): void {
   const state = requireState(ctx.runner, ctx);
   const own = gatewayCustomHost(state);
   const rows = [
-    ...(own && (!rawId || rawId === GATEWAY_LABEL) ? [{ hostname: own, app_id: GATEWAY_LABEL }] : []),
+    ...(own && (!rawId || rawId === GATEWAY_LABEL) ? [{ hostname: own, app_id: GATEWAY_LABEL, publicOnly: false }] : []),
     ...(rawId === GATEWAY_LABEL ? [] : listCustomHosts(ctx.runner, writeGatewayConfig(ctx, state, []), rawId ? AppId.parse(rawId) : undefined)),
   ];
-  ctx.log(rows.length ? rows.map((r) => `${r.hostname}\t${r.app_id}`).join("\n") : "No custom domains.");
+  ctx.log(rows.length ? rows.map((r) => `${r.hostname}\t${r.app_id}${r.publicOnly ? "\tpublic" : ""}`).join("\n") : "No custom domains.");
 }
 
 // ---------------------------------------------------------------- release
