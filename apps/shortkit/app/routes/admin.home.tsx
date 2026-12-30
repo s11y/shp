@@ -35,11 +35,11 @@ export default function AdminHome({ loaderData: { links, host, isAdmin }, action
     <>
       <PageHead title="リンク" />
       <Form method="post" className="ui-card" noValidate>
-        <TextField name="url" label="長い URL" inputMode="url" autoCapitalize="none" placeholder="https://example.com/…" defaultValue={actionData?.values.url} errors={actionData?.errors.url} />
-        <TextField name="slug" label="短い文字（任意）" prefix="/" maxLength={40} autoCapitalize="none" placeholder="自動で決まります" defaultValue={actionData?.values.slug} errors={actionData?.errors.slug} />
+        <TextField name="url" label="リンク元" inputMode="url" autoCapitalize="none" placeholder="https://example.com/…" defaultValue={actionData?.values.url} errors={actionData?.errors.url} />
+        <TextField name="slug" label="短縮URL（任意）" prefix="/" maxLength={40} autoCapitalize="none" placeholder="自動で決まります" defaultValue={actionData?.values.slug} errors={actionData?.errors.slug} />
         <div className="actions"><Button type="submit" variant="primary" disabled={sending}>短縮する</Button></div>
       </Form>
-      <Card title="作ったリンク">
+      <Card title="リンク一覧">
         {links.length === 0 ? <Empty>まだありません</Empty> : (
           <Rows>
             {links.map((link) => (

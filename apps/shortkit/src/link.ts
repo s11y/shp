@@ -31,7 +31,7 @@ export const destination = (ownHostname: string) =>
   z
     .string()
     .trim()
-    .min(1, "飛び先の URL を入力してください")
+    .min(1, "リンク元の URL を入力してください")
     .transform((typed, ctx) => {
       const refuse = (message: string) => {
         ctx.addIssue({ code: "custom", message });
@@ -42,7 +42,7 @@ export const destination = (ownHostname: string) =>
       if (!url) return refuse("URL の形が正しくありません");
       if (url.protocol !== "https:" && url.protocol !== "http:") return refuse("http か https の URL を入力してください");
       if (url.username || url.password) return refuse("ユーザー名やパスワードが入った URL は使えません");
-      if (url.hostname.replace(/\.$/, "") === ownHostname) return refuse("短いリンク自身のドメインは指定できません");
+      if (url.hostname.replace(/\.$/, "") === ownHostname) return refuse("短縮URL自身のドメインは指定できません");
       if (url.href.length > 2048) return refuse("URL が長すぎます");
       return url.href;
     });
