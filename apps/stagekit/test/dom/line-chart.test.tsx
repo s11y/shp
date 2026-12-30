@@ -1,7 +1,7 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { axisTicks, LineChart } from "../../app/admin/line-chart";
+import { axisTicks, LineChart } from "@shp/ui/line-chart";
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 

@@ -60,7 +60,7 @@ export const countClick = (db: D1Database, slug: Slug, now: number) =>
     .bind(slug, Math.floor(now / HOUR))
     .run();
 
-/** The last 30 days, newest first, including the days nobody clicked. */
+/** The last 30 days, oldest first, including the days nobody clicked. */
 export async function dailyClicks(db: D1Database, slug: string, now: number) {
   const today = Math.floor((now / HOUR + JST) / 24);
   const { results } = await db
@@ -68,8 +68,8 @@ export async function dailyClicks(db: D1Database, slug: string, now: number) {
     .bind(slug, (today - 29) * 24 - JST)
     .all<{ day: number; count: number }>();
   const counts = new Map(results.map((row) => [row.day, row.count]));
-  return Array.from({ length: 30 }, (_, ago) => ({
-    date: new Date((today - ago) * 24 * HOUR).toISOString().slice(0, 10),
-    count: counts.get(today - ago) ?? 0,
+  return Array.from({ length: 30 }, (_, i) => today - 29 + i).map((day) => ({
+    date: new Date(day * 24 * HOUR).toISOString().slice(0, 10),
+    count: counts.get(day) ?? 0,
   }));
 }

@@ -140,6 +140,19 @@
   .ui-row-sub { color: var(--ui-muted); font-size: 12px; line-height: 16px; }
   .ui-row-foot { display: flex; justify-content: space-between; padding-top: 12px; border-top: 1px solid var(--ui-line); }
 
+  .ui-chart { display: flex; gap: 12px; padding: 8px 8px 0 0; color: var(--ui-soft); font-size: 12px; line-height: 16px; font-variant-numeric: tabular-nums; }
+  .ui-chart-ticks { display: flex; flex-direction: column-reverse; justify-content: space-between; height: 192px; }
+  .ui-chart-ticks > span { display: flex; align-items: center; justify-content: flex-end; height: 0; }
+  .ui-chart-main { flex: 1; min-width: 0; }
+  .ui-chart-plot { position: relative; height: 192px; touch-action: pan-y; }
+  .ui-chart-plot > svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+  .ui-chart-reach { position: absolute; inset: 0 -8px; }
+  .ui-chart-dot { position: absolute; width: 8px; height: 8px; border-radius: 999px; background: var(--ui-ink); box-shadow: 0 0 0 2px #fff; translate: -50% -50%; }
+  .ui-chart-tip { position: absolute; top: 0; display: flex; align-items: baseline; gap: 8px; padding: 6px 10px; border: 1px solid var(--ui-edge); border-radius: 8px; background: #fff; box-shadow: 0 1px 3px #0000001a, 0 1px 2px -1px #0000001a; white-space: nowrap; pointer-events: none; }
+  .ui-chart-tip > strong { color: var(--ui-ink); font-size: 14px; line-height: 20px; }
+  .ui-chart-days { position: relative; height: 16px; margin-top: 8px; }
+  .ui-chart-days > span { position: absolute; translate: -50%; white-space: nowrap; }
+
   .ui-mark { flex: none; width: 28px; height: 28px; }
   .ui-brand { display: flex; align-items: center; gap: 10px; min-width: 0; font-size: 15px; font-weight: 700; line-height: 1.5; }
   .ui-brand-link { min-width: 0; border-radius: 8px; color: inherit; text-decoration: none; }

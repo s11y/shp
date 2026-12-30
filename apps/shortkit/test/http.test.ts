@@ -109,8 +109,8 @@ it("shows the clicks of the last 30 days by the day in Japan", async () => {
   await at(midnight - 29 * 24 * HOUR - HOUR, 7);
   const html = await linkPage("days");
   expect(html).toContain("全部で 17回・過去30日は 10回");
-  const counts = [...html.matchAll(/>(\d+)回<\/span><\/li>/g)].map((match) => Number(match[1]));
-  expect(counts).toEqual([2, 3, ...Array(27).fill(0), 5]);
+  const counts = [...html.matchAll(/<li>[\d/]+ (\d+)回<\/li>/g)].map((match) => Number(match[1]));
+  expect(counts).toEqual([5, ...Array(27).fill(0), 3, 2]);
 });
 
 it("keeps one member out of another's link, and lets an admin in", async () => {
@@ -124,7 +124,7 @@ it("keeps one member out of another's link, and lets an admin in", async () => {
 
   const boss = await as("boss", "shortkit", "admin");
   expect(await (await get("/admin", boss)).text()).toContain("example.org/secret");
-  expect(await linkPage("alices", "boss", "admin")).toContain("作った人：alice");
+  expect(await linkPage("alices", "boss", "admin")).toContain("example.org/secret");
   expect((await post("/admin/links/alices", { url: "https://example.org/fixed" }, boss)).status).toBe(200);
   expect(await location("/alices")).toBe("https://example.org/fixed");
   expect((await post("/admin/links/alices", { intent: "delete" }, boss)).status).toBe(302);
