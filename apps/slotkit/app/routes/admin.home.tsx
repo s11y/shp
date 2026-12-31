@@ -1,4 +1,5 @@
-import { Card, Empty, ErrorNote, ICONS, Icon, IconButton, Notice, PageHead, Row, RowMain, Rows, buttonClass } from "@shp/ui";
+import { Button, Card, Empty, ErrorNote, ICONS, Icon, IconButton, Notice, PageHead, Row, RowMain, Rows, buttonClass } from "@shp/ui";
+import { ConfirmDialog } from "@shp/ui/confirm";
 import { CopyIconButton } from "@shp/ui/copy";
 import { saved, useFlash } from "@shp/ui/flash";
 import { useEffect, useState } from "react";
@@ -93,8 +94,15 @@ export default function AdminHome({ loaderData: d }: Route.ComponentProps) {
                   {b.location && <span className="ui-row-sub"><Place value={b.location} /></span>}
                   {b.note && <span className="ui-row-sub prewrap">{b.note}</span>}
                 </RowMain>
-                <Form method="post" onSubmit={(e) => { if (!confirm("この予定を取り消しますか？ 相手には通知されないので、別に連絡してください。")) e.preventDefault(); }}>
-                  <IconButton type="submit" variant="danger" icon={ICONS.trash} label={`${formatRange(b)} の予定を取り消す`} title="予定を取り消す" name="cancel" value={b.id} />
+                <Form method="post">
+                  <ConfirmDialog
+                    title="この予定を取り消しますか？"
+                    dismiss="戻る"
+                    trigger={(open) => <IconButton variant="danger" icon={ICONS.trash} label={`${formatRange(b)} の予定を取り消す`} title="予定を取り消す" onClick={open} />}
+                    action={<Button type="submit" variant="destroy" name="cancel" value={b.id}>取り消す</Button>}
+                  >
+                    相手には通知されないので、別に連絡してください。
+                  </ConfirmDialog>
                 </Form>
               </Row>
             ))}
