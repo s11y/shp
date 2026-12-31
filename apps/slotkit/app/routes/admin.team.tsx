@@ -1,4 +1,5 @@
 import { Button, Card, Empty, ICONS, IconButton, PageHead, Row, RowMain, Rows } from "@shp/ui";
+import { ConfirmDialog } from "@shp/ui/confirm";
 import { Form } from "react-router";
 import { syncBookings } from "../../src/google-sync";
 import { requireAdmin } from "../../src/host";
@@ -42,8 +43,14 @@ export default function Team({ loaderData: d }: Route.ComponentProps) {
               <Row wrap key={p.id}>
                 <RowMain title={<a href={`/b/${p.slug}`}>{p.title}</a>} sub={`${p.hostName}・${p.isOpen ? "受付中" : "受付停止中"}`} />
                 {p.isOpen && (
-                  <Form method="post" onSubmit={(e) => { if (!confirm(`${p.hostName}さんの「${p.title}」の受付を止めますか？ 決まっている予定は残ります。`)) e.preventDefault(); }}>
-                    <Button type="submit" variant="danger" name="close" value={p.id}>受付を止める</Button>
+                  <Form method="post">
+                    <ConfirmDialog
+                      title={`${p.hostName}さんの「${p.title}」の受付を止めますか？`}
+                      trigger={(open) => <Button variant="danger" onClick={open}>受付を止める</Button>}
+                      action={<Button type="submit" variant="destroy" name="close" value={p.id}>止める</Button>}
+                    >
+                      決まっている予定は残ります。
+                    </ConfirmDialog>
                   </Form>
                 )}
               </Row>
@@ -60,8 +67,15 @@ export default function Team({ loaderData: d }: Route.ComponentProps) {
                   <span>{b.title}{b.guestName && <>・{b.guestName}さん（<a href={`mailto:${b.guestEmail}`}>{b.guestEmail}</a>）</>}</span>
                   <span className="ui-row-sub">担当：{b.hostName}</span>
                 </RowMain>
-                <Form method="post" onSubmit={(e) => { if (!confirm(`${b.hostName}さんのこの予定を取り消しますか？ 相手にも担当者にも通知されないので、別に連絡してください。`)) e.preventDefault(); }}>
-                  <IconButton type="submit" variant="danger" icon={ICONS.trash} label={`${b.hostName}さんの ${formatRange(b)} の予定を取り消す`} title="予定を取り消す" name="cancel" value={b.id} />
+                <Form method="post">
+                  <ConfirmDialog
+                    title={`${b.hostName}さんのこの予定を取り消しますか？`}
+                    dismiss="戻る"
+                    trigger={(open) => <IconButton variant="danger" icon={ICONS.trash} label={`${b.hostName}さんの ${formatRange(b)} の予定を取り消す`} title="予定を取り消す" onClick={open} />}
+                    action={<Button type="submit" variant="destroy" name="cancel" value={b.id}>取り消す</Button>}
+                  >
+                    相手にも担当者にも通知されないので、別に連絡してください。
+                  </ConfirmDialog>
                 </Form>
               </Row>
             ))}

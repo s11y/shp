@@ -1,4 +1,5 @@
 import { Button, Card, Empty, ErrorNote, ICONS, IconButton, PageHead, Row, RowMain, Rows, SelectField, TextField } from "@shp/ui";
+import { ConfirmDialog } from "@shp/ui/confirm";
 import { CopyIconButton } from "@shp/ui/copy";
 import { saved, useFlash } from "@shp/ui/flash";
 import { useState } from "react";
@@ -118,8 +119,14 @@ function GoogleCard({ google: g, error }: { google: GoogleView; error: string | 
       title="Google カレンダー"
       hint={g.readError ? `${at(g.fetchedAt)} の予定で空きを計算しています` : `${at(g.fetchedAt)} 更新`}
       action={
-        <Form method="post" onSubmit={(e) => { if (!confirm("Google カレンダーとの接続を解除しますか？ 書き込んだ予約は Google に残ります。")) e.preventDefault(); }}>
-          <Button type="submit" variant="danger" name="intent" value="disconnect">接続解除</Button>
+        <Form method="post">
+          <ConfirmDialog
+            title="Google カレンダーとの接続を解除しますか？"
+            trigger={(open) => <Button variant="danger" onClick={open}>接続解除</Button>}
+            action={<Button type="submit" variant="destroy" name="intent" value="disconnect">解除する</Button>}
+          >
+            書き込んだ予約は Google に残ります。
+          </ConfirmDialog>
         </Form>
       }
     >
@@ -146,8 +153,12 @@ function IcalCard({ calendars, startOpen, error }: { calendars: Route.ComponentP
               <RowMain title={c.name}>
                 <span className={c.error ? "ui-error-text" : "ui-row-sub"}>{c.error ? `${c.error}。${at(c.fetchedAt)} の予定で空きを計算しています` : `${at(c.fetchedAt)} 更新`}</span>
               </RowMain>
-              <Form method="post" onSubmit={(e) => { if (!confirm("このカレンダーを外しますか？")) e.preventDefault(); }}>
-                <IconButton type="submit" variant="danger" icon={ICONS.trash} label={`「${c.name}」を外す`} title="カレンダーを外す" name="remove" value={c.id} />
+              <Form method="post">
+                <ConfirmDialog
+                  title="このカレンダーを外しますか？"
+                  trigger={(open) => <IconButton variant="danger" icon={ICONS.trash} label={`「${c.name}」を外す`} title="カレンダーを外す" onClick={open} />}
+                  action={<Button type="submit" variant="destroy" name="remove" value={c.id}>外す</Button>}
+                />
               </Form>
             </Row>
           ))}

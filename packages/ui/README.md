@@ -35,6 +35,6 @@ import { Button, Card, TextField } from "@shp/ui";
 
 ## 独自の部品を作ると、テストが失敗します
 
-`pnpm --filter @shp/ui test` は、全アプリのコードを調べます。生の `<button>` や `<select>`、色の直書き、独自のフォント指定を見つけると、場所と直し方を表示して失敗します。
+`pnpm --filter @shp/ui test` は、全アプリのコードを調べます。生の `<button>` や `<select>`、ブラウザの `confirm()` や `alert()`、色の直書き、独自のフォント指定を見つけると、場所と直し方を表示して失敗します。
 
 必要な部品がないときは、アプリ側ではなくここに足してください。stagekit の公開ページは、テーマごとに見た目が変わるので対象外です。
