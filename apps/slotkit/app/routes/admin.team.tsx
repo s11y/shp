@@ -5,14 +5,18 @@ import { syncBookings } from "../../src/google-sync";
 import { requireAdmin } from "../../src/host";
 import { allUpcomingBookings, bookingById, cancelBooking, closePage, listAllPages } from "../../src/store";
 import { formatRange } from "../../src/time";
+import { ListPager, wantedPage } from "../list-pager";
 import type { Route } from "./+types/admin.team";
 
 export async function loader({ request, context: { env } }: Route.LoaderArgs) {
   await requireAdmin(request, env);
-  const [pages, bookings] = await Promise.all([listAllPages(env.DB), allUpcomingBookings(env.DB, Date.now())]);
+  const [pages, bookings] = await Promise.all([
+    listAllPages(env.DB, wantedPage(request, "pages")),
+    allUpcomingBookings(env.DB, Date.now(), wantedPage(request, "bookings")),
+  ]);
   return {
-    pages: pages.map(({ id, slug, title, hostName, isOpen }) => ({ id, slug, title, hostName, isOpen })),
-    bookings: bookings.map(({ id, start, end, title, hostName, guestName, guestEmail }) => ({ id, start, end, title, hostName, guestName, guestEmail })),
+    pages: { ...pages, items: pages.items.map(({ id, slug, title, hostName, isOpen }) => ({ id, slug, title, hostName, isOpen })) },
+    bookings: { ...bookings, items: bookings.items.map(({ id, start, end, title, hostName, guestName, guestEmail }) => ({ id, start, end, title, hostName, guestName, guestEmail })) },
   };
 }
 
@@ -36,10 +40,10 @@ export default function Team({ loaderData: d }: Route.ComponentProps) {
     <>
       <PageHead title="全員の予定" />
       <p className="ui-hint">管理者だけに見える画面です。辞めた人の予約ページも、ここで受付を止められます。</p>
-      <Card title="予約ページ">
-        {d.pages.length === 0 ? <Empty>まだ誰も予約ページを作っていません。</Empty> : (
+      <Card id="pages" title="予約ページ">
+        {d.pages.items.length === 0 ? <Empty>まだ誰も予約ページを作っていません。</Empty> : (
           <Rows>
-            {d.pages.map((p) => (
+            {d.pages.items.map((p) => (
               <Row wrap key={p.id}>
                 <RowMain title={<a href={`/b/${p.slug}`}>{p.title}</a>} sub={`${p.hostName}・${p.isOpen ? "受付中" : "受付停止中"}`} />
                 {p.isOpen && (
@@ -57,11 +61,12 @@ export default function Team({ loaderData: d }: Route.ComponentProps) {
             ))}
           </Rows>
         )}
+        <ListPager list="pages" at={d.pages} />
       </Card>
-      <Card title="これからの予定">
-        {d.bookings.length === 0 ? <Empty>決まった予定がここに並びます。</Empty> : (
+      <Card id="bookings" title="これからの予定">
+        {d.bookings.items.length === 0 ? <Empty>決まった予定がここに並びます。</Empty> : (
           <Rows>
-            {d.bookings.map((b) => (
+            {d.bookings.items.map((b) => (
               <Row wrap key={b.id}>
                 <RowMain title={formatRange(b)}>
                   <span>{b.title}{b.guestName && <>・{b.guestName}さん（<a href={`mailto:${b.guestEmail}`}>{b.guestEmail}</a>）</>}</span>
@@ -81,6 +86,7 @@ export default function Team({ loaderData: d }: Route.ComponentProps) {
             ))}
           </Rows>
         )}
+        <ListPager list="bookings" at={d.bookings} />
       </Card>
     </>
   );

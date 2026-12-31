@@ -91,6 +91,21 @@ export async function loadBusy(env: Env, hostId: string, now: number, maxAge = 5
   return [...bookings.results, ...external.flat(), ...google];
 }
 
+// --- Lists shown a page at a time ---------------------------------------------------------------
+
+export type Paged<T> = { items: T[]; page: number; pages: number };
+
+const PAGE_SIZE = 20;
+
+/** One page of what `sql` finds, whose ORDER BY must leave no ties. A page past the end is the last one, as after cancelling its only booking. */
+async function paged<T>(db: D1Database, sql: string, binds: (string | number)[], wanted: number): Promise<Paged<T>> {
+  const total = await db.prepare(`SELECT COUNT(*) AS n FROM (${sql})`).bind(...binds).first<number>("n");
+  const pages = Math.max(1, Math.ceil(total! / PAGE_SIZE));
+  const page = Math.min(wanted, pages);
+  const { results } = await db.prepare(`${sql} LIMIT ? OFFSET ?`).bind(...binds, PAGE_SIZE, (page - 1) * PAGE_SIZE).all<T>();
+  return { items: results, page, pages };
+}
+
 // --- Booking pages ------------------------------------------------------------------------------
 
 export type BookingPage = {
@@ -116,12 +131,14 @@ function toPage(row: PageRow): BookingPage {
   return { ...row, rules: Rules.parse(rules), isOpen: row.isOpen === 1 };
 }
 
-export async function listPages(db: D1Database, hostId: string): Promise<BookingPage[]> {
-  return (await db.prepare(`${PAGE} WHERE p.host_id = ? ORDER BY p.title`).bind(hostId).all<PageRow>()).results.map(toPage);
+export async function listPages(db: D1Database, hostId: string, wanted: number): Promise<Paged<BookingPage>> {
+  const found = await paged<PageRow>(db, `${PAGE} WHERE p.host_id = ? ORDER BY p.title, p.id`, [hostId], wanted);
+  return { ...found, items: found.items.map(toPage) };
 }
 
-export async function listAllPages(db: D1Database): Promise<BookingPage[]> {
-  return (await db.prepare(`${PAGE} ORDER BY h.name, h.id, p.title`).all<PageRow>()).results.map(toPage);
+export async function listAllPages(db: D1Database, wanted: number): Promise<Paged<BookingPage>> {
+  const found = await paged<PageRow>(db, `${PAGE} ORDER BY h.name, h.id, p.title, p.id`, [], wanted);
+  return { ...found, items: found.items.map(toPage) };
 }
 
 export async function pageBySlug(db: D1Database, slug: string): Promise<BookingPage | null> {
@@ -183,15 +200,17 @@ export const bookingById = (db: D1Database, id: string) => db.prepare(`${BOOKING
 export const bookingOfPoll = (db: D1Database, pollId: string) =>
   db.prepare(`${BOOKING} WHERE b.poll_id = ? AND b.cancelled_at IS NULL`).bind(pollId).first<Booking>();
 
-export async function upcomingBookings(db: D1Database, hostId: string, now: number): Promise<Booking[]> {
-  const sql = `${BOOKING} WHERE b.host_id = ? AND b.cancelled_at IS NULL AND b.end_at > ? ORDER BY b.start_at`;
-  return (await db.prepare(sql).bind(hostId, now).all<Booking>()).results;
-}
+const BOOKINGS_OF_HOST = `${BOOKING} WHERE b.host_id = ? AND b.cancelled_at IS NULL AND b.end_at > ? ORDER BY b.start_at, b.id`;
 
-export async function allUpcomingBookings(db: D1Database, now: number): Promise<Booking[]> {
-  const sql = `${BOOKING} WHERE b.cancelled_at IS NULL AND b.end_at > ? ORDER BY b.start_at`;
-  return (await db.prepare(sql).bind(now).all<Booking>()).results;
-}
+/** Every one of them, for the calendar feed. */
+export const bookingsSince = async (db: D1Database, hostId: string, since: number): Promise<Booking[]> =>
+  (await db.prepare(BOOKINGS_OF_HOST).bind(hostId, since).all<Booking>()).results;
+
+export const upcomingBookings = (db: D1Database, hostId: string, now: number, wanted: number) =>
+  paged<Booking>(db, BOOKINGS_OF_HOST, [hostId, now], wanted);
+
+export const allUpcomingBookings = (db: D1Database, now: number, wanted: number) =>
+  paged<Booking>(db, `${BOOKING} WHERE b.cancelled_at IS NULL AND b.end_at > ? ORDER BY b.start_at, b.id`, [now], wanted);
 
 /**
  * Takes the time if no live booking of the host is within `bufferMin` of it. The check and the insert are
@@ -246,11 +265,11 @@ export async function pollById(db: D1Database, id: string): Promise<Poll | null>
 
 export type PollSummary = { id: string; title: string; answers: number; decidedStart: number | null };
 
-export async function listPolls(db: D1Database, hostId: string): Promise<PollSummary[]> {
+export function listPolls(db: D1Database, hostId: string, wanted: number): Promise<Paged<PollSummary>> {
   const sql = `SELECT p.id, p.title, (SELECT COUNT(*) FROM poll_answers a WHERE a.poll_id = p.id) AS answers,
       (SELECT b.start_at FROM bookings b WHERE b.poll_id = p.id AND b.cancelled_at IS NULL) AS decidedStart
-    FROM polls p WHERE p.host_id = ? ORDER BY p.created_at DESC`;
-  return (await db.prepare(sql).bind(hostId).all<PollSummary>()).results;
+    FROM polls p WHERE p.host_id = ? ORDER BY p.created_at DESC, p.id`;
+  return paged(db, sql, [hostId], wanted);
 }
 
 export async function createPoll(db: D1Database, poll: Omit<Poll, "hostName">): Promise<void> {

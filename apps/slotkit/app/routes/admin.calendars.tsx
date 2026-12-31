@@ -1,4 +1,4 @@
-import { Button, Card, Empty, ErrorNote, ICONS, IconButton, PageHead, Row, RowMain, Rows, SelectField, TextField } from "@shp/ui";
+import { Button, Card, EmptyState, ErrorNote, Icon, ICONS, IconButton, PageHead, Row, RowMain, Rows, SelectField, TextField } from "@shp/ui";
 import { ConfirmDialog } from "@shp/ui/confirm";
 import { CopyIconButton } from "@shp/ui/copy";
 import { saved, useFlash } from "@shp/ui/flash";
@@ -142,11 +142,17 @@ function GoogleCard({ google: g, error }: { google: GoogleView; error: string | 
 function IcalCard({ calendars, startOpen, error }: { calendars: Route.ComponentProps["loaderData"]["calendars"]; startOpen: boolean; error?: string }) {
   const sending = useNavigation().state !== "idle";
   const [adding, setAdding] = useState(startOpen);
+  const empty = calendars.length === 0 && !adding;
   const toggle = adding ? "追加をやめる" : "カレンダーを追加";
   return (
-    <Card title="iCal 連携" info="登録したカレンダーに予定がある時間は、候補から外れます。予定の中身は相手に見えません。" action={<IconButton icon={adding ? ICONS.close : ICONS.plus} label={toggle} aria-expanded={adding} onClick={() => setAdding(!adding)} />}>
-      {calendars.length === 0 && !adding && <Empty>まだありません</Empty>}
-      {(calendars.length > 0 || adding) && (
+    <Card title="iCal 連携" info="登録したカレンダーに予定がある時間は、候補から外れます。予定の中身は相手に見えません。" action={!empty && <IconButton icon={adding ? ICONS.close : ICONS.plus} label={toggle} aria-expanded={adding} onClick={() => setAdding(!adding)} />}>
+      {empty ? (
+        <EmptyState
+          icon={ICONS.calendar}
+          title="iCal のカレンダーはまだありません"
+          action={<Button onClick={() => setAdding(true)}><Icon d={ICONS.plus} />カレンダーを追加</Button>}
+        />
+      ) : (
         <Rows>
           {calendars.map((c) => (
             <Row key={c.id}>

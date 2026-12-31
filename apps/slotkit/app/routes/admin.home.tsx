@@ -1,4 +1,4 @@
-import { Button, Card, Empty, ErrorNote, ICONS, Icon, IconButton, Notice, PageHead, Row, RowMain, Rows, buttonClass } from "@shp/ui";
+import { Button, Card, Empty, EmptyState, ErrorNote, ICONS, Icon, IconButton, Notice, PageHead, Row, RowMain, Rows, buttonClass } from "@shp/ui";
 import { ConfirmDialog } from "@shp/ui/confirm";
 import { CopyIconButton } from "@shp/ui/copy";
 import { saved, useFlash } from "@shp/ui/flash";
@@ -8,13 +8,17 @@ import { googleAccount, googleClient, isConnected, syncBookings } from "../../sr
 import { requireHost } from "../../src/host";
 import { cancelBookingAsHost, listCalendars, listPages, listPolls, upcomingBookings } from "../../src/store";
 import { formatRange, formatDate, formatTime } from "../../src/time";
+import { ListPager, wantedPage } from "../list-pager";
 import { Place } from "../ui";
 import type { Route } from "./+types/admin.home";
 
 export async function loader({ request, context: { env } }: Route.LoaderArgs) {
   const { id } = await requireHost(request, env);
   const [bookings, pages, polls, calendars, account] = await Promise.all([
-    upcomingBookings(env.DB, id, Date.now()), listPages(env.DB, id), listPolls(env.DB, id), listCalendars(env.DB, id),
+    upcomingBookings(env.DB, id, Date.now(), wantedPage(request, "bookings")),
+    listPages(env.DB, id, wantedPage(request, "pages")),
+    listPolls(env.DB, id, wantedPage(request, "polls")),
+    listCalendars(env.DB, id),
     googleClient(env) ? googleAccount(env.DB, id) : null,
   ]);
   const google = isConnected(account) ? account : null;
@@ -58,10 +62,16 @@ export default function AdminHome({ loaderData: d }: Route.ComponentProps) {
       {!d.hasCalendar && (
         <Notice>カレンダーがつながっていません。<Link to="/admin/calendars">つなぐ</Link></Notice>
       )}
-      <Card title="予約ページ" action={<AddLink to="/admin/pages/new" label="予約ページ作成" />}>
-        {d.pages.length === 0 ? <Empty>まだありません</Empty> : (
+      <Card id="pages" title="予約ページ" action={d.pages.items.length > 0 && <AddLink to="/admin/pages/new" label="予約ページ作成" />}>
+        {d.pages.items.length === 0 ? (
+          <EmptyState
+            icon={ICONS.calendar}
+            title="予約ページはまだありません"
+            action={<Link to="/admin/pages/new" className={buttonClass("primary")}><Icon d={ICONS.plus} />予約ページを作成</Link>}
+          />
+        ) : (
           <Rows>
-            {d.pages.map((p) => (
+            {d.pages.items.map((p) => (
               <Row key={p.id}>
                 <Link to={`/admin/pages/${p.id}`} className="row-link"><RowMain title={p.title} sub={`${p.rules.durationMin}分・${p.isOpen ? "受付中" : "受付停止中"}`} /></Link>
                 <CopyIconButton label={`「${p.title}」のリンクをコピー`} title="リンクをコピー" path={`/b/${p.slug}`} />
@@ -69,11 +79,18 @@ export default function AdminHome({ loaderData: d }: Route.ComponentProps) {
             ))}
           </Rows>
         )}
+        <ListPager list="pages" at={d.pages} />
       </Card>
-      <Card title="複数人の日程調整" action={<AddLink to="/admin/polls/new" label="候補を出す" />}>
-        {d.polls.length === 0 ? <Empty>まだありません</Empty> : (
+      <Card id="polls" title="複数人の日程調整" action={d.polls.items.length > 0 && <AddLink to="/admin/polls/new" label="候補を出す" />}>
+        {d.polls.items.length === 0 ? (
+          <EmptyState
+            icon={ICONS.people}
+            title="日程調整はまだありません"
+            action={<Link to="/admin/polls/new" className={buttonClass("secondary")}><Icon d={ICONS.plus} />候補を出す</Link>}
+          />
+        ) : (
           <Rows>
-            {d.polls.map((p) => (
+            {d.polls.items.map((p) => (
               <Row key={p.id}>
                 <Link to={`/admin/polls/${p.id}`} className="row-link">
                   <RowMain title={p.title} sub={p.decidedStart === null ? `回答 ${p.answers}件` : `${formatDate(p.decidedStart)} ${formatTime(p.decidedStart)} に決定`} />
@@ -83,11 +100,12 @@ export default function AdminHome({ loaderData: d }: Route.ComponentProps) {
             ))}
           </Rows>
         )}
+        <ListPager list="polls" at={d.polls} />
       </Card>
-      <Card title="これからの予定">
-        {d.bookings.length === 0 ? <Empty>まだありません</Empty> : (
+      <Card id="bookings" title="これからの予定">
+        {d.bookings.items.length === 0 ? <Empty>まだありません</Empty> : (
           <Rows>
-            {d.bookings.map((b) => (
+            {d.bookings.items.map((b) => (
               <Row key={b.id}>
                 <RowMain title={formatRange(b)}>
                   <span>{b.title}{b.guestName && <>・{b.guestName}さん（<a href={`mailto:${b.guestEmail}`}>{b.guestEmail}</a>）</>}</span>
@@ -108,6 +126,7 @@ export default function AdminHome({ loaderData: d }: Route.ComponentProps) {
             ))}
           </Rows>
         )}
+        <ListPager list="bookings" at={d.bookings} />
       </Card>
     </>
   );
