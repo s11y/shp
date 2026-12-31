@@ -13,12 +13,12 @@ const linkCount = async () => (await env.DB.prepare("SELECT COUNT(*) AS n FROM l
 
 it("refuses the admin without an identity for this app", async () => {
   await createLink("https://example.org/", "one");
-  for (const path of ["/admin", "/admin/links/one"]) {
+  for (const path of ["/admin", "/admin/new", "/admin/links/one"]) {
     expect((await get(path)).status).toBe(401);
     expect((await get(path, await as("alice", "slotkit"))).status).toBe(401);
     expect((await get(path, await as("alice"))).status).toBe(200);
   }
-  expect((await post("/admin?index", { url: "https://example.org/", slug: "two" })).status).toBe(401);
+  expect((await post("/admin/new", { url: "https://example.org/", slug: "two" })).status).toBe(401);
   expect((await post("/admin/links/one", { intent: "delete" })).status).toBe(401);
   expect(await linkCount()).toBe(1);
 });
@@ -46,7 +46,7 @@ it("makes up a slug when none is chosen", async () => {
 
 it("leaves the first link alone when its slug is asked for again", async () => {
   await createLink("https://example.org/first", "mine");
-  const res = await post("/admin?index", { url: "https://example.org/second", slug: "MINE" }, await as("bob"));
+  const res = await post("/admin/new", { url: "https://example.org/second", slug: "MINE" }, await as("bob"));
   expect(res.status).toBe(409);
   const html = await res.text();
   expect(errorAt(html, "slug")).toContain("もう使われています");
@@ -66,7 +66,7 @@ it.each([
   [{ url: "https://me:secret@example.org/", slug: "ok" }, "url"],
   [{ url: "", slug: "ok" }, "url"],
 ])("refuses %o and says so under the %s field", async (fields, field) => {
-  const res = await post("/admin?index", fields, await as("alice"));
+  const res = await post("/admin/new", fields, await as("alice"));
   expect(res.status).toBe(400);
   const html = await res.text();
   expect(errorAt(html, field)).toBeTruthy();
@@ -174,7 +174,7 @@ it("shows short links on the public host when the gateway names one", async () =
   expect(await (await get("/admin", await as("alice"))).text()).toContain("example.com/split");
 
   for (const url of ["https://s.example/split", `${base}/split`]) {
-    expect((await post("/admin?index", { url, slug: "loop" }, admin)).status).toBe(400);
+    expect((await post("/admin/new", { url, slug: "loop" }, admin)).status).toBe(400);
     expect((await post("/admin/links/split", { url }, admin)).status).toBe(400);
   }
   expect(await linkCount()).toBe(1);
@@ -182,7 +182,7 @@ it("shows short links on the public host when the gateway names one", async () =
 
 it("names a link with its title, which can be changed and taken away", async () => {
   const alice = await as("alice");
-  await post("/admin?index", { url: "https://example.org/", slug: "named", title: " 春のセール " }, alice);
+  await post("/admin/new", { url: "https://example.org/", slug: "named", title: " 春のセール " }, alice);
   const heading = async () => (await linkPage("named")).match(/<h1[^>]*>([^<]*)/)?.[1];
   const listed = async () => (await (await get("/admin", alice)).text()).match(/ui-row-title">([^<]*)/)?.[1];
   expect([await heading(), await listed()]).toEqual(["春のセール", "春のセール"]);

@@ -14,7 +14,7 @@ export const post = (path: string, fields: Record<string, string>, headers: Head
 
 /** Makes a link through the form and returns the slug it got. */
 export async function createLink(url: string, slug = "", user = "alice") {
-  const res = await post("/admin?index", { url, slug }, await as(user));
+  const res = await post("/admin/new", { url, slug }, await as(user));
   expect(res.status).toBe(302);
   return res.headers.get("location")!.split("/").at(-1)!;
 }
