@@ -73,7 +73,7 @@ pre code{font-size:inherit;overflow-wrap:normal}
 details{border-top:1px solid var(--line);padding:6px 0}
 details:last-child{border-bottom:1px solid var(--line)}
 summary{cursor:pointer;font-weight:700;font-size:17px;padding:12px 0}
-details p{padding:0 0 14px;color:var(--soft);max-width:46em}
+details p{padding:0 0 14px;color:var(--soft)}
 .faq{margin-top:28px}
 
 footer{background:var(--ink);color:#fff;padding:32px max(5vw,20px)}
