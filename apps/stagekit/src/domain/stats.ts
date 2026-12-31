@@ -71,6 +71,7 @@ function clickLabels(block: Block): [id: string, label: string][] {
       );
     case "heading":
     case "text":
+    case "faq":
     // Clicks inside another site's iframe are not visible to the page.
     case "embed":
       return [];

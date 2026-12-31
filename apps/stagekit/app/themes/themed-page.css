@@ -192,6 +192,70 @@
   aspect-ratio: 2 / 3;
 }
 
+/* A FAQ block: questions that open to their answers. Each theme draws the box of a
+   question, and `:where` lets its rules win over these whichever file comes first. */
+:where(.sk-faq) {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+:where(.sk-faq summary) {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 24px;
+  padding: 14px 18px;
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.6;
+  text-align: left;
+  overflow-wrap: anywhere;
+  list-style: none;
+  cursor: pointer;
+}
+
+:where(.sk-faq summary)::-webkit-details-marker {
+  display: none;
+}
+
+/* A chevron, which turns over while the answer shows. */
+:where(.sk-faq summary)::after {
+  content: "";
+  flex: none;
+  width: 7px;
+  height: 7px;
+  margin: -4px 4px 0 auto;
+  border: solid currentColor;
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+
+:where(.sk-faq) details[open] > summary::after {
+  margin-top: 4px;
+  transform: rotate(225deg);
+}
+
+/* On the box, whose corners the ring follows, and inside it, where the text color always reads. */
+:where(.sk-faq > details:has(> summary:focus-visible)) {
+  outline: 3px solid currentColor;
+  outline-offset: -6px;
+}
+
+:where(.sk-faq summary):focus-visible {
+  outline: none;
+}
+
+:where(.sk-faq p) {
+  margin: 0;
+  padding: 0 18px 16px;
+  font-size: 14px;
+  line-height: 1.9;
+  text-align: left;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
 /*
  * The cover: a photo from edge to edge of the column, which is the whole width of a phone. The doubled
  * class outranks the themes' own rules.

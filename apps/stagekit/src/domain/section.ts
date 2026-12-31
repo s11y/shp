@@ -164,9 +164,26 @@ export const GalleryBlock = z.object({
   ...period,
 });
 
+export const MAX_FAQ_ITEMS = 20;
+
+export const FaqItem = z.object({
+  id: BlockId,
+  question: z.string().min(1, "質問を入力してください").max(200, "質問は 200 文字以内で入力してください"),
+  // Line breaks are part of the answer.
+  answer: z.string().min(1, "答えを入力してください").max(1000, "答えは 1000 文字以内で入力してください"),
+});
+export type FaqItem = z.infer<typeof FaqItem>;
+
+export const FaqBlock = z.object({
+  kind: z.literal("faq"),
+  id: BlockId,
+  items: z.array(FaqItem).min(1, "質問を追加してください").max(MAX_FAQ_ITEMS, `質問は ${MAX_FAQ_ITEMS} 問までです`),
+  ...period,
+});
+
 // Checked here and not on each block: the editor extends those.
 export const Block = z
-  .discriminatedUnion("kind", [LinkBlock, HeadingBlock, TextBlock, EmbedBlock, SlidesBlock, GalleryBlock])
+  .discriminatedUnion("kind", [LinkBlock, HeadingBlock, TextBlock, EmbedBlock, SlidesBlock, GalleryBlock, FaqBlock])
   .refine(({ showFrom, showUntil }) => !showFrom || !showUntil || showFrom < showUntil, {
     error: "表示終了は表示開始より後にしてください",
     path: ["showUntil"],
@@ -210,6 +227,7 @@ function blockImages(blocks: Block[]): [id: string, image: StoredImage][] {
       case "heading":
       case "text":
       case "embed":
+      case "faq":
         return [];
       case "slides":
       case "gallery":
@@ -253,6 +271,7 @@ export function withExternalLinks(sections: Section[], open: ((url: string) => s
       case "heading":
       case "text":
       case "embed":
+      case "faq":
         return block;
       case "slides":
       case "gallery":

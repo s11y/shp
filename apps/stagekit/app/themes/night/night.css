@@ -130,6 +130,17 @@
   box-shadow: 0 0 24px rgb(122 162 255 / 0.18);
 }
 
+.sk-night-faq > details {
+  border: 1px solid rgb(157 184 255 / 0.34);
+  border-radius: var(--sk-card-radius, 16px);
+  background: #1c2440;
+  color: #eef1fa;
+}
+
+.sk-night-faq p {
+  color: #d3d8e8;
+}
+
 .sk-night-slides {
   color: #9db8ff;
 }

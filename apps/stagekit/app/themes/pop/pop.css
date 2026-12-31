@@ -131,6 +131,18 @@
   box-shadow: 4px 4px 0 var(--sk-pop-ink);
 }
 
+.sk-pop-faq > details {
+  border: 3px solid var(--sk-pop-ink);
+  border-radius: var(--sk-card-radius, 14px);
+  background: #fff;
+  color: var(--sk-pop-ink);
+  box-shadow: 4px 4px 0 var(--sk-pop-ink);
+}
+
+.sk-pop-faq summary {
+  font-weight: 900;
+}
+
 .sk-pop-link {
   box-sizing: border-box;
   display: flex;
