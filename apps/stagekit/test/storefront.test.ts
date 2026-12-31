@@ -190,6 +190,16 @@ describe("見出しとテキスト", () => {
   });
 });
 
+describe("リンクのアイコン", () => {
+  it.each(THEME_KEYS)("%s は選んだリンクのラベルの前にだけ出し、画面下には出さない", async (themeKey) => {
+    const link = (id: string, extra: object) => ({ kind: "link" as const, id, label: `ラベル${id}`, url: `https://example.com/${id}`, ...extra });
+    await seed([{ type: "blocks", blocks: [link("a", { icon: "line", pinned: true }), link("b", {})] }], { themeKey, settings: {} });
+    const html = await (await get()).text();
+    expect(html.match(/<svg[^>]*>(?:(?!<\/svg>).)*<\/svg><span>ラベル[ab]<\/span>/gs)).toHaveLength(1);
+    expect(html).toMatch(/<\/svg><span>ラベルa<\/span>/);
+  });
+});
+
 describe("画面下に固定したリンク", () => {
   const link = (id: string, extra: object = {}) => ({ kind: "link" as const, id, label: `ラベル${id}`, url: `https://example.com/${id}`, ...extra });
   const bar = (html: string) => /<nav class="sk-pinned".*?<\/nav>/s.exec(html)?.[0];

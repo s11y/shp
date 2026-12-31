@@ -16,7 +16,7 @@ type Payload = {
   bio?: string;
   textColor?: string;
   pageTitle?: string;
-  blocks?: (({ kind: "link"; id: string; label: string; url: string; color?: string; textColor?: string } | { kind: "heading" | "text"; id: string; text: string }) & {
+  blocks?: (({ kind: "link"; id: string; label: string; url: string; color?: string; textColor?: string; icon?: string } | { kind: "heading" | "text"; id: string; text: string }) & {
     showFrom?: string;
     showUntil?: string;
   })[];
@@ -389,6 +389,24 @@ describe("リンクの色の保存", () => {
     const html = await res.text();
     expect(html).toContain("#rrggbb 形式");
     expect(html).toContain('id="blocks.0.url"');
+    expect(await storedSections()).toEqual([]);
+  });
+});
+
+describe("リンクのアイコンの保存", () => {
+  const publicPage = async () => (await exports.default.fetch(`${base}/`)).text();
+  const link = asLink({ id: "a", label: "A", url: "https://example.com/a" });
+
+  it("保存すると公開ページのリンクに出て、外すと消える", async () => {
+    await save({ blocks: [{ ...link, icon: "instagram" }] });
+    expect(await storedSections()).toContainEqual({ type: "blocks", blocks: [{ ...link, icon: "instagram" }] });
+    expect(await publicPage()).toMatch(/<a [^>]*href="https:\/\/example.com\/a"[^>]*><span[^>]*><svg/);
+    await save({ blocks: [link] });
+    expect(await publicPage()).not.toContain("<svg");
+  });
+
+  it("知らないアイコンは保存しない", async () => {
+    await save({ blocks: [{ ...link, icon: "unknown" }] });
     expect(await storedSections()).toEqual([]);
   });
 });

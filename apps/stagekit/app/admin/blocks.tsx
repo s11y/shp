@@ -1,4 +1,4 @@
-import { Button, CheckField, FieldError, Icon, IconButton, ICONS, TextArea, TextField } from "@shp/ui";
+import { Button, CheckField, FieldError, Icon, IconButton, ICONS, TextArea, TextField, Tile, Tiles } from "@shp/ui";
 import { AddMenu } from "@shp/ui/add-menu";
 import { useId, useRef, useState, type ComponentType, type ReactNode } from "react";
 import { flushSync } from "react-dom";
@@ -10,6 +10,7 @@ import {
   HeadingBlock,
   IMAGE_LAYOUTS,
   ImageLayout,
+  LINK_ICONS,
   LinkBlock,
   MAX_GALLERY_PHOTOS,
   MAX_SLIDES,
@@ -21,6 +22,7 @@ import {
   type BlockOf,
 } from "../../src/domain/section";
 import { isWebUrl, toLinkUrl } from "../../src/domain/link-url";
+import { linkIconLabel, LinkMark } from "../storefront/icons";
 import { mediaPath } from "../storefront/media";
 import { contrast, readableOn } from "../themes/color";
 import type { LinkLook } from "../themes/page-vars";
@@ -79,7 +81,7 @@ type BlockSpec<K extends BlockKind> = {
   // Path of the 24px stroke icon.
   icon: string;
   // The icon of this row, when it differs by what the block holds.
-  rowIcon?: (block: EditorBlockOf<K>) => string | undefined;
+  rowIcon?: (block: EditorBlockOf<K>) => ReactNode;
   // The loose shape the form posts. The domain schema does the real validation.
   draft: z.ZodType<EditorBlockOf<K>>;
   empty: (id: string) => EditorBlockOf<K>;
@@ -128,8 +130,9 @@ function LayoutChoice({ label, value, onChange }: { label: string; value: ImageL
 }
 
 // What a link can do without. Each is in the menu that adds it, until the link has it.
-type LinkOption = "image" | "colors" | "pinned" | "openInBrowser";
+type LinkOption = "icon" | "image" | "colors" | "pinned" | "openInBrowser";
 const LINK_OPTIONS: { option: LinkOption; label: string; icon: string; fields: readonly (keyof EditorBlockOf<"link">)[] }[] = [
+  { option: "icon", label: "アイコン", icon: "M12 3.5a8.5 8.5 0 1 0 0 17a8.5 8.5 0 1 0 0-17M8.5 14.5c1.8 2.3 5.2 2.3 7 0M9 9.5v.1M15 9.5v.1", fields: ["icon"] },
   { option: "image", label: "画像", icon: "M4 5h16v14H4zM4 16l4.5-4.5 4 4 3-3L20 17M15 9v.1", fields: ["image"] },
   { option: "colors", label: "色", icon: "M12 3.5c3.6 4 5.5 6.8 5.5 9.7a5.5 5.5 0 0 1-11 0c0-2.9 1.9-5.7 5.5-9.7z", fields: ["color", "textColor"] },
   { option: "pinned", label: "画面下に固定", icon: "M6 3h12v18H6zM6 16h12M10 18.5h4", fields: ["pinned"] },
@@ -170,6 +173,20 @@ function LinkFields({ block, path, name, errors, theme, linkLook, image, onChang
       <TextField name={`${path}.label`} label="ラベル" value={block.label} onChange={(e) => onChange({ label: e.target.value })} errors={errors[`${path}.label`]} />
       <TextField name={`${path}.url`} label="URL・電話番号・メールアドレス" inputMode="url" autoCapitalize="none" placeholder="https://" value={block.url} onChange={(e) => onChange({ url: e.target.value })} errors={errors[`${path}.url`]} />
       <div ref={options} className="contents">
+        {shown("icon") ? (
+          <div data-option="icon">
+            <Tiles label="アイコン" name={`${name}のアイコン`} errors={errors[`${path}.icon`]}>
+              <Tile label="なし" pressed={block.icon === undefined} onClick={() => onChange({ icon: undefined })}>
+                なし
+              </Tile>
+              {LINK_ICONS.map((icon) => (
+                <Tile key={icon} label={linkIconLabel(icon)} pressed={block.icon === icon} onClick={() => onChange({ icon })}>
+                  <LinkMark icon={icon} />
+                </Tile>
+              ))}
+            </Tiles>
+          </div>
+        ) : null}
         {shown("image") ? (
           <div data-option="image" className="flex flex-col gap-1.5">
             <span aria-hidden="true" className="text-[13px] font-semibold">
@@ -393,6 +410,7 @@ const BLOCKS: { [K in BlockKind]: BlockSpec<K> } = {
   link: {
     label: "リンク",
     icon: "M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7",
+    rowIcon: (block) => block.icon && <LinkMark icon={block.icon} />,
     draft: LinkBlock.extend({ label: z.string(), url: z.string(), color: z.string().optional(), textColor: z.string().optional(), image: z.object({ layout: ImageLayout }).optional(), ...draftPeriod }),
     empty: (id) => ({ kind: "link", id, label: "", url: "" }),
     stored: (block) => ({
@@ -459,7 +477,7 @@ const BLOCKS: { [K in BlockKind]: BlockSpec<K> } = {
     icon: "M3 5h18v14H3zM10 9l5 3-5 3z",
     rowIcon: (block) => {
       const embed = parseEmbed(block.url.trim());
-      return embed ? PROVIDER_ICONS[embed.provider] : undefined;
+      return embed && <Icon d={PROVIDER_ICONS[embed.provider]} />;
     },
     draft: EmbedBlock.extend({ url: z.string(), ...draftPeriod }),
     empty: (id) => ({ kind: "embed", id, url: "" }),
@@ -510,7 +528,7 @@ export const editorBlock = (block: Block): EditorBlock => DraftBlock.parse(block
 
 // The kind of a row, filled with the block's color when it has one, with a dot of a chosen text color.
 // A block with an image shows that instead.
-function BlockMark({ spec, icon = spec.icon, color, textColor, image }: { spec: BlockSpec<BlockKind>; icon?: string; color?: string; textColor?: string; image?: string }) {
+function BlockMark({ spec, icon = <Icon d={spec.icon} />, color, textColor, image }: { spec: BlockSpec<BlockKind>; icon?: ReactNode; color?: string; textColor?: string; image?: string }) {
   const label = [spec.label, color && `色 ${color}`, textColor && `文字の色 ${textColor}`].filter(Boolean).join(" ");
   if (image) return <img src={image} alt={label} title={label} width={32} height={32} className="size-8 shrink-0 rounded-lg border border-black/15 object-cover" />;
   return (
@@ -521,7 +539,7 @@ function BlockMark({ spec, icon = spec.icon, color, textColor, image }: { spec: 
       style={color ? { background: color, color: readableOn(color) } : undefined}
       className={`relative flex size-8 shrink-0 items-center justify-center rounded-lg border border-black/15 ${color ? "" : "bg-fill"}`}
     >
-      <Icon d={icon} />
+      {icon}
       {textColor ? <span style={{ background: textColor }} className="absolute -right-1 -bottom-1 size-3 rounded-full border border-black/25 ring-2 ring-white" /> : null}
     </span>
   );
@@ -580,7 +598,7 @@ export function BlockRow({
     <ListRow
       id={block.id}
       name={name}
-      leading={<BlockMark spec={spec} icon={spec.rowIcon?.(block)} color={spec.color?.(block, theme)} textColor={spec.textColor?.(block)} image={mark} />}
+      leading={<BlockMark spec={spec} icon={spec.rowIcon?.(block) ?? undefined} color={spec.color?.(block, theme)} textColor={spec.textColor?.(block)} image={mark} />}
       title={spec.summary(block) || spec.untitled}
       subtitle={scheduleSubtitle(block, clock.now, spec.subtitle?.(block))}
       expanded={expanded}

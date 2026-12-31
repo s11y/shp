@@ -1,8 +1,8 @@
-import { useEffect, useId, useRef, useState, type ChangeEvent, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type ChangeEvent } from "react";
 import { BRAND_BADGES, type BrandKey } from "./brand-logos.ts";
 import { ColorField } from "./color-field.tsx";
 import { CopyIconButton } from "./copy.tsx";
-import { Button, Card, ErrorNote, FieldError, IconButton, ICONS, TextField } from "./index.tsx";
+import { Card, ErrorNote, IconButton, ICONS, TextField, Tile, Tiles } from "./index.tsx";
 
 /** Measured in squares of the code. */
 type Area = { x: number; y: number; width: number; height: number };
@@ -249,11 +249,6 @@ export function QrCode({ label, fileName, initialBrand, ...code }: QrCodeProps) 
   const colorField = (key: "dots" | "background" | "textColor" | "captionColor", name: string, defaultColor: string, warning?: string) => (
     <ColorField label={name} name={name} color={design[key] === defaultColor ? undefined : design[key]} defaultColor={defaultColor} warning={warning} onChange={(color) => change({ [key]: color ?? defaultColor })} />
   );
-  const tile = (name: string, pressed: boolean, onClick: () => void, face: ReactNode) => (
-    <Button key={name} variant="bare" className="ui-qr-tile" aria-label={name} title={name} aria-pressed={pressed} onClick={onClick}>
-      {face}
-    </Button>
-  );
   return (
     <Card
       title="QRコード"
@@ -273,17 +268,17 @@ export function QrCode({ label, fileName, initialBrand, ...code }: QrCodeProps) 
         <div className="ui-qr-settings">
           {colorField("dots", "QRコードの色", BLACK, readable(dots, background) ? undefined : "読み取れないことがあります。QRコードの色を濃くするか、背景の色を薄くしてください")}
           {colorField("background", "背景の色", WHITE)}
-          <div className="ui-field">
-            <span id={`${id}-middle`} className="ui-label">ロゴ・文字（任意）</span>
-            <div role="group" aria-labelledby={`${id}-middle`} className="ui-qr-tiles">
-              {tile("なし", middle.kind === "none", () => choose({ kind: "none" }), "なし")}
-              {BRAND_BADGES.map(({ key, name, url }) => tile(name, middle.kind === "brand" && middle.url === url, () => choose({ kind: "brand", url }), <img key={key} src={url} alt="" />))}
-              {tile("文字", middle.kind === "text", () => middle.kind !== "text" && choose({ kind: "text", text: "" }), "文字")}
-              {tile("画像", middle.kind === "image", () => picker.current?.click(), middle.kind === "image" ? <img src={middle.url} alt="" /> : "画像")}
-            </div>
-            <input ref={picker} type="file" accept="image/*" hidden onChange={pick} />
-            <FieldError errors={imageFailed ? ["この画像は読み込めませんでした。PNG や JPEG の画像を選んでください"] : undefined} />
-          </div>
+          <Tiles label="ロゴ・文字（任意）" errors={imageFailed ? ["この画像は読み込めませんでした。PNG や JPEG の画像を選んでください"] : undefined}>
+            <Tile label="なし" pressed={middle.kind === "none"} onClick={() => choose({ kind: "none" })}>なし</Tile>
+            {BRAND_BADGES.map(({ key, name, url }) => (
+              <Tile key={key} label={name} pressed={middle.kind === "brand" && middle.url === url} onClick={() => choose({ kind: "brand", url })}>
+                <img src={url} alt="" />
+              </Tile>
+            ))}
+            <Tile label="文字" pressed={middle.kind === "text"} onClick={() => middle.kind !== "text" && choose({ kind: "text", text: "" })}>文字</Tile>
+            <Tile label="画像" pressed={middle.kind === "image"} onClick={() => picker.current?.click()}>{middle.kind === "image" ? <img src={middle.url} alt="" /> : "画像"}</Tile>
+          </Tiles>
+          <input ref={picker} type="file" accept="image/*" hidden onChange={pick} />
           {middle.kind === "text" && (
             <>
               <TextField id={`${id}-text`} name="qr-text" label="文字" hint="8文字まで。空白を入れると改行します" placeholder="例：SALE" maxLength={8} value={middle.text} onChange={(event) => choose({ kind: "text", text: event.target.value })} />
