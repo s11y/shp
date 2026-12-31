@@ -8,6 +8,7 @@
     "./add-menu": "./src/add-menu.tsx",
     "./color-field": "./src/color-field.tsx",
     "./color-panel": "./src/color-panel.tsx",
+    "./confirm": "./src/confirm.tsx",
     "./copy": "./src/copy.tsx",
     "./line-chart": "./src/line-chart.tsx",
     "./qr-code": "./src/qr-code.tsx",
