@@ -18,9 +18,26 @@ const LinkUrl = z.url({ error: LinkUrlError, abort: true }).refine(isLinkUrl, { 
 // Inside an SNS app's in-app browser, a tap asks for Safari or Chrome (see in-app.ts). Absent is off.
 const OpenInBrowser = z.boolean().optional();
 
+const BlockId = z.string().min(1);
+
+// The R2 keys an uploaded image of the content can have (see src/storage/r2.ts).
+export const BLOCK_IMAGE_KEY_PATTERN = /^blocks\/[0-9a-f-]{36}\.(png|jpg|webp|gif)$/;
+
+const BlockImageKey = z.string().regex(BLOCK_IMAGE_KEY_PATTERN);
+
+// The photo across the top of the page.
+export const Cover = z.object({
+  image: z.object({ key: BlockImageKey }),
+  text: z.string().min(1).max(100, "キャッチコピーは 100 文字以内で入力してください").optional(),
+  // The link block that the photo also shows as its button.
+  linkId: BlockId.optional(),
+});
+export type Cover = z.infer<typeof Cover>;
+
 export const ProfileSection = z.object({
   type: z.literal("profile"),
   avatarKey: z.string().min(1).nullable(),
+  cover: Cover.optional(),
   displayName: z.string().max(100, "表示名は 100 文字以内で入力してください"),
   bio: z.string().max(1000, "紹介文は 1000 文字以内で入力してください"),
   // Name, bio and the theme's profile labels. Unset is the theme's own colors.
@@ -29,16 +46,9 @@ export const ProfileSection = z.object({
   pageTitle: z.string().min(1).max(100, "ページタイトルは 100 文字以内で入力してください").optional(),
 });
 
-const BlockId = z.string().min(1);
-
 export const IMAGE_LAYOUTS = ["thumb", "card"] as const;
 export const ImageLayout = z.enum(IMAGE_LAYOUTS);
 export type ImageLayout = z.infer<typeof ImageLayout>;
-
-// The R2 keys an image on a block can have (see src/storage/r2.ts).
-export const BLOCK_IMAGE_KEY_PATTERN = /^blocks\/[0-9a-f-]{36}\.(png|jpg|webp|gif)$/;
-
-const BlockImageKey = z.string().regex(BLOCK_IMAGE_KEY_PATTERN);
 
 export const BlockImage = z.object({
   key: BlockImageKey,
@@ -118,9 +128,19 @@ export const SlidesBlock = z.object({
   ...period,
 });
 
+export const MAX_GALLERY_PHOTOS = 20;
+
+// Upright photos in two columns. Each is held like a slide.
+export const GalleryBlock = z.object({
+  kind: z.literal("gallery"),
+  id: BlockId,
+  slides: z.array(Slide).min(1, "画像を追加してください").max(MAX_GALLERY_PHOTOS, `画像は ${MAX_GALLERY_PHOTOS} 枚までです`),
+  ...period,
+});
+
 // Checked here and not on each block: the editor extends those.
 export const Block = z
-  .discriminatedUnion("kind", [LinkBlock, HeadingBlock, TextBlock, EmbedBlock, SlidesBlock])
+  .discriminatedUnion("kind", [LinkBlock, HeadingBlock, TextBlock, EmbedBlock, SlidesBlock, GalleryBlock])
   .refine(({ showFrom, showUntil }) => !showFrom || !showUntil || showFrom < showUntil, {
     error: "表示終了は表示開始より後にしてください",
     path: ["showUntil"],
@@ -156,7 +176,7 @@ export const Sections = z.array(Section);
 
 // Every image the blocks hold, by the id of what holds it: a link's image goes by the block's id,
 // a slide's by the slide's.
-export function blockImages(blocks: Block[]): [id: string, image: StoredImage][] {
+function blockImages(blocks: Block[]): [id: string, image: StoredImage][] {
   return blocks.flatMap((block): [string, StoredImage][] => {
     switch (block.kind) {
       case "link":
@@ -166,23 +186,33 @@ export function blockImages(blocks: Block[]): [id: string, image: StoredImage][]
       case "embed":
         return [];
       case "slides":
+      case "gallery":
         return block.slides.map((slide) => [slide.id, slide.image]);
+    }
+  });
+}
+
+// The id of the cover's image. Every other id is a UUID.
+export const COVER_ID = "cover";
+
+// Every image the editor uploads by id: the cover's and those of the blocks.
+export function editorImages(sections: Section[]): [id: string, image: StoredImage][] {
+  return sections.flatMap((section): [string, StoredImage][] => {
+    switch (section.type) {
+      case "profile":
+        return section.cover ? [[COVER_ID, section.cover.image]] : [];
+      case "blocks":
+        return blockImages(section.blocks);
+      case "sns":
+        return [];
     }
   });
 }
 
 // Every uploaded image a page uses. A save deletes the ones it stops using.
 export function pageImageKeys(sections: Section[]): string[] {
-  return sections.flatMap((section) => {
-    switch (section.type) {
-      case "profile":
-        return section.avatarKey ? [section.avatarKey] : [];
-      case "blocks":
-        return blockImages(section.blocks).map(([, image]) => image.key);
-      case "sns":
-        return [];
-    }
-  });
+  const avatars = sections.flatMap((section) => (section.type === "profile" && section.avatarKey ? [section.avatarKey] : []));
+  return [...avatars, ...editorImages(sections).map(([, image]) => image.key)];
 }
 
 // The sections as one visitor's browser gets them: flagged links go through `open`, and the flag
@@ -199,6 +229,7 @@ export function withExternalLinks(sections: Section[], open: ((url: string) => s
       case "embed":
         return block;
       case "slides":
+      case "gallery":
         return { ...block, slides: block.slides.map(resolve) };
     }
   };

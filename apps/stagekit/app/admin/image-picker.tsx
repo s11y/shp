@@ -42,7 +42,7 @@ export function useImagePick(resize: (file: File) => Promise<File>) {
 }
 
 // Files picked for upload, by the id of what each is for. <ImageUploads> posts them.
-export function useImagePicks(resize: (file: File) => Promise<File>) {
+export function useImagePicks(resize: (file: File, id: string) => Promise<File>) {
   const [picked, setPicked] = useState<Record<string, PickedImage>>({});
   const [resizing, setResizing] = useState(0);
   // A pick that another pick or a removal of the same id overtook is dropped.
@@ -63,7 +63,7 @@ export function useImagePicks(resize: (file: File) => Promise<File>) {
   const pick = async (id: string, chosen: File) => {
     const turn = takeTurn(id);
     setResizing((n) => n + 1);
-    const file = await resize(chosen);
+    const file = await resize(chosen, id);
     setResizing((n) => n - 1);
     if (turns.current.get(id) === turn) put(id, { file, url: URL.createObjectURL(file) });
   };

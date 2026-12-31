@@ -1,7 +1,8 @@
 import type { ComponentType, CSSProperties } from "react";
-import { isPinned, type Section } from "../../src/domain/section";
+import { COVER_ID, isPinned, type BlockOf, type Section } from "../../src/domain/section";
 import type { ThemeChoice, ThemeSettings } from "../../src/domain/theme";
 import { mediaPath } from "../storefront/media";
+import { BlockImg } from "./block-img";
 import { fontHref, FONTS, fontStyle } from "./fonts";
 import { THEMES } from "./index";
 import { PAGE_COLORS } from "./page-vars";
@@ -22,19 +23,52 @@ export function rootProps({ font, buttonShape, buttonFill }: ThemeSettings): Pag
   return { style: font && fontStyle(FONTS[font]), "data-button-shape": buttonShape, "data-button-fill": buttonFill };
 }
 
-// The pinned links once more, in a bar that stays at the bottom of the screen. Drawn by the theme's own
-// blocks section, so that they look and count clicks like the links they repeat.
-function PinnedBar({ theme, sections }: { theme: ThemeChoice["themeKey"]; sections: Section[] }) {
-  const blocks = sections
-    .flatMap((section) => (section.type === "blocks" ? section.blocks : []))
-    .filter(isPinned)
-    .map((block) => ({ ...block, image: undefined }));
-  if (blocks.length === 0) return null;
+type RepeatProps = { theme: ThemeChoice["themeKey"]; sections: Section[] };
+
+const linksOf = (sections: Section[]) =>
+  sections.flatMap((section) => (section.type === "blocks" ? section.blocks.filter((block): block is BlockOf<"link"> => block.kind === "link") : []));
+
+const pageColor = (theme: ThemeChoice["themeKey"]) => ({ "--sk-page-color": PAGE_COLORS[theme] }) as CSSProperties;
+
+// Links of the page once more. Drawn by the theme's own blocks section, so that they look and count clicks
+// like the links they repeat.
+function RepeatedLinks({ theme, links }: { theme: ThemeChoice["themeKey"]; links: BlockOf<"link">[] }) {
   const Blocks = THEMES[theme].Sections.blocks;
+  return <Blocks section={{ type: "blocks", blocks: links.map((link) => ({ ...link, image: undefined })) }} />;
+}
+
+// The pinned links, in a bar that stays at the bottom of the screen.
+function PinnedBar({ theme, sections }: RepeatProps) {
+  const links = linksOf(sections).filter(isPinned);
+  if (links.length === 0) return null;
   return (
-    <nav className="sk-pinned" aria-label="画面下のリンク" style={{ "--sk-pinned-bg": PAGE_COLORS[theme] } as CSSProperties}>
-      <Blocks section={{ type: "blocks", blocks }} />
+    <nav className="sk-pinned" aria-label="画面下のリンク" style={pageColor(theme)}>
+      <RepeatedLinks theme={theme} links={links} />
     </nav>
+  );
+}
+
+// The photo across the top of the page, with the words and the button on it.
+function CoverPhoto({ theme, sections }: RepeatProps) {
+  const profile = sections.find((section) => section.type === "profile");
+  if (!profile?.cover) return null;
+  const { image, text, linkId } = profile.cover;
+  // Not there while the link is outside its period.
+  const link = linksOf(sections).find(({ id }) => id === linkId);
+  return (
+    <div className="sk-cover">
+      <BlockImg id={COVER_ID} image={image} shape="cover" alt={profile.displayName} eager />
+      {text || link ? (
+        <div className="sk-cover-body">
+          {text ? <p className="sk-cover-text">{text}</p> : null}
+          {link ? (
+            <div className="sk-cover-link" style={pageColor(theme)}>
+              <RepeatedLinks theme={theme} links={[link]} />
+            </div>
+          ) : null}
+        </div>
+      ) : null}
+    </div>
   );
 }
 
@@ -61,6 +95,7 @@ export function ThemedPage({
     background !== undefined ? background : saved ? { src: mediaPath(saved.key), dim: saved.dim } : null;
   const page = (
     <Page embedded={embedded} rootProps={rootProps(theme.settings)}>
+      <CoverPhoto theme={theme.themeKey} sections={sections} />
       {sections.map((section, i) => {
         const Component = Sections[section.type] as AnySectionComponent;
         return <Component key={i} section={section} avatarSrc={avatarSrc} />;

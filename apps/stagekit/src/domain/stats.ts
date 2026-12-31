@@ -70,8 +70,9 @@ function clickLabels(block: Block): [id: string, label: string][] {
       return [[block.id, block.label]];
     // A slide has no name of its own: its place in the block and where it leads tell it apart.
     case "slides":
+    case "gallery":
       return block.slides.flatMap((slide, i): [string, string][] =>
-        slide.url ? [[slide.id, `スライド ${i + 1}（${slide.url.replace(/^https?:\/\//i, "").replace(/\/$/, "")}）`]] : [],
+        slide.url ? [[slide.id, `${block.kind === "slides" ? "スライド" : "写真"} ${i + 1}（${slide.url.replace(/^https?:\/\//i, "").replace(/\/$/, "")}）`]] : [],
       );
     case "heading":
     case "text":

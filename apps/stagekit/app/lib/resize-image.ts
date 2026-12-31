@@ -43,3 +43,6 @@ export const resizeBackground = (file: File) =>
 
 // One upload serves both the small and the large layout, so it is sized for the large one and cropped by CSS.
 export const resizeBlockImage = (file: File) => resizeImage(file, { name: "image.webp", maxSize: 1280, square: false });
+
+// As wide as the page's column on a dense phone screen.
+export const resizeCover = (file: File) => resizeImage(file, { name: "cover.webp", maxSize: 1920, square: false });

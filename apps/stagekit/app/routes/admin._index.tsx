@@ -8,7 +8,7 @@ import { purgePublicPage } from "../../src/cache/public-page";
 import { createDb, getHomePage, getThemeSettings, saveHome } from "../../src/db/repo";
 import { studios } from "../../src/db/schema";
 import { timeZoneName, wallClock } from "../../src/domain/schedule";
-import { SNS_PLATFORMS, Sections, SnsPlatform, blockImages, pageImageKeys, type Section } from "../../src/domain/section";
+import { COVER_ID, SNS_PLATFORMS, Sections, SnsPlatform, editorImages, pageImageKeys, type Section } from "../../src/domain/section";
 import { DEFAULT_THEME } from "../../src/domain/theme";
 import { checkImage, deleteImage, putImage, type CheckedImage, type ImageKind } from "../../src/storage/r2";
 import { ImagePicker, ImageUploads, useImagePick, useImagePicks, type ImageSlot } from "../admin/image-picker";
@@ -25,6 +25,7 @@ import {
   withSharedColors,
   type EditorBlock,
 } from "../admin/blocks";
+import { CoverCard, DraftCover, storedCover } from "../admin/cover-card";
 import { ColorField } from "@shp/ui/color-field";
 import { DesignTab, useDesign } from "../admin/design-tab";
 import { rejected, saved, useFlash, type FieldErrors } from "@shp/ui/flash";
@@ -34,7 +35,7 @@ import { OpenInBrowserField, rowSubtitle } from "../admin/open-in-browser";
 import { isDesignField, readThemeForm } from "../admin/theme-form";
 import { PageHeader } from "../admin/page-header";
 import { PreviewFrame, WithPreview } from "../components/preview";
-import { resizeAvatar, resizeBlockImage } from "../lib/resize-image";
+import { resizeAvatar, resizeBlockImage, resizeCover } from "../lib/resize-image";
 import { SnsIcon, snsLabel } from "../storefront/icons";
 import { mediaPath } from "../storefront/media";
 import { PickedImageSrcs } from "../themes/block-img";
@@ -44,10 +45,11 @@ import { linkLook } from "../themes/page-vars";
 import type { Route } from "./+types/admin._index";
 
 type SnsRow = { platform: SnsPlatform; url: string; openInBrowser?: boolean };
-type EditorState = { displayName: string; bio: string; textColor?: string; pageTitle?: string; blocks: EditorBlock[]; sns: SnsRow[]; removeAvatar: boolean };
+type EditorState = { cover?: DraftCover; displayName: string; bio: string; textColor?: string; pageTitle?: string; blocks: EditorBlock[]; sns: SnsRow[]; removeAvatar: boolean };
 
 // Loose shape only. The domain schemas (Sections) do the real validation.
 const Payload = z.object({
+  cover: DraftCover.optional(),
   displayName: z.string(),
   bio: z.string(),
   textColor: z.string().optional(),
@@ -60,8 +62,7 @@ const Payload = z.object({
 // Section paths ([1, "blocks", 2, "slides", 0, "url"]) become the field names the form uses ("blocks.2.slides.0.url").
 function fieldName(path: PropertyKey[]): string {
   const [section, ...rest] = path as [number, ...(string | number)[]];
-  if (section === 0) return String(rest[0]);
-  if (section === 1) return rest.join(".");
+  if (section === 0 || section === 1) return rest.join(".");
   return `sns.${rest[1]}.${rest[2]}`;
 }
 
@@ -69,10 +70,12 @@ function fieldName(path: PropertyKey[]): string {
 const PENDING_KEY = "blocks/00000000-0000-0000-0000-000000000000.png";
 
 function toSections(state: EditorState, avatarKey: string | null, keyOf: (id: string) => string | undefined): unknown[] {
+  const coverKey = keyOf(COVER_ID);
   return [
     {
       type: "profile",
       avatarKey,
+      cover: state.cover && coverKey !== undefined ? { image: { key: coverKey }, ...storedCover(state.cover, state.blocks) } : undefined,
       displayName: state.displayName.trim(),
       bio: state.bio,
       textColor: state.textColor,
@@ -105,8 +108,9 @@ export async function loader({ request, context }: Route.LoaderArgs) {
   return {
     avatarKey: profile?.avatarKey ?? null,
     // The stored image of each id that has one.
-    images: Object.fromEntries(blockImages(blocks)),
+    images: Object.fromEntries(editorImages(sections)),
     initial: {
+      cover: profile?.cover && { text: profile.cover.text ?? "", linkId: profile.cover.linkId },
       displayName: profile?.displayName ?? "",
       bio: profile?.bio ?? "",
       textColor: profile?.textColor,
@@ -138,7 +142,7 @@ export async function action({ request, context }: Route.ActionArgs) {
   if (!page) return rejected({ form: ["公開ページが見つかりません"] });
   // Current keys come from the database, never from the client.
   const currentKey = pick(page.sections, "profile")?.avatarKey ?? null;
-  const currentImages = new Map(blockImages(pick(page.sections, "blocks")?.blocks ?? []).map(([id, image]) => [id, image.key]));
+  const currentImages = new Map(editorImages(page.sections).map(([id, image]) => [id, image.key]));
 
   const currentTheme = savedTheme ?? DEFAULT_THEME;
   const currentBackground = currentTheme.settings.background;
@@ -155,13 +159,14 @@ export async function action({ request, context }: Route.ActionArgs) {
   const background = await checkUpload("background", "background");
   const avatar = await checkUpload("avatar", "avatar");
   const uploads: { id: string; image: CheckedImage }[] = [];
-  for (const [i, block] of payload.blocks.entries()) {
-    for (const { id, path, required } of blockUploads(block)) {
-      const errorKey = `blocks.${i}.${path}`;
-      const image = await checkUpload(imageField(id), errorKey);
-      if (image) uploads.push({ id, image });
-      else if (required && !currentImages.has(id)) errors[errorKey] ??= ["画像を選んでください"];
-    }
+  const expected = [
+    ...(payload.cover ? [{ id: COVER_ID, errorKey: "cover.image", required: true }] : []),
+    ...payload.blocks.flatMap((block, i) => blockUploads(block).map(({ id, path, required }) => ({ id, errorKey: `blocks.${i}.${path}`, required }))),
+  ];
+  for (const { id, errorKey, required } of expected) {
+    const image = await checkUpload(imageField(id), errorKey);
+    if (image) uploads.push({ id, image });
+    else if (required && !currentImages.has(id)) errors[errorKey] ??= ["画像を選んでください"];
   }
 
   const clearsAvatar = payload.removeAvatar && !avatar;
@@ -221,6 +226,7 @@ const sortKeys = (_key: string, value: unknown) =>
 const fingerprint = (s: Editing) =>
   JSON.stringify(
     [
+      s.cover && storedCover(s.cover, s.blocks),
       s.displayName.trim(),
       s.bio,
       s.textColor,
@@ -304,7 +310,7 @@ export default function AdminIndex({ loaderData, actionData }: Route.ComponentPr
   const [state, setState] = useState<Editing>(() => startEditing((actionData && "values" in actionData ? actionData.values : null) ?? loaderData.initial));
   const avatar = useImagePick(resizeAvatar);
   const pendingFile = avatar.picked;
-  const images = useImagePicks(resizeBlockImage);
+  const images = useImagePicks((file, id) => (id === COVER_ID ? resizeCover(file) : resizeBlockImage(file)));
   const imageSlot = (id: string): ImageSlot => ({
     picked: images.picked[id],
     stored: loaderData.images[id],
@@ -392,19 +398,20 @@ export default function AdminIndex({ loaderData, actionData }: Route.ComponentPr
 
   const avatarSrc = pendingFile?.url ?? (state.removeAvatar ? null : undefined);
   const shownAvatar = avatarSrc !== undefined ? avatarSrc : loaderData.avatarKey ? mediaPath(loaderData.avatarKey) : null;
+  // A picked file has no key yet; the preview shows it by id.
+  const previewKeyOf = (id: string) => (images.picked[id] ? "" : loaderData.images[id]?.key);
+  const coverKey = previewKeyOf(COVER_ID);
   const previewProfile = {
     type: "profile" as const,
     avatarKey: loaderData.avatarKey,
+    cover: state.cover && coverKey !== undefined ? { image: { key: coverKey }, ...storedCover(state.cover, state.blocks) } : undefined,
     displayName: state.displayName.trim(),
     bio: state.bio,
     textColor: state.textColor,
   };
   const previewBlocks = {
     type: "blocks" as const,
-    // A picked file has no key yet; the preview shows it by id.
-    blocks: state.blocks
-      .filter(isDrawable)
-      .map((block) => keyedBlock(storedBlock(block), (id) => (images.picked[id] ? "" : loaderData.images[id]?.key))),
+    blocks: state.blocks.filter(isDrawable).map((block) => keyedBlock(storedBlock(block), previewKeyOf)),
   };
   const imageSrcs = Object.fromEntries(Object.entries(images.picked).map(([id, { url }]) => [id, url]));
   const theme = THEMES[design.theme.themeKey];
@@ -444,6 +451,15 @@ export default function AdminIndex({ loaderData, actionData }: Route.ComponentPr
           </PickedImageSrcs>
         </div>
         <div role="tabpanel" id="panel-content" aria-labelledby="tab-content" hidden={tab !== "content"} className="flex flex-col gap-4">
+          <CoverCard
+            cover={state.cover}
+            saved={loaderData.initial.cover}
+            blocks={state.blocks}
+            slot={imageSlot(COVER_ID)}
+            errors={errors}
+            onChange={(cover) => patch({ cover })}
+          />
+
           <Card id="h-profile" title="基本情報">
             <ImagePicker
               id="avatar"
