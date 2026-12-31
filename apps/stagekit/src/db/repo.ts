@@ -1,7 +1,9 @@
-import { and, eq, gte, sql } from "drizzle-orm";
+import { and, eq, min, sql } from "drizzle-orm";
 import { drizzle, type DrizzleD1Database } from "drizzle-orm/d1";
 import { Sections, type Section } from "../domain/section";
-import { epochHour, type Hit, type HourlyCount } from "../domain/stats";
+import { epochHour } from "../domain/hour";
+import { localDays, type LocalDay, type Period } from "../domain/period";
+import type { DailyCount, Hit } from "../domain/stats";
 import { DEFAULT_THEME, ThemeChoice, ThemeKey, ThemeSettings } from "../domain/theme";
 import { Tracking } from "../domain/tracking";
 import * as schema from "./schema";
@@ -193,6 +195,21 @@ export async function recordHit(db: Db, hit: Hit): Promise<void> {
     });
 }
 
-export function getHourlyCounts(db: Db, since: number): Promise<HourlyCount[]> {
-  return db.select().from(schema.pageStats).where(gte(schema.pageStats.hour, since));
+// The counts of the period by local day, oldest first, and the days themselves, which include those with no count.
+export async function getDailyCounts(db: Db, studioId: string, period: Period): Promise<{ days: LocalDay[]; rows: DailyCount[] }> {
+  const { pageStats, studios } = schema;
+  const [[studio], [oldest]] = await db.batch([
+    db.select({ timeZone: studios.timezone }).from(studios).where(eq(studios.id, studioId)),
+    db.select({ hour: min(pageStats.hour) }).from(pageStats),
+  ]);
+  const days = localDays(period, { now: Date.now(), timeZone: studio!.timeZone, oldestHour: oldest!.hour });
+  // Added up in the database, so that a year of hourly counters does not travel to the Worker.
+  // CROSS JOIN keeps the days on the outside: each one then reads only its own hours.
+  const rows = await db.all<DailyCount>(sql`
+    SELECT day.value ->> 'date' AS date, kind, target, source, device, SUM(count) AS count
+    FROM json_each(${JSON.stringify(days)}) AS day
+    CROSS JOIN page_stats ON hour >= day.value ->> 'start' AND hour < day.value ->> 'end'
+    GROUP BY 1, 2, 3, 4, 5
+    ORDER BY 1, 2 DESC, 6 DESC`);
+  return { days, rows };
 }

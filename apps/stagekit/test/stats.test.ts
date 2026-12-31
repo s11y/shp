@@ -196,9 +196,66 @@ describe("管理画面のアクセス", () => {
     ]);
   });
 
+  it("期間を選ぶと、その期間だけを数える。1 年より長い全期間は月ごとに出す", async () => {
+    await store(0, "view", "", 1);
+    await store(60, "view", "", 10);
+    await store(200, "view", "", 100);
+    await store(800, "view", "", 1000);
+    const viewsIn = async (query: string) => totals(await admin(query))["閲覧数"];
+    expect(await viewsIn("?days=7")).toBe("1");
+    expect(await viewsIn("?days=90")).toBe("11");
+    expect(await viewsIn("?days=365")).toBe("111");
+    expect(await viewsIn("?days=all")).toBe("1,111");
+    // An unknown period is the default one.
+    expect(await viewsIn("?days=31")).toBe("1");
+    expect(dailyViews(await admin("?days=365"))).toHaveLength(365);
+    const all = await admin("?days=all");
+    expect(all).toContain("月ごとの閲覧数");
+    const months = [...all.matchAll(/<li>\d{4}\/\d+ ([\d,]+)回<\/li>/g)].map(([, value]) => value);
+    expect(months.length).toBeGreaterThanOrEqual(27);
+    expect(months[0]).toBe("1,000");
+    expect(months.at(-1)).toBe("1");
+  });
+
+  it("日の境目は、スタジオの時刻で決まる", async () => {
+    await env.DB.prepare("UPDATE studios SET timezone = 'Asia/Tokyo'").run();
+    const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Tokyo" }).format(Date.now());
+    const midnight = Date.parse(`${today}T00:00:00+09:00`);
+    const at = (ms: number, count: number) => env.DB.prepare("INSERT INTO page_stats (hour, kind, count) VALUES (?, 'view', ?)").bind(ms / HOUR, count).run();
+    await at(midnight, 2);
+    await at(midnight - HOUR, 3);
+    await at(midnight - 6 * 24 * HOUR, 5);
+    await at(midnight - 6 * 24 * HOUR - HOUR, 7);
+    expect(dailyViews(await admin("?days=7"))).toEqual(["5", "0", "0", "0", "0", "3", "2"]);
+  });
+
+  it("選んだ期間を CSV で書き出す", async () => {
+    await store(0, "view", "", 3, { source: "x", device: "mobile" });
+    await store(1, "view", "", 100);
+    await store(0, "click", "link:shop", 2);
+    await store(0, "click", "link:gone", 1);
+    await store(0, "click", "sns:line", 4);
+    await store(40, "view", "", 9);
+    const res = await get("/admin/stats.csv?days=7", await identityHeaders("member"));
+    expect(res.status).toBe(200);
+    expect(res.headers.get("content-type")).toBe("text/csv; charset=utf-8");
+    expect(res.headers.get("content-disposition")).toMatch(/^attachment; filename="stagekit_\d{4}-\d\d-\d\d_\d{4}-\d\d-\d\d\.csv"$/);
+    const bytes = new Uint8Array(await res.arrayBuffer());
+    expect([...bytes.slice(0, 3)]).toEqual([0xef, 0xbb, 0xbf]);
+    const lines = new TextDecoder().decode(bytes).trimEnd().split("\r\n");
+    expect(lines[0]).toBe("日付,種類,リンク,流入元,端末,件数");
+    expect(lines.slice(1).map((line) => line.slice(line.indexOf(",") + 1))).toEqual([
+      "閲覧,,記録を始める前,記録を始める前,100",
+      "閲覧,,X,スマートフォン,3",
+      "クリック,ショップ,,,2",
+      "クリック,削除したリンク,,,5",
+    ]);
+  });
+
   it("本人情報が無ければ見られない", async () => {
     await store(0, "view", "", 1);
     expect((await get("/admin/stats")).status).toBe(401);
     expect((await get("/admin/stats.data")).status).toBe(401);
+    expect((await get("/admin/stats.csv")).status).toBe(401);
   });
 });
