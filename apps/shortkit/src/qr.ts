@@ -10,7 +10,7 @@ export function qrCode(text: string) {
   const bars = data.flatMap((row, y) =>
     [...row.map((dark) => (dark ? "1" : "0")).join("").matchAll(/1+/g)].map(({ index, 0: { length } }) => `M${index} ${y}h${length}v1h-${length}z`),
   );
-  // About a quarter of the width. Odd, as the code is, so that it sits in the middle on whole squares.
-  const logo = 2 * Math.floor((size - 2 * EDGE) / 8) + 1;
+  // Under a third of the width. Odd, as the code is, so that it sits in the middle on whole squares.
+  const logo = 2 * Math.floor((size - 2 * EDGE) / 7) + 1;
   return { size, path: bars.join(""), logoArea: { at: (size - logo) / 2, size: logo } };
 }
