@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState, type ChangeEvent, type ReactNode } from "react";
-import { BRAND_BADGES } from "./brand-logos.ts";
+import { BRAND_BADGES, type BrandKey } from "./brand-logos.ts";
 import { ColorField } from "./color-field.tsx";
 import { CopyIconButton } from "./copy.tsx";
 import { Button, Card, ErrorNote, FieldError, IconButton, ICONS, TextField } from "./index.tsx";
@@ -20,6 +20,8 @@ type QrCodeProps = {
   label: string;
   /** The downloaded file's name, without `.png`. */
   fileName: string;
+  /** The logo in the middle until another choice is made. None when left out. */
+  initialBrand?: BrandKey;
 };
 
 type Middle =
@@ -189,9 +191,12 @@ async function png(design: Design, code: Code): Promise<Blob> {
 }
 
 /** A card with a QR code to copy or download as an image, and settings for its colours, what goes in the middle and the text below. A picked image never leaves the browser. */
-export function QrCode({ label, fileName, ...code }: QrCodeProps) {
+export function QrCode({ label, fileName, initialBrand, ...code }: QrCodeProps) {
   const { size, path } = code;
-  const [design, setDesign] = useState<Design>({ dots: BLACK, background: WHITE, middle: { kind: "none" }, textColor: BLACK, caption: "", captionColor: BLACK });
+  const [design, setDesign] = useState<Design>(() => {
+    const badge = BRAND_BADGES.find(({ key }) => key === initialBrand);
+    return { dots: BLACK, background: WHITE, middle: badge ? { kind: "brand", url: badge.url } : { kind: "none" }, textColor: BLACK, caption: "", captionColor: BLACK };
+  });
   const [preview, setPreview] = useState<(Omit<Overlay, "canvas"> & { url: string })[]>([]);
   const [imageFailed, setImageFailed] = useState(false);
   const [saveFailed, setSaveFailed] = useState(false);
