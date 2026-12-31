@@ -1,25 +1,41 @@
-import { useId, useRef, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { Button } from "./index.tsx";
 
-/**
- * Asks before something that cannot be undone. `trigger` is the control that opens it, and `action` the button that
- * goes ahead. `children` says what will be lost. `dismiss` is for when "キャンセル" could be read as the action itself.
- */
-export function ConfirmDialog({ title, trigger, action, dismiss = "キャンセル", children }: { title: string; trigger: (open: () => void) => ReactNode; action: ReactNode; dismiss?: string; children?: ReactNode }) {
+type AlertDialogProps = {
+  title: string;
+  /** The button that goes ahead. */
+  action: ReactNode;
+  /** For when "キャンセル" could be read as the action itself. */
+  dismiss?: string;
+  /** What will be lost. */
+  children?: ReactNode;
+};
+
+/** Asks before something that cannot be undone, for as long as it is rendered. `onClose` also hears of the Escape key. */
+export function AlertDialog({ onClose, title, action, dismiss = "キャンセル", children }: AlertDialogProps & { onClose: () => void }) {
   const id = useId();
   const dialog = useRef<HTMLDialogElement>(null);
+  useEffect(() => dialog.current?.showModal(), []);
+  return (
+    <dialog ref={dialog} onClose={onClose} role="alertdialog" aria-labelledby={`${id}-title`} aria-describedby={children ? `${id}-text` : undefined} className="ui-dialog">
+      <h2 id={`${id}-title`} className="ui-card-title">{title}</h2>
+      {children && <p id={`${id}-text`} className="ui-dialog-text">{children}</p>}
+      <div className="ui-dialog-foot">
+        {/* First, so that it has the focus when the dialog opens. */}
+        <Button onClick={() => dialog.current?.close()}>{dismiss}</Button>
+        {action}
+      </div>
+    </dialog>
+  );
+}
+
+/** An `AlertDialog` with the control that opens it. */
+export function ConfirmDialog({ trigger, ...rest }: AlertDialogProps & { trigger: (open: () => void) => ReactNode }) {
+  const [open, setOpen] = useState(false);
   return (
     <>
-      {trigger(() => dialog.current?.showModal())}
-      <dialog ref={dialog} role="alertdialog" aria-labelledby={`${id}-title`} aria-describedby={children ? `${id}-text` : undefined} className="ui-dialog">
-        <h2 id={`${id}-title`} className="ui-card-title">{title}</h2>
-        {children && <p id={`${id}-text`} className="ui-dialog-text">{children}</p>}
-        <div className="ui-dialog-foot">
-          {/* First, so that it has the focus when the dialog opens. */}
-          <Button onClick={() => dialog.current?.close()}>{dismiss}</Button>
-          {action}
-        </div>
-      </dialog>
+      {trigger(() => setOpen(true))}
+      {open && <AlertDialog onClose={() => setOpen(false)} {...rest} />}
     </>
   );
 }
