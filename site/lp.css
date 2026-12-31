@@ -46,6 +46,7 @@ a{color:inherit;text-underline-offset:4px}
 
 .gray{background:var(--ground)}
 .list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:28px clamp(24px,5vw,72px);margin-top:36px}
+.three{grid-template-columns:repeat(3,minmax(0,1fr))}
 .list div{border-top:2px solid var(--ink);padding-top:14px}
 .list dt{font-weight:900;font-size:18px}
 .list dd{margin-top:4px}
@@ -81,7 +82,7 @@ footer a{display:inline-flex;align-items:center;min-height:44px}
 footer span{margin-right:auto}
 
 @media(max-width:820px){
- .cols,.fit,.list,.show article,.show article:nth-child(even){grid-template-columns:minmax(0,1fr)}
+ .cols,.fit,.list,.three,.show article,.show article:nth-child(even){grid-template-columns:minmax(0,1fr)}
  .show article:nth-child(even) .txt{order:0}
  .copy{padding-bottom:8px}
  .phones{height:clamp(330px,90vw,560px)}

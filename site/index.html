@@ -3,12 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>shp: 自分の Cloudflare に置くリンクまとめページ</title>
-<meta name="description" content="SNS やお店のリンクを 1 ページにまとめるサイトを、自分の Cloudflare アカウントに公開できる OSS です。サーバーもドメインも要りません。">
+<title>shp: 自分の Cloudflare で動かす、小さな Web アプリ集</title>
+<meta name="description" content="リンクまとめ、日程調整、URL 短縮のアプリを、自分の Cloudflare アカウントで動かせる OSS です。使いたいアプリだけを選べます。">
 <link rel="canonical" href="https://shp-app.com/">
 <meta property="og:type" content="website">
-<meta property="og:title" content="shp: 自分の Cloudflare に置くリンクまとめページ">
-<meta property="og:description" content="SNS やお店のリンクを 1 ページにまとめるサイトを、自分の Cloudflare アカウントに公開できる OSS です。">
+<meta property="og:title" content="shp: 自分の Cloudflare で動かす、小さな Web アプリ集">
+<meta property="og:description" content="リンクまとめ、日程調整、URL 短縮のアプリを、自分の Cloudflare アカウントで動かせる OSS です。使いたいアプリだけを選べます。">
 <meta property="og:url" content="https://shp-app.com/">
 <meta property="og:image" content="https://shp-app.com/img/og.png">
 <meta name="twitter:card" content="summary_large_image">
@@ -21,55 +21,44 @@
 <body>
 <header class="band hero">
  <div class="in">
-  <div class="top"><b><img src="img/logo.svg" width="36" height="36" alt="">shp</b><nav aria-label="ページ内"><a href="#features">できること</a><a href="#start">はじめかた</a><a href="https://github.com/s11y/shp">GitHub</a></nav></div>
+  <div class="top"><b><img src="img/logo.svg" width="36" height="36" alt="">shp</b><nav aria-label="ページ内"><a href="#apps">アプリ</a><a href="#start">はじめかた</a><a href="https://github.com/s11y/shp">GitHub</a></nav></div>
   <div class="cols">
    <div class="copy">
-    <h1><span>リンクまとめページを、</span><span>自分の Cloudflare に置く</span></h1>
-    <p>SNS やショップへのリンクを 1 ページにまとめ、プロフィール欄に貼る。そのためのサイトを、自分のアカウントで公開できる OSS です。サーバーもドメインも要りません。</p>
-    <div class="go"><a href="#start">はじめかたを見る</a><a href="https://github.com/s11y/shp">GitHub で見る</a></div>
+    <h1><span>小さな Web アプリを、</span><span>自分の Cloudflare で</span></h1>
+    <p>リンクまとめ、日程調整、URL 短縮。使いたいアプリだけを選んで、自分のアカウントで公開できる OSS です。サーバーもドメインも要りません。</p>
+    <div class="go"><a href="#apps">アプリを見る</a><a href="https://github.com/s11y/shp">GitHub で見る</a></div>
    </div>
    <div class="phones">
-    <img src="img/soft.webp" width="560" height="1212" alt="テーマ「やわらか」の公開ページ。丸いボタンと淡い背景">
-    <img src="img/pop.webp" width="560" height="1212" alt="テーマ「ポップ」の公開ページ。黄色い背景と太い黒枠のボタン">
-    <img src="img/editorial.webp" width="560" height="1212" alt="テーマ「エディトリアル」の公開ページ。明朝体と細い罫線">
+    <img src="img/slotkit-phone-book.webp" width="560" height="1213" alt="slotkit の予約ページ。カレンダーと、選べる時間">
+    <img src="img/pop.webp" width="560" height="1212" alt="stagekit の公開ページ。黄色い背景に、店のリンクが並ぶ">
+    <img src="img/shortkit-phone-qr.webp" width="560" height="1213" alt="shortkit の画面。短縮URLと、真ん中にロゴを入れたQRコード">
    </div>
   </div>
  </div>
 </header>
 
 <main>
-<section class="band" id="features">
+<section class="band" id="apps">
  <div class="in">
-  <h2>管理画面で作って、そのまま公開</h2>
-  <p class="lead">公開したあとの編集は、ブラウザだけでできます。コードは書きません。</p>
-  <div class="show">
-   <article>
-    <div class="txt"><h3>並べて、すぐ確かめる</h3><p>リンク、見出し、テキスト、画像スライド、動画や音楽を好きな順に並べます。右側のプレビューで、公開前の見た目を確かめられます。</p></div>
-    <img src="img/admin.webp" width="1600" height="1075" loading="lazy" alt="編集画面の「内容」。左にプロフィールとリンクの一覧、右にスマートフォンのプレビュー">
-   </article>
-   <article>
-    <div class="txt"><h3>見た目を選ぶ</h3><p>6 つのテーマと 8 つのフォントから選べます。ボタンの形、リンクの色、背景画像も変えられます。</p></div>
-    <img src="img/theme.webp" width="1300" height="1075" loading="lazy" alt="編集画面の「デザイン」。6 つのテーマとフォントの選択肢、右にプレビュー">
-   </article>
-   <article>
-    <div class="txt"><h3>どのリンクが押されたか分かる</h3><p>日ごとの閲覧数と、リンクごとのクリック数を見られます。保存するのは 1 時間ごとの件数だけで、訪問者を見分ける情報は保存しません。</p></div>
-    <img src="img/stats.webp" width="1200" height="1180" loading="lazy" alt="アクセス画面。閲覧数とクリック数の合計と、日ごとの閲覧数の折れ線グラフ、リンクごとのクリック数">
-   </article>
-  </div>
-  <p class="note">画面の店と数字は、撮影用に作った架空のものです。</p>
+  <h2>選べる 3 つのアプリ</h2>
+  <p class="lead">1 つだけでも、全部でも使えます。ページやリンクを開く人はログインしません。</p>
+  <dl class="list three">
+   <div><dt>リンクまとめの stagekit</dt><dd>SNS やショップへのリンクを 1 ページにまとめます。テーマとフォントを選び、リンクごとのクリック数を見られます。<br><a href="stagekit/">stagekit の紹介</a></dd></div>
+   <div><dt>日程調整の slotkit</dt><dd>リンクを送ると、相手が空いている時間を選んで予約できます。候補を出して、複数人の都合を集めることもできます。<br><a href="https://github.com/s11y/shp/tree/main/apps/slotkit">slotkit の説明（GitHub）</a></dd></div>
+   <div><dt>URL 短縮の shortkit</dt><dd>短縮URLとQRコードを作り、クリック数を見られます。配ったあとでも、開くページを変えられます。<br><a href="shortkit/">shortkit の紹介</a></dd></div>
+  </dl>
+  <p class="note">画面の店は、撮影用に作った架空のものです。</p>
  </div>
 </section>
 
 <section class="band gray">
  <div class="in">
-  <h2>ほかにできること</h2>
+  <h2>どのアプリにも共通すること</h2>
   <dl class="list">
-   <div><dt>予約公開</dt><dd>コンテンツごとに、表示を始める日時と終える日時を決められます。その時刻になると公開ページが切り替わります。</dd></div>
-   <div><dt>動画と音楽の埋め込み</dt><dd>YouTube、Spotify、Apple Music、SoundCloud の URL を貼ると、ページの中で再生できます。</dd></div>
-   <div><dt>SNS アプリの外で開く</dt><dd>LINE や Instagram の中で開かれたリンクを、Safari や Chrome で開くよう促します。アプリ側の変更で効かなくなることがあります。</dd></div>
-   <div><dt>複数人での編集</dt><dd>メンバーを追加すると、それぞれのアカウントでログインして編集できます。</dd></div>
-   <div><dt>独自ドメイン</dt><dd>自分のドメインを公開ページに付けられます。<a href="https://github.com/s11y/shp/blob/main/docs/domain.md">ドメインの取り方と付け方</a></dd></div>
-   <div><dt>URL の短縮</dt><dd>同じ土台に shortkit を足すと、短縮URLとQRコードを作り、クリック数を確かめられます。<a href="shortkit/">shortkit の紹介</a></dd></div>
+   <div><dt>データは自分のアカウントに</dt><dd>ページ、予定、リンクは、自分の Cloudflare アカウントに保存されます。</dd></div>
+   <div><dt>同じアカウントでログイン</dt><dd>管理者のメールアドレスとパスワードは、すべてのアプリで共通です。</dd></div>
+   <div><dt>複数人で使う</dt><dd>メンバーを追加し、使えるアプリを人ごとに選べます。</dd></div>
+   <div><dt>独自ドメイン</dt><dd>アプリごとに自分のドメインを付けられます。<a href="https://github.com/s11y/shp/blob/main/docs/domain.md">ドメインの取り方と付け方</a></dd></div>
   </dl>
  </div>
 </section>
@@ -78,7 +67,7 @@
  <div class="in">
   <h2>使う前に確かめたいこと</h2>
   <div class="fit">
-   <div><h3>こんな方におすすめ</h3><ul><li>ページとデータを自分のアカウントに置きたい</li><li>広告やサービスのロゴを出したくない</li><li>生成 AI に聞いたり頼んだりしながら、作業を進められる</li><li>コードを読んで、自分で直したい</li></ul></div>
+   <div><h3>こんな方におすすめ</h3><ul><li>ページとデータを自分のアカウントに置きたい</li><li>生成 AI に聞いたり頼んだりしながら、作業を進められる</li><li>コードを読んで、自分で直したい</li></ul></div>
    <div><h3>ほかのサービスが合う場合</h3><ul><li>登録だけですぐ使いたい</li><li>更新や不具合の対応を任せたい</li><li>Cloudflare 以外のサーバーで動かしたい</li></ul></div>
   </div>
  </div>
@@ -90,7 +79,7 @@
   <p class="lead">ドメインなしで、<code>workers.dev</code> のアドレスに公開する手順です。</p>
   <h3>用意するもの</h3>
   <ul class="need">
-   <li>Cloudflare アカウント。ダッシュボードで R2 を有効にし、workers.dev のサブドメインを登録しておきます。サブドメインは公開ページの URL に入るので、人に見せてよい名前か確かめてください。</li>
+   <li>Cloudflare アカウント。ダッシュボードで workers.dev のサブドメインを登録しておきます。サブドメインはアプリの URL に入るので、人に見せてよい名前か確かめてください。stagekit を使うなら、R2 も有効にします。</li>
    <li>Workers の有料プラン（月 5 ドルから）を勧めます。無料プランでは CPU 時間の上限を超え、ログインに失敗することがあります。</li>
    <li>Git、Node.js 26 以上、pnpm</li>
   </ul>
@@ -102,8 +91,10 @@ pnpm install</code></pre></div></li>
    <li><b>Cloudflare にログインする</b><div class="code"><pre><code>npx wrangler login</code></pre></div></li>
    <li><b>土台を作る</b><p>データベースとログインの仕組みを、自分のアカウントに作ります。</p><div class="code"><pre><code>pnpm shp setup --workers-dev</code></pre></div></li>
    <li><b>管理者を作る</b><p>最後に表示される <code>/_gateway/setup?token=…</code> の URL を開き、メールアドレスとパスワードを決めます。</p></li>
-   <li><b>ページを公開する</b><div class="code"><pre><code>pnpm --filter @stagekit/web build
-pnpm shp deploy apps/stagekit</code></pre></div><p>公開ページは <code>https://stagekit.&lt;サブドメイン&gt;.workers.dev</code>、管理画面はその後ろに <code>/admin</code> を付けたアドレスです。</p></li>
+   <li><b>使いたいアプリを公開する</b><p>リンクまとめの stagekit</p><div class="code"><pre><code>pnpm --filter @stagekit/web build
+pnpm shp deploy apps/stagekit</code></pre></div><p>日程調整の slotkit</p><div class="code"><pre><code>pnpm --filter @slotkit/web build
+pnpm shp deploy apps/slotkit</code></pre></div><p>URL 短縮の shortkit</p><div class="code"><pre><code>pnpm --filter @shortkit/web build
+pnpm shp deploy apps/shortkit</code></pre></div><p>管理画面は <code>https://&lt;アプリ名&gt;.&lt;サブドメイン&gt;.workers.dev/admin</code> です。アプリは、あとからいつでも足せます。</p></li>
   </ol>
   <p class="lead">独自ドメインで始める方法と、うまくいかないときの対処は<a href="https://github.com/s11y/shp/blob/main/docs/deploy.md">デプロイ手順書</a>にあります。</p>
  </div>
@@ -113,18 +104,16 @@ pnpm shp deploy apps/stagekit</code></pre></div><p>公開ページは <code>http
  <div class="in">
   <h2>よくある質問</h2>
   <div class="faq">
-   <details><summary>shp と stagekit は何が違いますか</summary><p>stagekit はリンクまとめページと管理画面のアプリです。shp はそれを Cloudflare で動かす土台で、ログイン、アドレスの割り当て、デプロイ用のコマンドを受け持ちます。手順どおりに進めると両方が入ります。</p></details>
-   <details><summary>データはどこに保存されますか</summary><p>自分の Cloudflare アカウントの中です。文章と設定はデータベースの D1、画像はストレージの R2 に入ります。</p></details>
    <details><summary>料金はかかりますか</summary><p>shp は無料で使えます。Cloudflare の利用料は、自分のアカウントに請求されます。</p></details>
    <details><summary>公開する前に試せますか</summary><p>はい。Cloudflare に何も作らず、手元のパソコンで動かせます。手順は <a href="https://github.com/s11y/shp#開発">README の「開発」</a>にあります。</p></details>
-   <details><summary>新しい版にするにはどうしますか</summary><p><code>git pull</code> と <code>pnpm install</code> のあと、「土台を作る」と「ページを公開する」のコマンドをもう一度実行します。管理者のアカウントとページの内容は残ります。</p></details>
+   <details><summary>新しい版にするにはどうしますか</summary><p><code>git pull</code> と <code>pnpm install</code> のあと、「土台を作る」と「使いたいアプリを公開する」のコマンドをもう一度実行します。管理者のアカウントとアプリのデータは残ります。</p></details>
    <details><summary>困ったときはどこに聞けますか</summary><p><a href="https://github.com/s11y/shp/issues">GitHub の Issues</a> に書いてください。個人で作っているため、返事に時間がかかることがあります。</p></details>
   </div>
  </div>
 </section>
 </main>
 
-<footer><div class="in"><span>shp（MIT ライセンス）</span><a href="shortkit/">URL 短縮の shortkit</a><a href="https://github.com/s11y/shp">GitHub</a><a href="https://github.com/s11y/shp/blob/main/docs/deploy.md">デプロイ手順書</a></div></footer>
+<footer><div class="in"><span>shp（MIT ライセンス）</span><a href="stagekit/">stagekit</a><a href="shortkit/">shortkit</a><a href="https://github.com/s11y/shp">GitHub</a><a href="https://github.com/s11y/shp/blob/main/docs/deploy.md">デプロイ手順書</a></div></footer>
 
 <script src="lp.js"></script>
 </body>
