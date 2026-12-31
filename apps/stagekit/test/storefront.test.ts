@@ -190,6 +190,16 @@ describe("見出しとテキスト", () => {
   });
 });
 
+describe("前のビルドのキャッシュ", () => {
+  // Its HTML names CSS and JS files that are gone after a deploy.
+  it.each([["番号なし", undefined], ["別の番号", "old"]])("%s のコピーは使わず、作り直したページを返す", async (_, build) => {
+    await seed(full);
+    const headers = { "Cache-Control": "public, max-age=60", ...(build && { "X-Build": build }) };
+    await (caches as unknown as { default: Cache }).default.put(URL_, new Response("previous build", { headers }));
+    expect(await (await get()).text()).toContain(">Hana</h1>");
+  });
+});
+
 describe("リンクのアイコン", () => {
   it.each(THEME_KEYS)("%s は選んだリンクのラベルの前にだけ出し、画面下には出さない", async (themeKey) => {
     const link = (id: string, extra: object) => ({ kind: "link" as const, id, label: `ラベル${id}`, url: `https://example.com/${id}`, ...extra });
