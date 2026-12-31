@@ -149,6 +149,17 @@
   box-shadow: 0 6px 18px rgb(122 90 170 / 0.16);
 }
 
+.sk-pastel-faq > details {
+  border: 1px solid #ffffff;
+  border-radius: var(--sk-card-radius, 22px);
+  background: rgb(255 255 255 / 0.72);
+  color: #463754;
+}
+
+.sk-pastel-faq summary {
+  font-weight: 800;
+}
+
 .sk-pastel-slides {
   color: #5b4391;
 }
@@ -311,7 +322,7 @@
   background: var(--sk-link-bg, rgb(255 255 255 / 0.9));
 }
 
-.sk-photo .sk-pastel-sns-link {
+.sk-photo :is(.sk-pastel-sns-link, .sk-pastel-faq > details) {
   background: rgb(255 255 255 / 0.92);
 }
 

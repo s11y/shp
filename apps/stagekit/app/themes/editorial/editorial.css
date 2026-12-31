@@ -115,6 +115,25 @@
   border-bottom: 1px solid #c9c3b8;
 }
 
+/* Each question is a row of the ruled list. */
+.sk-ed-faq {
+  gap: 0;
+}
+
+.sk-ed-faq > details {
+  border-bottom: 1px solid #c9c3b8;
+  /* The text starts at the edge of the row, so the ring goes around it. */
+  outline-offset: 3px;
+}
+
+.sk-ed-faq summary {
+  padding: 16px var(--sk-link-pad, 0);
+}
+
+.sk-ed-faq p {
+  padding: 0 var(--sk-link-pad, 0) 18px;
+}
+
 /* A row like the embed's, with square images and no shadow. */
 .sk-ed-slides {
   padding: 16px var(--sk-link-pad, 0) 8px;

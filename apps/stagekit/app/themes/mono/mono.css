@@ -137,6 +137,23 @@
   background: #ffffff;
 }
 
+.sk-mono-faq > details {
+  border: 1px solid #111111;
+  border-radius: var(--sk-card-radius, 0px);
+  background: #ffffff;
+  color: #111111;
+}
+
+.sk-mono-faq summary {
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+}
+
+.sk-mono-faq p {
+  color: #333333;
+}
+
 .sk-mono-link {
   box-sizing: border-box;
   display: flex;

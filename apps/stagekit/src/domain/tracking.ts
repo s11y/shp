@@ -53,6 +53,7 @@ export function withUtm(sections: Section[], utm: Utm | undefined): Section[] {
       case "heading":
       case "text":
       case "embed":
+      case "faq":
         return block;
     }
   };

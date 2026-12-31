@@ -6,12 +6,15 @@ import { z } from "zod";
 import { parseEmbed, type EmbedProviderId } from "../../src/domain/embed";
 import {
   EmbedBlock,
+  FaqBlock,
+  FaqItem,
   GalleryBlock,
   HeadingBlock,
   IMAGE_LAYOUTS,
   ImageLayout,
   LINK_ICONS,
   LinkBlock,
+  MAX_FAQ_ITEMS,
   MAX_GALLERY_PHOTOS,
   MAX_SLIDES,
   Slide,
@@ -381,6 +384,63 @@ function SlidesFields({ block, path, errors, image, onChange }: SlidesFieldsProp
   );
 }
 
+const newFaqItem = (): FaqItem => ({ id: crypto.randomUUID(), question: "", answer: "" });
+
+function FaqFields({ block, path, errors, onChange }: BlockFieldsProps<"faq">) {
+  const { items } = block;
+  const focusAfterRender = useFocusAfterRender();
+  const inItem = (id: string, inner: string) => `[data-faq-item="${CSS.escape(id)}"] ${inner}`;
+  const setItems = (next: FaqItem[]) => onChange({ items: next });
+  const setItem = (id: string, change: Partial<FaqItem>) => setItems(items.map((item) => (item.id === id ? { ...item, ...change } : item)));
+  const move = (from: number, to: number) => {
+    const next = items.slice();
+    const [item] = next.splice(from, 1);
+    next.splice(to, 0, item!);
+    const [same, other] = to < from ? ["up", "down"] : ["down", "up"];
+    focusAfterRender([inItem(item!.id, `[data-move="${same}"]`), inItem(item!.id, `[data-move="${other}"]`)]);
+    setItems(next);
+  };
+  const add = () => {
+    const item = newFaqItem();
+    focusAfterRender([inItem(item.id, "input")]);
+    setItems([...items, item]);
+  };
+  const remove = (i: number) => {
+    const neighbor = items[i + 1] ?? items[i - 1];
+    focusAfterRender([neighbor ? inItem(neighbor.id, "input") : `[data-row="${CSS.escape(block.id)}"] [data-add="faq"]`]);
+    setItems(items.filter((_, j) => j !== i));
+  };
+  return (
+    <div className="flex min-w-0 flex-col gap-3">
+      <ol aria-label="質問" className="m-0 flex list-none flex-col gap-3 p-0 empty:hidden">
+        {items.map((item, i) => (
+          <li key={item.id} data-faq-item={item.id} className="flex flex-col gap-3 rounded-lg border border-line bg-white p-3">
+            <div className="flex items-center gap-1">
+              <span className="mr-auto text-[13px] font-semibold tabular-nums">質問 {i + 1}</span>
+              <Button variant="bare" data-move="up" className={slideArrow} disabled={i === 0} onClick={() => move(i, i - 1)} aria-label={`質問 ${i + 1}を上へ`}>
+                ▲
+              </Button>
+              <Button variant="bare" data-move="down" className={slideArrow} disabled={i === items.length - 1} onClick={() => move(i, i + 1)} aria-label={`質問 ${i + 1}を下へ`}>
+                ▼
+              </Button>
+              <IconButton icon={ICONS.trash} variant="danger" onClick={() => remove(i)} label={`質問 ${i + 1}を削除`} title="削除" />
+            </div>
+            <TextField name={`${path}.items.${i}.question`} label="質問" value={item.question} onChange={(e) => setItem(item.id, { question: e.target.value })} errors={errors[`${path}.items.${i}.question`]} />
+            <TextArea name={`${path}.items.${i}.answer`} label="答え" value={item.answer} onChange={(e) => setItem(item.id, { answer: e.target.value })} errors={errors[`${path}.items.${i}.answer`]} />
+          </li>
+        ))}
+      </ol>
+      {items.length < MAX_FAQ_ITEMS ? (
+        <Button data-add="faq" data-first className="self-start" onClick={add}>
+          <Icon d={ICONS.plus} />
+          質問を追加
+        </Button>
+      ) : null}
+      <FieldError errors={errors[`${path}.items`]} />
+    </div>
+  );
+}
+
 const draftSlides = z.array(Slide.omit({ image: true }).extend({ url: z.string().optional() }));
 
 // What every list of images has in common.
@@ -505,6 +565,21 @@ const BLOCKS: { [K in BlockKind]: BlockSpec<K> } = {
     draft: GalleryBlock.extend({ slides: draftSlides, ...draftPeriod }),
     empty: (id) => ({ kind: "gallery", id, slides: [] }),
     ...slideList,
+  },
+  faq: {
+    label: "よくある質問",
+    icon: "M4 4.5h16v12h-8L7.5 20v-3.5H4zM9.8 8.8a2.2 2.2 0 1 1 3.2 2c-.7.4-1 .8-1 1.5M12 14.2v.1",
+    draft: FaqBlock.extend({ items: z.array(FaqItem.extend({ question: z.string(), answer: z.string() })), ...draftPeriod }),
+    empty: (id) => ({ kind: "faq", id, items: [newFaqItem()] }),
+    stored: (block) => ({ ...block, items: block.items.map((item) => ({ ...item, question: item.question.trim(), answer: item.answer.trimEnd() })) }),
+    images: () => [],
+    keyed: (block) => block,
+    drawable: (block) => block.items.some(({ question }) => question.trim() !== ""),
+    summary: (block) => block.items[0]?.question ?? "",
+    untitled: "（質問未入力）",
+    name: () => "",
+    subtitle: (block) => `${block.items.length} 問`,
+    Fields: FaqFields,
   },
 };
 

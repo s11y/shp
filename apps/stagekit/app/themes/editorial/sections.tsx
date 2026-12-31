@@ -3,6 +3,7 @@ import { snsLabel } from "../../storefront/icons";
 import { BlockImg } from "../block-img";
 import { BlockList } from "../block-list";
 import { EmbedFrame } from "../embed-frame";
+import { Faq } from "../faq";
 import { Gallery } from "../gallery";
 import { LinkLabel } from "../link-label";
 import { linkColorProps, textColorStyle } from "../page-vars";
@@ -27,6 +28,7 @@ const editorialBlocks: BlockComponents = {
   embed: ({ block }) => <EmbedFrame url={block.url} className="sk-ed-embed" />,
   slides: ({ block }) => <SlideCarousel block={block} className="sk-ed-slides" />,
   gallery: ({ block }) => <Gallery block={block} className="sk-ed-slides" />,
+  faq: ({ block }) => <Faq block={block} className="sk-ed-faq" />,
 };
 
 export const editorialSections: SectionComponents = {
