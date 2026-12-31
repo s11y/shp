@@ -1,5 +1,6 @@
 import { sql } from "drizzle-orm";
 import { integer, primaryKey, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core";
+import { DEVICES, SOURCES } from "../domain/visit";
 
 const timestamps = {
   createdAt: integer("created_at", { mode: "timestamp_ms" })
@@ -58,7 +59,10 @@ export const pageStats = sqliteTable(
     kind: text("kind", { enum: ["view", "click"] }).notNull(),
     // "" for a view; a ClickTarget (src/domain/stats.ts) for a click.
     target: text("target").notNull().default(""),
+    // "" for a click, and for a view counted before these two columns existed.
+    source: text("source", { enum: ["", ...SOURCES] }).notNull().default(""),
+    device: text("device", { enum: ["", ...DEVICES] }).notNull().default(""),
     count: integer("count").notNull().default(0),
   },
-  (t) => [primaryKey({ columns: [t.hour, t.kind, t.target] })],
+  (t) => [primaryKey({ columns: [t.hour, t.kind, t.target, t.source, t.device] })],
 );

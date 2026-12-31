@@ -4,6 +4,7 @@ import { createRequestHandler } from "react-router";
 import { browserRevalidates, servePublicPage } from "../src/cache/public-page";
 import { createDb, recordHit } from "../src/db/repo";
 import { ClickTarget, type Hit } from "../src/domain/stats";
+import { visitOf } from "../src/domain/visit";
 
 const serverBuild = () => import("virtual:react-router/server-build");
 const requestHandler = createRequestHandler(serverBuild, import.meta.env.MODE);
@@ -27,7 +28,7 @@ const count = (c: Context<{ Bindings: Env }>, hit: Hit) =>
 app.get("/", async (c) => {
   // Counted before the cache, so that cache hits count too. Hono also routes HEAD here.
   const request = c.req.raw;
-  if (request.method === "GET" && !fromBot(request) && !isPrefetch(request)) count(c, { kind: "view" });
+  if (request.method === "GET" && !fromBot(request) && !isPrefetch(request)) count(c, { kind: "view", ...visitOf(request) });
   const { assets } = await serverBuild();
   return servePublicPage(request, c.executionCtx, assets.version, () => render(c));
 });

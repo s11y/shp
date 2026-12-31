@@ -183,11 +183,12 @@ export async function ensureStudio(d1: D1Database, name: string): Promise<string
 
 export async function recordHit(db: Db, hit: Hit): Promise<void> {
   const { pageStats } = schema;
+  const { kind, target, source, device } = { target: "", source: "", device: "", ...hit } as const;
   await db
     .insert(pageStats)
-    .values({ hour: epochHour(Date.now()), kind: hit.kind, target: hit.kind === "click" ? hit.target : "", count: 1 })
+    .values({ hour: epochHour(Date.now()), kind, target, source, device, count: 1 })
     .onConflictDoUpdate({
-      target: [pageStats.hour, pageStats.kind, pageStats.target],
+      target: [pageStats.hour, pageStats.kind, pageStats.target, pageStats.source, pageStats.device],
       set: { count: sql`${pageStats.count} + 1` },
     });
 }
