@@ -6,7 +6,7 @@ import { requirePermission } from "../../src/auth/operator";
 import { purgePublicPage } from "../../src/cache/public-page";
 import { createDb, getTracking, saveTracking } from "../../src/db/repo";
 import { DEFAULT_UTM, Tracking } from "../../src/domain/tracking";
-import { useLeaveGuard } from "../admin/leave-guard";
+import { LeaveGuard } from "../admin/leave-guard";
 import { PageHeader } from "../admin/page-header";
 import type { Route } from "./+types/admin.tracking";
 
@@ -44,7 +44,6 @@ export default function AdminTracking({ loaderData, actionData }: Route.Componen
   const saving = useNavigation().formMethod === "POST";
   const errors: FieldErrors = actionData?.errors ?? {};
   useFlash(actionData?.flash);
-  useLeaveGuard(dirty && !saving);
   useEffect(() => {
     if (actionData?.ok) setDirty(false);
   }, [actionData]);
@@ -52,6 +51,7 @@ export default function AdminTracking({ loaderData, actionData }: Route.Componen
   const { source, medium, campaign } = utm ?? DEFAULT_UTM;
   return (
     <Form method="post" noValidate onChange={() => setDirty(true)}>
+      <LeaveGuard dirty={dirty && !saving} />
       <Page>
         <PageHeader dirty={dirty} saving={saving} disabled={false}>
           <h1 className="ui-title">外部計測</h1>
