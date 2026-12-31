@@ -7,7 +7,7 @@
 - [src/add-menu.tsx](src/add-menu.tsx)：追加できるものをアイコンで並べるメニュー
 - [src/copy.tsx](src/copy.tsx)：文字、URL、画像をコピーするボタン
 - [src/line-chart.tsx](src/line-chart.tsx)：日ごとの数の折れ線グラフ
-- [src/qr-code.tsx](src/qr-code.tsx)：QRコードと、真ん中にロゴを入れるボタン、画像として保存・コピーするボタン
+- [src/qr-code.tsx](src/qr-code.tsx)：QRコードのカード。真ん中にロゴを入れて、画像としてダウンロードやコピーができます
 - [src/flash.tsx](src/flash.tsx)：「保存しました」のような、画面の下に出る通知
 - [src/ui.css](src/ui.css)：色、文字、余白。色は `--ui-ink` のような変数で使います
 
