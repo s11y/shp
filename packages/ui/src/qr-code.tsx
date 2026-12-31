@@ -270,13 +270,12 @@ export function QrCode({ label, fileName, ...code }: QrCodeProps) {
           {colorField("background", "背景の色", WHITE)}
           <div className="ui-field">
             <span id={`${id}-middle`} className="ui-label">ロゴ・文字（任意）</span>
-            <div role="group" aria-labelledby={`${id}-middle`} aria-describedby={`${id}-middle-hint`} className="ui-qr-tiles">
+            <div role="group" aria-labelledby={`${id}-middle`} className="ui-qr-tiles">
               {tile("なし", middle.kind === "none", () => choose({ kind: "none" }), "なし")}
               {BRAND_BADGES.map(({ key, name, url }) => tile(name, middle.kind === "brand" && middle.url === url, () => choose({ kind: "brand", url }), <img key={key} src={url} alt="" />))}
               {tile("文字", middle.kind === "text", () => middle.kind !== "text" && choose({ kind: "text", text: "" }), "文字")}
               {tile("画像", middle.kind === "image", () => picker.current?.click(), middle.kind === "image" ? <img src={middle.url} alt="" /> : "画像")}
             </div>
-            <p id={`${id}-middle-hint`} className="ui-hint">QRコードの中央に入ります</p>
             <input ref={picker} type="file" accept="image/*" hidden onChange={pick} />
             <FieldError errors={imageFailed ? ["この画像は読み込めませんでした。PNG や JPEG の画像を選んでください"] : undefined} />
           </div>
@@ -286,7 +285,7 @@ export function QrCode({ label, fileName, ...code }: QrCodeProps) {
               {colorField("textColor", "文字の色", BLACK)}
             </>
           )}
-          <TextField id={`${id}-caption`} name="qr-caption" label="キャプション（任意）" hint="QRコードの下に入ります" placeholder="例：SNS用" maxLength={20} value={caption} onChange={(event) => change({ caption: event.target.value })} />
+          <TextField id={`${id}-caption`} name="qr-caption" label="キャプション（任意）" placeholder="例：SNS用" maxLength={20} value={caption} onChange={(event) => change({ caption: event.target.value })} />
           {caption.trim() && colorField("captionColor", "キャプションの色", BLACK)}
           <p className="ui-hint">画面を開き直すと、QRコードの設定は消えます</p>
         </div>
