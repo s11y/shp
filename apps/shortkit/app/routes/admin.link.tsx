@@ -53,8 +53,8 @@ export default function AdminLink({ loaderData: { link, days, address, href, qr 
             <CopyIconButton label="リンクをコピー" title="リンクをコピー" text={href} />
           </Row>
         </Rows>
-        <QrCode {...qr} label={`${address} のQRコード`} fileName={link.slug} />
       </Card>
+      <QrCode {...qr} label={`${address} のQRコード`} fileName={link.slug} />
       {/* A new key shows the values as they were stored. Refused ones stay as typed. */}
       <Form method="post" className="ui-card" key={JSON.stringify([link.slug, link.url, link.title])} noValidate>
         <TextField name="url" label="リンク元" inputMode="url" autoCapitalize="none" defaultValue={values.url} errors={actionData?.errors.url} />

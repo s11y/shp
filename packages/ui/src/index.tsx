@@ -18,6 +18,7 @@ export const ICONS = {
   chevron: "M6 9l6 6 6-6",
   close: "M7 7l10 10M17 7L7 17",
   copy: "M9 9h11v11H9zM15 9V4H4v11h5",
+  download: "M12 4v12M7 11l5 5 5-5M5 20h14",
   info: "M12 3.5a8.5 8.5 0 1 0 0 17a8.5 8.5 0 1 0 0-17M12 11v5M12 7.8v.1",
   left: "M15 6l-6 6 6 6",
   open: "M14 4h6v6M20 4l-9 9M10 5H5v14h14v-5",
