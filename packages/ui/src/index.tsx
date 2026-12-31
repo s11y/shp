@@ -16,6 +16,7 @@ export const ICONS = {
   calendar: "M4 6h16v14H4zM4 10h16M8 3.5V7M16 3.5V7",
   check: "M5 12.5l4.5 4.5L19 7.5",
   chevron: "M6 9l6 6 6-6",
+  clock: "M12 3.5a8.5 8.5 0 1 0 0 17a8.5 8.5 0 1 0 0-17M12 7.5V12l3 2",
   close: "M7 7l10 10M17 7L7 17",
   copy: "M9 9h11v11H9zM15 9V4H4v11h5",
   download: "M12 4v12M7 11l5 5 5-5M5 20h14",
@@ -191,11 +192,12 @@ export const PageHead = ({ title, children }: { title: ReactNode; children?: Rea
 
 export const Empty = ({ children }: { children: ReactNode }) => <p className="ui-empty">{children}</p>;
 
-/** In place of the list a screen is for, while it has nothing in it. `action` adds the first item. */
-export const EmptyState = ({ icon, title, action }: { icon: string; title: string; action: ReactNode }) => (
+/** In place of a list with nothing in it. `action` adds the first item. `hint` says how items get there when nothing here adds them. */
+export const EmptyState = ({ icon, title, hint, action }: { icon: string; title: string; hint?: string; action?: ReactNode }) => (
   <div className="ui-empty-state">
     <span className="ui-empty-state-icon"><Icon d={icon} /></span>
     <p className="ui-row-title">{title}</p>
+    {hint && <p className="ui-hint">{hint}</p>}
     {action}
   </div>
 );

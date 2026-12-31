@@ -243,13 +243,16 @@ it("shows each list 20 at a time, on a page of its own", async () => {
   expect((await (await get(`/feed/${feed_token}`)).text()).match(/BEGIN:VEVENT/g)).toHaveLength(21);
 });
 
-it("invites a host with nothing yet to make the first one of each list", async () => {
+it("says what goes in each list while it is empty, and offers to make the first one", async () => {
   const see = async (path: string) => (await get(path, await as("alice"))).text();
   expect(await see("/admin")).toContain("予約ページはまだありません");
   expect(await see("/admin")).toContain("日程調整はまだありません");
+  expect(await see("/admin")).toContain("今後の予定はまだありません");
   expect(await see("/admin/calendars")).toContain("iCal のカレンダーはまだありません");
   await createPage();
   await createPoll();
   expect(await see("/admin")).not.toMatch(/(予約ページ|日程調整)はまだありません/);
   for (const to of ["/admin/pages/new", "/admin/polls/new"]) expect(await see("/admin")).toContain(`href="${to}"`);
+  await post("/b/soudan", guest(TEN));
+  expect(await see("/admin")).not.toContain("今後の予定はまだありません");
 });
