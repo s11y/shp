@@ -196,6 +196,31 @@ export const RowMain = ({ title, sub, truncate, children }: { title: ReactNode; 
 
 export const RowFoot = ({ children }: { children: ReactNode }) => <div className="ui-row-foot">{children}</div>;
 
+type PagerProps = {
+  page: number;
+  pages: number;
+  /** A link to another page of the list, made by the app's router. */
+  link: (page: number, look: { className: string; "aria-label": string; title: string; children: ReactNode }) => ReactNode;
+};
+
+/** Under a list that is shown a page at a time. Nothing when there is only one page. */
+export function Pager({ page, pages, link }: PagerProps) {
+  if (pages <= 1) return null;
+  const step = (to: number, label: string, icon: string) =>
+    to < 1 || to > pages ? (
+      <IconButton icon={icon} label={label} disabled />
+    ) : (
+      link(to, { className: buttonClass("secondary", true), "aria-label": label, title: label, children: <Icon d={icon} /> })
+    );
+  return (
+    <nav aria-label="ページ" className="ui-pager">
+      {step(page - 1, "前のページ", ICONS.left)}
+      <span aria-current="page">{`${page} / ${pages}`}</span>
+      {step(page + 1, "次のページ", ICONS.right)}
+    </nav>
+  );
+}
+
 // --- The frame of an admin ----------------------------------------------------------------------
 
 /** The shp logo. The same drawing as site/img/logo.svg. */

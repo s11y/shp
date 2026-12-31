@@ -1,4 +1,4 @@
-import { Button, Card, Empty, PageHead, Row, RowMain, Rows, TextField } from "@shp/ui";
+import { Button, Card, Empty, PageHead, Pager, Row, RowMain, Rows, TextField } from "@shp/ui";
 import { CopyIconButton } from "@shp/ui/copy";
 import { data, Form, Link, redirect, useNavigation } from "react-router";
 import { z } from "zod";
@@ -8,9 +8,12 @@ import { destination, Slug, Title } from "../../src/link";
 import { createLink, listLinks } from "../../src/store";
 import type { Route } from "./+types/admin.home";
 
+const PageNumber = z.coerce.number().int().min(1).catch(1);
+
 export async function loader({ request, context: { env } }: Route.LoaderArgs) {
   const viewer = await requireViewer(request, env);
-  return { links: await listLinks(env.DB, viewer), ...shortHost(request), isAdmin: viewer.isAdmin };
+  const wanted = PageNumber.parse(new URL(request.url).searchParams.get("page"));
+  return { ...(await listLinks(env.DB, viewer, wanted)), ...shortHost(request), isAdmin: viewer.isAdmin };
 }
 
 export async function action({ request, context: { env } }: Route.ActionArgs) {
@@ -30,7 +33,7 @@ export async function action({ request, context: { env } }: Route.ActionArgs) {
   return redirect(`/admin/links/${slug}`);
 }
 
-export default function AdminHome({ loaderData: { links, host, origin, isAdmin }, actionData }: Route.ComponentProps) {
+export default function AdminHome({ loaderData: { links, page, pages, host, origin, isAdmin }, actionData }: Route.ComponentProps) {
   const sending = useNavigation().state !== "idle";
   return (
     <>
@@ -41,7 +44,7 @@ export default function AdminHome({ loaderData: { links, host, origin, isAdmin }
         <TextField name="title" label="タイトル（任意）" maxLength={80} defaultValue={actionData?.values.title} errors={actionData?.errors.title} />
         <div className="actions"><Button type="submit" variant="primary" disabled={sending}>短縮する</Button></div>
       </Form>
-      <Card title="リンク一覧">
+      <Card id="links" title="リンク一覧">
         {links.length === 0 ? <Empty>まだありません</Empty> : (
           <Rows>
             {links.map((link) => (
@@ -59,6 +62,8 @@ export default function AdminHome({ loaderData: { links, host, origin, isAdmin }
             ))}
           </Rows>
         )}
+        {/* The list is below the form, so another page opens at the top of the list, not of the screen. */}
+        <Pager page={page} pages={pages} link={(to, look) => <Link to={`?page=${to}#links`} {...look} />} />
       </Card>
     </>
   );

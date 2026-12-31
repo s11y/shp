@@ -140,6 +140,8 @@
   .ui-row-sub { color: var(--ui-muted); font-size: 12px; line-height: 16px; }
   .ui-row-foot { display: flex; justify-content: space-between; padding-top: 12px; border-top: 1px solid var(--ui-line); }
 
+  .ui-pager { display: flex; align-items: center; justify-content: center; gap: 12px; font-size: 13px; font-variant-numeric: tabular-nums; }
+
   .ui-chart { display: flex; gap: 12px; padding: 8px 8px 0 0; color: var(--ui-soft); font-size: 12px; line-height: 16px; font-variant-numeric: tabular-nums; }
   .ui-chart-ticks { display: flex; flex-direction: column-reverse; justify-content: space-between; height: 192px; }
   .ui-chart-ticks > span { display: flex; align-items: center; justify-content: flex-end; height: 0; }

@@ -198,3 +198,24 @@ it("names a link with its title, which can be changed and taken away", async () 
   await post("/admin/links/named", { url: "https://example.org/", title: "" }, alice);
   expect([await heading(), await listed()]).toEqual(["named", "example.com/named"]);
 });
+
+it("shows the links 20 at a time, newest first", async () => {
+  const add = (owner: string, i: number) => env.DB.prepare("INSERT INTO links (slug, owner_id, url, created_at) VALUES (?, ?, 'https://example.org/', ?)").bind(`${owner}-${i}`, owner, i);
+  const alice = await as("alice");
+  await get("/admin", alice);
+  await get("/admin", await as("bob"));
+  await env.DB.batch([...Array.from({ length: 20 }, (_, i) => add("alice", i + 1)), add("bob", 99)]);
+  const show = async (query: string, headers = alice) => {
+    const html = await (await get(`/admin${query}`, headers)).text();
+    return { slugs: [...html.matchAll(/ui-row-title">[^<]*\/([^<]*)/g)].map((match) => match[1]), at: html.match(/aria-current="page">(\d+ \/ \d+)/)?.[1] };
+  };
+  const newest = (from: number, to: number) => Array.from({ length: from - to + 1 }, (_, i) => `alice-${from - i}`);
+  expect(await show("")).toEqual({ slugs: newest(20, 1), at: undefined });
+
+  await add("alice", 21).run();
+  expect(await show("")).toEqual({ slugs: newest(21, 2), at: "1 / 2" });
+  expect(await show("?page=2")).toEqual({ slugs: ["alice-1"], at: "2 / 2" });
+  expect(await show("?page=9")).toEqual({ slugs: ["alice-1"], at: "2 / 2" });
+  for (const page of ["0", "-1", "1.5", "x", "", "1e999"]) expect((await show(`?page=${page}`)).at).toBe("1 / 2");
+  expect((await show("?page=2", await as("boss", "shortkit", "admin"))).slugs).toEqual(["alice-2", "alice-1"]);
+});
