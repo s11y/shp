@@ -700,10 +700,12 @@ export function BlockRow({
   );
 }
 
-export function AddBlockMenu({ onAdd }: { onAdd: (block: EditorBlock) => void }) {
+/** `first` is the button that stands in place of an empty list. */
+export function AddBlockMenu({ first, onAdd }: { first?: boolean; onAdd: (block: EditorBlock) => void }) {
   const items = (Object.keys(BLOCKS) as BlockKind[]).map((kind) => {
     const { label, icon, empty } = specOf(kind);
     return { id: kind, label, icon, onSelect: () => onAdd(empty(crypto.randomUUID())) };
   });
+  if (first) return <AddMenu items={items} align="center" trigger={(props) => <Button data-add="blocks" {...props}><Icon d={ICONS.plus} />コンテンツを追加</Button>} />;
   return <AddMenu items={items} align="end" trigger={(props) => <IconButton icon={ICONS.plus} data-add="blocks" label="コンテンツを追加" title="追加" {...props} />} />;
 }

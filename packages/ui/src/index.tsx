@@ -13,6 +13,7 @@ export const fontLinks = [
 
 export const ICONS = {
   alert: "M12 4L2.5 20h19ZM12 10v4.5M12 17.2v.1",
+  blocks: "M4 5h16v5H4zM4 14h16v5H4z",
   calendar: "M4 6h16v14H4zM4 10h16M8 3.5V7M16 3.5V7",
   check: "M5 12.5l4.5 4.5L19 7.5",
   chevron: "M6 9l6 6 6-6",

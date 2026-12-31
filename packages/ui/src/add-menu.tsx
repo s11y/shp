@@ -5,8 +5,8 @@ export type AddMenuItem = { id: string; label: string; icon: string; onSelect: (
 
 type TriggerProps = { ref: Ref<HTMLButtonElement>; "aria-expanded": boolean; onClick: () => void };
 
-/** A button that opens the things that can be added, each an icon over its name. `align` is the edge the panel shares with the button. */
-export function AddMenu({ items, align = "start", trigger }: { items: AddMenuItem[]; align?: "start" | "end"; trigger: (props: TriggerProps) => ReactNode }) {
+/** A button that opens the things that can be added, each an icon over its name. `align` is where the panel lines up with the button. */
+export function AddMenu({ items, align = "start", trigger }: { items: AddMenuItem[]; align?: "start" | "center" | "end"; trigger: (props: TriggerProps) => ReactNode }) {
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   const button = useRef<HTMLButtonElement>(null);
