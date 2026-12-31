@@ -68,7 +68,6 @@ export default function Team({ loaderData: d }: Route.ComponentProps) {
           </Rows>
         )}
       </Card>
-      <p className="ui-hint">人の追加や、使えるアプリの変更は、オーナーか全体の管理者が<a href="/_gateway/members">メンバー画面</a>で行います。</p>
     </>
   );
 }
