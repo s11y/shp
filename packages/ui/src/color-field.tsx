@@ -1,6 +1,6 @@
-import { Button, FieldError, Icon, ICONS } from "@shp/ui";
+import { Button, FieldError, Icon, ICONS } from "./index.tsx";
 import { useEffect, useId, useRef, useState } from "react";
-import { ColorPanel } from "./color-panel";
+import { ColorPanel } from "./color-panel.tsx";
 
 type Props = {
   label: string;
@@ -54,22 +54,20 @@ export function ColorField({ label, name, color, defaultColor, warning, errors, 
   }, [open]);
 
   const notice = warning ? (
-    <p role="status" className="m-0 flex items-start gap-1.5 text-xs text-warn">
+    <p role="status" className="ui-color-warning">
       <Icon d={ICONS.alert} />
       {warning}
     </p>
   ) : null;
   return (
-    // The label and the swatch share a line, and everything after them takes a full one.
-    // The label's width keeps the swatches of stacked fields in one column.
     <div
       ref={field}
       role="group"
       aria-label={name}
       aria-describedby={errors ? errorId : undefined}
-      className="grid grid-cols-[minmax(4.5rem,auto)_1fr] items-center gap-x-3 gap-y-3 [&>:nth-child(n+3)]:col-span-full"
+      className="ui-color"
     >
-      <span aria-hidden="true" className="text-[13px] font-semibold">
+      <span aria-hidden="true" className="ui-label">
         {label}
       </span>
       <Button
@@ -80,7 +78,7 @@ export function ColorField({ label, name, color, defaultColor, warning, errors, 
         aria-controls={open ? panelId : undefined}
         onClick={() => setOpen(!open)}
         style={{ background: shown }}
-        className="size-9 rounded-full border border-line ring-2 ring-ink ring-offset-2"
+        className="ui-color-swatch"
       />
       {open ? (
         <ColorPanel id={panelId} name={name} color={shown} onChange={(next) => onChange(next === defaultColor.toLowerCase() ? undefined : next)}>
@@ -94,7 +92,7 @@ export function ColorField({ label, name, color, defaultColor, warning, errors, 
                 // This button goes away with the color.
                 swatch.current!.focus();
               }}
-              className="self-start"
+              className="ui-color-reset"
             >
               標準に戻す
             </Button>

@@ -5,6 +5,7 @@
 - [src/index.tsx](src/index.tsx)：ボタン、入力欄、カード、一覧、パンくず、サイドバーなどの React 部品
 - [src/date-time.tsx](src/date-time.tsx)：月のカレンダーと、日時の入力欄。ブラウザの `type="datetime-local"` などは使いません
 - [src/add-menu.tsx](src/add-menu.tsx)：追加できるものをアイコンで並べるメニュー
+- [src/color-field.tsx](src/color-field.tsx)：色の入力欄。押すと、色を選ぶパネル（[src/color-panel.tsx](src/color-panel.tsx)）が開きます。ブラウザの `type="color"` は使いません
 - [src/copy.tsx](src/copy.tsx)：文字、URL、画像をコピーするボタン
 - [src/line-chart.tsx](src/line-chart.tsx)：日ごとの数の折れ線グラフ
 - [src/qr-code.tsx](src/qr-code.tsx)：QRコードのカード。色を変えたり、真ん中にSNSのロゴ、文字、画像を入れたりして、画像としてダウンロードやコピーができます

@@ -25,7 +25,7 @@ import {
   withSharedColors,
   type EditorBlock,
 } from "../admin/blocks";
-import { ColorField } from "../admin/color-field";
+import { ColorField } from "@shp/ui/color-field";
 import { DesignTab, useDesign } from "../admin/design-tab";
 import { rejected, saved, useFlash, type FieldErrors } from "@shp/ui/flash";
 import { useLeaveGuard } from "../admin/leave-guard";

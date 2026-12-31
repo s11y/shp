@@ -1,8 +1,8 @@
 import { act, useState } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { ColorField } from "../../app/admin/color-field";
-import { hexToHsv, hsvToHex } from "../../app/admin/color-panel";
+import { ColorField } from "@shp/ui/color-field";
+import { hexToHsv, hsvToHex } from "@shp/ui/color-panel";
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 
