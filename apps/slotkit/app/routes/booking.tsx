@@ -1,4 +1,5 @@
 import { Button } from "@shp/ui";
+import { ConfirmDialog } from "@shp/ui/confirm";
 import { CopyButton } from "@shp/ui/copy";
 import { Form } from "react-router";
 import { notFound } from "../../src/form";
@@ -41,8 +42,13 @@ export default function Booking({ loaderData: b }: Route.ComponentProps) {
           <div className="actions">
             <CopyButton label="この URL をコピー" path={`/r/${b.id}`} />
             {!b.past && (
-              <Form method="post" onSubmit={(e) => { if (!confirm("この予定を取り消しますか？")) e.preventDefault(); }}>
-                <Button type="submit" variant="danger">予定を取り消す</Button>
+              <Form method="post">
+                <ConfirmDialog
+                  title="この予定を取り消しますか？"
+                  dismiss="戻る"
+                  trigger={(open) => <Button variant="danger" onClick={open}>予定を取り消す</Button>}
+                  action={<Button type="submit" variant="destroy">取り消す</Button>}
+                />
               </Form>
             )}
           </div>

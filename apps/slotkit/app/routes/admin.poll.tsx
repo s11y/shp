@@ -1,4 +1,5 @@
 import { Badge, Breadcrumb, Button, Card, ErrorNote, ICONS, IconButton, Notice, PageHead } from "@shp/ui";
+import { ConfirmDialog } from "@shp/ui/confirm";
 import { data, Form, Link, redirect, useNavigation } from "react-router";
 import { notFound } from "../../src/form";
 import { syncBookings } from "../../src/google-sync";
@@ -63,8 +64,14 @@ export default function PollResult({ loaderData: p, actionData }: Route.Componen
     <>
       <Breadcrumb current={p.title}><Link to="/admin">予定</Link></Breadcrumb>
       <PageHead title={p.title}>
-        <Form method="post" onSubmit={(e) => { if (!confirm("この日程調整を削除しますか？ 回答も消え、リンクは開けなくなります。")) e.preventDefault(); }}>
-          <IconButton type="submit" variant="danger" icon={ICONS.trash} label="日程調整を削除" name="intent" value="delete" />
+        <Form method="post">
+          <ConfirmDialog
+            title="この日程調整を削除しますか？"
+            trigger={(open) => <IconButton variant="danger" icon={ICONS.trash} label="日程調整を削除" onClick={open} />}
+            action={<Button type="submit" variant="destroy" name="intent" value="delete" disabled={sending}>削除する</Button>}
+          >
+            回答も消え、リンクは開けなくなります。
+          </ConfirmDialog>
         </Form>
       </PageHead>
       <ShareCard url={p.url} textTitle="候補の文章" text={p.message} />
