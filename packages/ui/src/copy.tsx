@@ -1,14 +1,20 @@
 import { useState } from "react";
 import { Button, IconButton, ICONS } from "./index.tsx";
 
-type CopySource = { text: string } | { path: string };
+type CopySource = { text: string } | { path: string } | { png: () => Promise<Blob> };
 
-/** Copies `text`, or the full URL of `path`. */
+function write(source: CopySource) {
+  // Safari allows a copy only during the click, so the image goes in as a promise and is not awaited first.
+  if ("png" in source) return navigator.clipboard.write([new ClipboardItem({ "image/png": source.png() })]);
+  return navigator.clipboard.writeText("text" in source ? source.text : new URL(source.path, location.href).href);
+}
+
+/** Copies `text`, the full URL of `path`, or the image `png` makes. */
 export function useCopy(source: CopySource) {
   const [state, setState] = useState<"idle" | "done" | "failed">("idle");
   const copy = async () => {
     try {
-      await navigator.clipboard.writeText("text" in source ? source.text : new URL(source.path, location.href).href);
+      await write(source);
       setState("done");
     } catch {
       setState("failed");
