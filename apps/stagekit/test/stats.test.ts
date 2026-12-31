@@ -69,6 +69,21 @@ describe("閲覧の記録", () => {
     await expectCounted([views(1)]);
   });
 
+  it("流入元と端末ごとに数え、URL や User-Agent は残さない", async () => {
+    await visit({ referer: "https://l.instagram.com/?u=secret" });
+    await visit({ "user-agent": UA.chromeDesktop, referer: "https://blog.example/private?token=1" });
+    await visit({ "user-agent": UA.chromeDesktop, referer: "https://blog.example/other" });
+    await exports.default.fetch(`${base}/?utm_source=line`, { headers: { "user-agent": UA.safariIos } });
+    const stored = async () => (await env.DB.prepare("SELECT target, source, device, SUM(count) AS count FROM page_stats GROUP BY target, source, device ORDER BY source").all()).results;
+    await vi.waitFor(async () =>
+      expect(await stored()).toEqual([
+        { target: "", source: "instagram", device: "mobile", count: 1 },
+        { target: "", source: "line", device: "mobile", count: 1 },
+        { target: "", source: "other", device: "desktop", count: 2 },
+      ]),
+    );
+  });
+
   it("記録に失敗してもページは返る", async () => {
     await env.DB.exec("ALTER TABLE page_stats RENAME TO page_stats_off");
     try {
@@ -117,9 +132,9 @@ describe("クリックの記録", () => {
 
 describe("管理画面のアクセス", () => {
   const HOUR = 3_600_000;
-  const store = (daysAgo: number, kind: "view" | "click", target: string, count: number) =>
-    env.DB.prepare("INSERT INTO page_stats (hour, kind, target, count) VALUES (?, ?, ?, ?)")
-      .bind(Math.floor((Date.now() - daysAgo * 24 * HOUR) / HOUR), kind, target, count)
+  const store = (daysAgo: number, kind: "view" | "click", target: string, count: number, { source = "", device = "" } = {}) =>
+    env.DB.prepare("INSERT INTO page_stats (hour, kind, target, source, device, count) VALUES (?, ?, ?, ?, ?, ?)")
+      .bind(Math.floor((Date.now() - daysAgo * 24 * HOUR) / HOUR), kind, target, source, device, count)
       .run();
 
   const admin = async (query = "") => {
@@ -129,7 +144,7 @@ describe("管理画面のアクセス", () => {
   };
   const totals = (html: string) =>
     Object.fromEntries([...html.matchAll(/<dt[^>]*>([^<]*)<\/dt><dd[^>]*>([^<]*)<\/dd>/g)].map(([, label, value]) => [label, value]));
-  const linkRows = (html: string) => [...html.matchAll(/<th scope="row"[^>]*>([^<]*)<\/th><td[^>]*>([^<]*)<\/td>/g)].map(([, label, value]) => [label, value]);
+  const linkRows = (html: string, card = "h-links") => [...html.slice(html.indexOf(`aria-labelledby="${card}"`)).split("</section>")[0]!.matchAll(/<th scope="row"[^>]*>([^<]*)<\/th><td[^>]*>([^<]*)<\/td>/g)].map(([, label, value]) => [label, value]);
   const dailyViews = (html: string) => [...html.matchAll(/<li>\d+\/\d+ ([\d,]+)回<\/li>/g)].map(([, value]) => value);
 
   it("閲覧数とクリック数を今のリンク名と SNS 名で出し、消えたリンクは 1 行にまとめる", async () => {
@@ -157,6 +172,18 @@ describe("管理画面のアクセス", () => {
     const week = await admin("?days=7");
     expect(totals(week)).toEqual({ 閲覧数: "1,234", クリック数: "8" });
     expect(dailyViews(week)).toHaveLength(7);
+  });
+
+  it("閲覧の流入元と端末を多い順に出し、記録を始める前の分は最後に置く", async () => {
+    await store(1, "view", "", 100);
+    await store(40, "view", "", 7, { source: "tiktok", device: "tablet" });
+    await store(0, "view", "", 2, { source: "x", device: "desktop" });
+    await store(1, "view", "", 2, { source: "x", device: "mobile" });
+    await store(0, "view", "", 3, { source: "direct", device: "mobile" });
+    const html = await admin();
+    expect(totals(html)["閲覧数"]).toBe("107");
+    expect(linkRows(html, "h-sources")).toEqual([["X", "4"], ["直接・不明", "3"], ["記録を始める前", "100"]]);
+    expect(linkRows(html, "h-devices")).toEqual([["スマートフォン", "5"], ["パソコン", "2"], ["記録を始める前", "100"]]);
   });
 
   it("記録がなければ 0 を出す", async () => {
