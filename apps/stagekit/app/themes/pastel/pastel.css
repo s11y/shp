@@ -21,7 +21,8 @@
   width: 100%;
   max-width: 30rem;
   margin: 0 auto;
-  padding: 32px 20px;
+  --sk-gutter: 20px;
+  padding: 32px var(--sk-gutter) 32px;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -305,7 +306,8 @@
 }
 
 /* The milky buttons and icons turn nearly white, so that the photo does not muddy them. */
-.sk-photo .sk-pastel:not([data-button-fill]) .sk-pastel-link {
+.sk-photo .sk-pastel:not([data-button-fill]) .sk-pastel-link,
+.sk-pastel:not([data-button-fill]) .sk-cover-link .sk-pastel-link {
   background: var(--sk-link-bg, rgb(255 255 255 / 0.9));
 }
 

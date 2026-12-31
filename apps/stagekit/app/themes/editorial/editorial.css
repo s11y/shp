@@ -18,7 +18,8 @@
   width: 100%;
   max-width: 30rem;
   margin: 0 auto;
-  padding: 48px 28px 28px;
+  --sk-gutter: 28px;
+  padding: 48px var(--sk-gutter) 28px;
   display: flex;
   flex-direction: column;
   gap: 32px;
@@ -306,7 +307,12 @@
 }
 
 .sk-photo .sk-ed-main {
-  padding: 32px 20px 24px;
+  --sk-gutter: 20px;
+  padding: 32px var(--sk-gutter) 24px;
+}
+
+.sk-photo .sk-ed:has(.sk-cover) {
+  padding: 0 0 16px;
 }
 
 .sk-photo :is(.sk-ed-eyebrow, .sk-ed-profile, .sk-ed-bio) {
@@ -329,12 +335,17 @@
   padding-block: 8px;
 }
 
-/* In the bar of pinned links the rows become buttons, without their numbers. */
-.sk-pinned .sk-ed-link {
+/* In the bar of pinned links and on the cover the rows become buttons, without their numbers. */
+:is(.sk-pinned, .sk-cover-link) .sk-ed-link {
   border: 1px solid var(--sk-link-bg, #1a1a1a);
 }
 
-.sk-pinned .sk-ed-index {
+.sk-cover-link .sk-ed-link {
+  --sk-link-pad: 20px;
+  background: var(--sk-link-bg, #f5f3ee);
+}
+
+:is(.sk-pinned, .sk-cover-link) .sk-ed-index {
   display: none;
 }
 

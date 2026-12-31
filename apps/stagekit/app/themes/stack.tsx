@@ -5,6 +5,7 @@ import { mediaPath } from "../storefront/media";
 import { BlockImg } from "./block-img";
 import { BlockList } from "./block-list";
 import { EmbedFrame } from "./embed-frame";
+import { Gallery } from "./gallery";
 import { linkColorProps, textColorStyle } from "./page-vars";
 import { SlideCarousel } from "./slide-carousel";
 import { TextBlockView } from "./text-block";
@@ -38,6 +39,7 @@ export function stackSections(key: ThemeKey, { avatarSize, linkTrailing }: { ava
     text: ({ block }) => <TextBlockView block={block} className={name("text")} />,
     embed: ({ block }) => <EmbedFrame url={block.url} className={name("embed")} />,
     slides: ({ block }) => <SlideCarousel block={block} className={name("slides")} />,
+    gallery: ({ block }) => <Gallery block={block} className={name("slides")} />,
   };
 
   return {
@@ -50,7 +52,7 @@ export function stackSections(key: ThemeKey, { avatarSize, linkTrailing }: { ava
         <header className={name("profile")}>
           {src ? (
             <img className={name("avatar")} src={src} alt={section.displayName} width={avatarSize} height={avatarSize} fetchPriority="high" />
-          ) : initial ? (
+          ) : initial && !section.cover ? (
             <div className={`${name("avatar")} ${name("avatar-placeholder")}`} aria-hidden="true">
               {initial}
             </div>

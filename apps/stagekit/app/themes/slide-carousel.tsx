@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { BlockOf } from "../../src/domain/section";
 import { BlockImg } from "./block-img";
+import { SlideLink } from "./slide-link";
 
 // The slides of a block, swiped sideways. The scrolling and snapping are the browser's own; the script
 // adds the dots, which show the position and give a mouse something to move the slides with.
@@ -25,20 +26,13 @@ export function SlideCarousel({ block, className }: { block: BlockOf<"slides">; 
           setCurrent(end > 0 ? Math.round((el.scrollLeft / end) * (slides.length - 1)) : 0);
         }}
       >
-        {slides.map((slide, i) => {
-          const image = <BlockImg id={slide.id} image={slide.image} alt={`スライド ${i + 1}`} eager={i === 0} />;
-          return (
-            <li key={slide.id}>
-              {slide.url ? (
-                <a className="sk-slide" href={slide.url} rel="noopener noreferrer" data-stat={`link:${slide.id}`}>
-                  {image}
-                </a>
-              ) : (
-                <div className="sk-slide">{image}</div>
-              )}
-            </li>
-          );
-        })}
+        {slides.map((slide, i) => (
+          <li key={slide.id}>
+            <SlideLink slide={slide}>
+              <BlockImg id={slide.id} image={slide.image} alt={`スライド ${i + 1}`} eager={i === 0} />
+            </SlideLink>
+          </li>
+        ))}
       </ul>
       {slides.length > 1 ? (
         <div className="sk-slides-dots">

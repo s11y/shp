@@ -3,6 +3,7 @@ import { snsLabel } from "../../storefront/icons";
 import { BlockImg } from "../block-img";
 import { BlockList } from "../block-list";
 import { EmbedFrame } from "../embed-frame";
+import { Gallery } from "../gallery";
 import { linkColorProps, textColorStyle } from "../page-vars";
 import { SlideCarousel } from "../slide-carousel";
 import { TextBlockView } from "../text-block";
@@ -24,6 +25,7 @@ const editorialBlocks: BlockComponents = {
   text: ({ block }) => <TextBlockView block={block} className="sk-ed-text" />,
   embed: ({ block }) => <EmbedFrame url={block.url} className="sk-ed-embed" />,
   slides: ({ block }) => <SlideCarousel block={block} className="sk-ed-slides" />,
+  gallery: ({ block }) => <Gallery block={block} className="sk-ed-slides" />,
 };
 
 export const editorialSections: SectionComponents = {
@@ -41,7 +43,7 @@ export const editorialSections: SectionComponents = {
           <header className="sk-ed-profile">
             {src ? (
               <img className="sk-ed-avatar" src={src} alt={section.displayName} width={88} height={112} fetchPriority="high" />
-            ) : initial ? (
+            ) : initial && !section.cover ? (
               <div className="sk-ed-avatar sk-ed-avatar-placeholder" aria-hidden="true">
                 {initial}
               </div>

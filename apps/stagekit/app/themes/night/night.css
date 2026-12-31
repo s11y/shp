@@ -20,7 +20,8 @@
   width: 100%;
   max-width: 30rem;
   margin: 0 auto;
-  padding: 56px 24px 32px;
+  --sk-gutter: 24px;
+  padding: 56px var(--sk-gutter) 32px;
   display: flex;
   flex-direction: column;
   align-items: center;

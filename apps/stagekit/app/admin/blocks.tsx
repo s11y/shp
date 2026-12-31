@@ -6,10 +6,12 @@ import { z } from "zod";
 import { parseEmbed, type EmbedProviderId } from "../../src/domain/embed";
 import {
   EmbedBlock,
+  GalleryBlock,
   HeadingBlock,
   IMAGE_LAYOUTS,
   ImageLayout,
   LinkBlock,
+  MAX_GALLERY_PHOTOS,
   MAX_SLIDES,
   Slide,
   SlidesBlock,
@@ -37,14 +39,17 @@ type DraftImage = { layout: ImageLayout };
 // A slide always has its image, stored or picked, so the form says nothing about it.
 type DraftSlide = Omit<Slide, "image">;
 
+// The kinds that hold a list of images.
+type SlideKind = "slides" | "gallery";
+
 // The period as typed. Every kind has it.
 const draftPeriod = { showFrom: z.string().optional(), showUntil: z.string().optional() };
 
 // A block while it is edited.
 export type EditorBlockOf<K extends BlockKind> = K extends "link"
   ? Omit<BlockOf<"link">, "image"> & { image?: DraftImage }
-  : K extends "slides"
-    ? Omit<BlockOf<"slides">, "slides"> & { slides: DraftSlide[] }
+  : K extends SlideKind
+    ? Omit<BlockOf<K>, "slides"> & { slides: DraftSlide[] }
     : BlockOf<K>;
 export type EditorBlock = EditorBlockOf<BlockKind>;
 
@@ -277,8 +282,17 @@ function EmbedFields({ block, path, errors, onChange }: BlockFieldsProps<"embed"
 
 const slideArrow = "size-8 rounded text-soft disabled:text-faint";
 
-function SlidesFields({ block, path, errors, image, onChange }: BlockFieldsProps<"slides">) {
+// What the editor calls one image of the list and the button that adds some, and how many there may be.
+const SLIDE_LISTS: Record<SlideKind, { item: string; add: string; max: number }> = {
+  slides: { item: "スライド", add: "スライドの画像を追加", max: MAX_SLIDES },
+  gallery: { item: "写真", add: "ギャラリーの写真を追加", max: MAX_GALLERY_PHOTOS },
+};
+
+type SlidesFieldsProps = Omit<BlockFieldsProps<SlideKind>, "onChange"> & { onChange: (change: { slides: DraftSlide[] }) => void };
+
+function SlidesFields({ block, path, errors, image, onChange }: SlidesFieldsProps) {
   const { slides } = block;
+  const { item, add: addLabel, max } = SLIDE_LISTS[block.kind];
   const focusAfterRender = useFocusAfterRender();
   const inSlide = (id: string, inner: string) => `[data-slide="${CSS.escape(id)}"] ${inner}`;
   const setSlides = (next: DraftSlide[]) => onChange({ slides: next });
@@ -292,7 +306,7 @@ function SlidesFields({ block, path, errors, image, onChange }: BlockFieldsProps
     setSlides(next);
   };
   const add = (files: File[]) => {
-    const added = files.slice(0, MAX_SLIDES - slides.length).map((file) => {
+    const added = files.slice(0, max - slides.length).map((file) => {
       const id = crypto.randomUUID();
       image(id).pick(file);
       return { id };
@@ -302,22 +316,22 @@ function SlidesFields({ block, path, errors, image, onChange }: BlockFieldsProps
   return (
     <div className="flex min-w-0 flex-col gap-2">
       {/* relative: the hidden file inputs are absolute, and would otherwise widen the page from off-screen slides. */}
-      <ol aria-label="スライド" className="relative m-0 flex list-none gap-3 overflow-x-auto p-1 empty:hidden">
+      <ol aria-label={item} className="relative m-0 flex list-none gap-3 overflow-x-auto p-1 empty:hidden">
         {slides.map((slide, i) => (
           <li key={slide.id} data-slide={slide.id} className="flex w-52 shrink-0 flex-col gap-3 rounded-lg border border-line bg-white p-3">
             <div className="flex items-center justify-between">
-              <Button variant="bare" data-move="left" className={slideArrow} disabled={i === 0} onClick={() => move(i, i - 1)} aria-label={`スライド ${i + 1}を左へ`}>
+              <Button variant="bare" data-move="left" className={slideArrow} disabled={i === 0} onClick={() => move(i, i - 1)} aria-label={`${item} ${i + 1}を左へ`}>
                 ◀
               </Button>
               <span className="text-[13px] font-semibold tabular-nums">{i + 1}</span>
-              <Button variant="bare" data-move="right" className={slideArrow} disabled={i === slides.length - 1} onClick={() => move(i, i + 1)} aria-label={`スライド ${i + 1}を右へ`}>
+              <Button variant="bare" data-move="right" className={slideArrow} disabled={i === slides.length - 1} onClick={() => move(i, i + 1)} aria-label={`${item} ${i + 1}を右へ`}>
                 ▶
               </Button>
             </div>
             <div className="self-center">
               <BlockImagePicker
                 id={`${path}.slides.${i}.image`}
-                label={`スライド ${i + 1}`}
+                label={`${item} ${i + 1}`}
                 slot={image(slide.id)}
                 present
                 errors={errors[`${path}.slides.${i}.image`]}
@@ -344,11 +358,35 @@ function SlidesFields({ block, path, errors, image, onChange }: BlockFieldsProps
           </li>
         ))}
       </ol>
-      {slides.length < MAX_SLIDES ? <AddImagesTile label="スライドの画像を追加" hint={`${MAX_SLIDES} 枚まで`} onAdd={add} /> : null}
+      {slides.length < max ? <AddImagesTile label={addLabel} hint={`${max} 枚まで`} onAdd={add} /> : null}
       <FieldError errors={errors[`${path}.slides`]} />
     </div>
   );
 }
+
+const draftSlides = z.array(Slide.omit({ image: true }).extend({ url: z.string().optional() }));
+
+// What every list of images has in common.
+const slideList = {
+  // A slide without a URL is not a link, so it has nothing to open anywhere.
+  stored: <B extends { slides: DraftSlide[] }>(block: B): B => ({
+    ...block,
+    slides: block.slides.map(({ url, openInBrowser, ...slide }) => (url?.trim() ? { ...slide, url: url.trim(), openInBrowser } : slide)),
+  }),
+  images: (block: { slides: DraftSlide[] }) => block.slides.map((slide, i) => ({ id: slide.id, path: `slides.${i}.image`, required: true })),
+  keyed: <B extends { slides: DraftSlide[] }>(block: B, keyOf: (id: string) => string | undefined) => ({
+    ...block,
+    slides: block.slides.flatMap((slide): Slide[] => {
+      const key = keyOf(slide.id);
+      return key === undefined ? [] : [{ ...slide, image: { key } }];
+    }),
+  }),
+  drawable: (block: { slides: DraftSlide[] }) => block.slides.length > 0,
+  summary: (block: { slides: DraftSlide[] }) => (block.slides.length ? `${block.slides.length} 枚` : ""),
+  untitled: "（画像なし）",
+  name: () => "",
+  Fields: SlidesFields,
+};
 
 // Everything the editor knows about each kind of block. The add menu lists them in this order.
 const BLOCKS: { [K in BlockKind]: BlockSpec<K> } = {
@@ -439,26 +477,16 @@ const BLOCKS: { [K in BlockKind]: BlockSpec<K> } = {
   slides: {
     label: "画像スライド",
     icon: "M7 5h10v14H7zM3 8v8M21 8v8",
-    draft: SlidesBlock.extend({ slides: z.array(Slide.omit({ image: true }).extend({ url: z.string().optional() })), ...draftPeriod }),
+    draft: SlidesBlock.extend({ slides: draftSlides, ...draftPeriod }),
     empty: (id) => ({ kind: "slides", id, slides: [] }),
-    // A slide without a URL is not a link, so it has nothing to open anywhere.
-    stored: (block) => ({
-      ...block,
-      slides: block.slides.map(({ url, openInBrowser, ...slide }) => (url?.trim() ? { ...slide, url: url.trim(), openInBrowser } : slide)),
-    }),
-    images: (block) => block.slides.map((slide, i) => ({ id: slide.id, path: `slides.${i}.image`, required: true })),
-    keyed: (block, keyOf) => ({
-      ...block,
-      slides: block.slides.flatMap((slide) => {
-        const key = keyOf(slide.id);
-        return key === undefined ? [] : [{ ...slide, image: { key } }];
-      }),
-    }),
-    drawable: (block) => block.slides.length > 0,
-    summary: (block) => (block.slides.length ? `${block.slides.length} 枚` : ""),
-    untitled: "（画像なし）",
-    name: () => "",
-    Fields: SlidesFields,
+    ...slideList,
+  },
+  gallery: {
+    label: "写真ギャラリー",
+    icon: "M4 4h7v16H4zM13 4h7v16h-7z",
+    draft: GalleryBlock.extend({ slides: draftSlides, ...draftPeriod }),
+    empty: (id) => ({ kind: "gallery", id, slides: [] }),
+    ...slideList,
   },
 };
 
