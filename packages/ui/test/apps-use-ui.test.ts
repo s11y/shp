@@ -4,7 +4,7 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 
 const root = path.join(import.meta.dirname, "../../..");
-const files = globSync(["apps/*/{app,src}/**/*.{tsx,css}"], { cwd: root }).filter(
+const files = globSync(["apps/*/{app,src}/**/*.{ts,tsx,css}"], { cwd: root }).filter(
   // What stagekit's visitors see has the look of the theme they are given.
   (file) => !/^apps\/stagekit\/app\/(themes|storefront)\/|^apps\/stagekit\/app\/routes\/(?!admin)/.test(file),
 );
@@ -29,7 +29,7 @@ const RULES: Rule[] = [
     fix: "The browser draws its popup its own way. Use <DateTimeField> or <MonthGrid> from @shp/ui/date-time.",
   },
   { name: "color input", files: /\.tsx$/, pattern: /\btype=\{?["'`]color["'`]/, fix: "The browser draws its popup its own way. Use <ColorField> from @shp/ui/color-field." },
-  { name: "browser dialog", files: /\.tsx$/, pattern: /(?<![.\w])(?:window\.)?(?:confirm|alert|prompt)\(/, fix: "Use <ConfirmDialog> from @shp/ui/confirm, or useFlash from @shp/ui/flash." },
+  { name: "browser dialog", files: /\.tsx?$/, pattern: /(?<![.\w])(?:window\.)?(?:confirm|alert|prompt)\(/, fix: "Use <ConfirmDialog> or <AlertDialog> from @shp/ui/confirm, or useFlash from @shp/ui/flash." },
   { name: "font", files: /\.(tsx|css)$/, pattern: /font-family|fontFamily|\bfont-mono\b|monospace|fonts\.googleapis/, fix: "The font is set by @shp/ui. Leave it alone." },
   {
     name: "color",

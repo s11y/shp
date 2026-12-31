@@ -29,7 +29,7 @@ import { CoverCard, DraftCover, storedCover } from "../admin/cover-card";
 import { ColorField } from "@shp/ui/color-field";
 import { DesignTab, useDesign } from "../admin/design-tab";
 import { rejected, saved, useFlash, type FieldErrors } from "@shp/ui/flash";
-import { useLeaveGuard } from "../admin/leave-guard";
+import { LeaveGuard } from "../admin/leave-guard";
 import { ListRow, useFocusAfterRender } from "../admin/list-row";
 import { OpenInBrowserField, rowSubtitle } from "../admin/open-in-browser";
 import { isDesignField, readThemeForm } from "../admin/theme-form";
@@ -394,7 +394,6 @@ export default function AdminIndex({ loaderData, actionData }: Route.ComponentPr
 
   const draft: EditorState = { ...state, sns: state.sns.map(({ id, ...account }) => account) };
   const dirty = design.dirty || pendingFile !== null || Object.keys(images.picked).length > 0 || fingerprint(state) !== fingerprint(startEditing(loaderData.initial));
-  useLeaveGuard(dirty);
 
   const avatarSrc = pendingFile?.url ?? (state.removeAvatar ? null : undefined);
   const shownAvatar = avatarSrc !== undefined ? avatarSrc : loaderData.avatarKey ? mediaPath(loaderData.avatarKey) : null;
@@ -426,6 +425,7 @@ export default function AdminIndex({ loaderData, actionData }: Route.ComponentPr
 
   return (
     <Form method="post" encType="multipart/form-data" noValidate className="flex flex-col gap-6">
+      <LeaveGuard dirty={dirty} />
       <input type="hidden" name="payload" value={JSON.stringify(draft)} />
       <ImageUploads picked={images.picked} field={imageField} />
 

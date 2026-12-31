@@ -1,7 +1,7 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { createRoutesStub, Link } from "react-router";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { FlashProvider, rejected, saved } from "@shp/ui/flash";
 import AdminPage from "../../app/routes/admin._index";
 import { DEFAULT_THEME } from "../../src/domain/theme";
@@ -52,10 +52,7 @@ const close = () => {
   act(() => root.unmount());
   document.body.innerHTML = "";
 };
-afterEach(() => {
-  close();
-  vi.unstubAllGlobals();
-});
+afterEach(close);
 
 describe("編集画面のタブ", () => {
   it("内容から始まり、URL で指定するとデザインから始まる", async () => {
@@ -110,21 +107,20 @@ describe("未保存のまま離れるとき", () => {
   });
 
   it("変更がなければ確認しない", async () => {
-    const confirm = vi.fn();
-    vi.stubGlobal("confirm", confirm);
     await click('a[href="/admin/stats"]');
-    expect(confirm).not.toHaveBeenCalled();
     expect(document.body.textContent).toBe("stats");
   });
 
   it("確認で断ると入力を残して留まり、認めると移る", async () => {
-    const confirm = vi.fn().mockReturnValueOnce(false).mockReturnValueOnce(true);
-    vi.stubGlobal("confirm", confirm);
+    const answer = (label: string) => act(async () => [...$("dialog[open]").querySelectorAll("button")].find((button) => button.textContent === label)!.click());
     await typeName("New");
     await click('a[href="/admin/stats"]');
+    expect($("dialog[open]").textContent).toContain("未保存の変更があります");
+    await answer("キャンセル");
+    expect($("dialog[open]")).toBeNull();
     expect(name().value).toBe("New");
     await click('a[href="/admin/stats"]');
+    await answer("移動する");
     expect(document.body.textContent).toBe("stats");
-    expect(confirm).toHaveBeenCalledTimes(2);
   });
 });
