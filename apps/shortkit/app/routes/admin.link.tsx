@@ -1,12 +1,14 @@
 import { Breadcrumb, Button, buttonClass, Card, Icon, ICONS, IconButton, PageHead, Row, RowMain, Rows, TextField } from "@shp/ui";
 import { CopyIconButton } from "@shp/ui/copy";
 import { DailyChart, shortDate } from "@shp/ui/line-chart";
+import { QrCode } from "@shp/ui/qr-code";
 import { rejected, saved, useFlash } from "@shp/ui/flash";
 import { data, Form, Link, redirect, useNavigation } from "react-router";
 import { z } from "zod";
 import { notFound, parseForm } from "../../src/form";
 import { ownHostnames, requireViewer, shortHost } from "../../src/host";
 import { destination, Title } from "../../src/link";
+import { qrCode } from "../../src/qr";
 import { dailyClicks, deleteLink, linkFor, updateLink } from "../../src/store";
 import type { Route } from "./+types/admin.link";
 
@@ -14,7 +16,8 @@ export async function loader({ request, params, context: { env } }: Route.Loader
   const viewer = await requireViewer(request, env);
   const link = (await linkFor(env.DB, viewer, params.slug)) ?? notFound();
   const { host, origin } = shortHost(request);
-  return { link, days: await dailyClicks(env.DB, link.slug, Date.now()), address: `${host}/${link.slug}`, href: `${origin}/${link.slug}` };
+  const href = `${origin}/${link.slug}`;
+  return { link, days: await dailyClicks(env.DB, link.slug, Date.now()), address: `${host}/${link.slug}`, href, qr: qrCode(href) };
 }
 
 export async function action({ request, params, context: { env } }: Route.ActionArgs) {
@@ -31,7 +34,7 @@ export async function action({ request, params, context: { env } }: Route.Action
   return saved();
 }
 
-export default function AdminLink({ loaderData: { link, days, address, href }, actionData }: Route.ComponentProps) {
+export default function AdminLink({ loaderData: { link, days, address, href, qr }, actionData }: Route.ComponentProps) {
   const sending = useNavigation().state !== "idle";
   useFlash(actionData?.flash);
   const name = link.title || link.slug;
@@ -50,6 +53,7 @@ export default function AdminLink({ loaderData: { link, days, address, href }, a
             <CopyIconButton label="リンクをコピー" title="リンクをコピー" text={href} />
           </Row>
         </Rows>
+        <QrCode {...qr} label={`${address} のQRコード`} fileName={link.slug} />
       </Card>
       {/* A new key shows the values as they were stored. Refused ones stay as typed. */}
       <Form method="post" className="ui-card" key={JSON.stringify([link.slug, link.url, link.title])} noValidate>

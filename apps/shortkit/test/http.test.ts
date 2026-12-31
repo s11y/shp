@@ -1,5 +1,6 @@
 import { PUBLIC_HOST_HEADER } from "@shp/app-sdk";
 import { env } from "cloudflare:workers";
+import jsQR from "jsqr";
 import { beforeEach, expect, it } from "vitest";
 import { as, base, clearDatabase, createLink, expectClicks, get, linkPage, post } from "./helpers";
 
@@ -197,6 +198,26 @@ it("names a link with its title, which can be changed and taken away", async () 
 
   await post("/admin/links/named", { url: "https://example.org/", title: "" }, alice);
   expect([await heading(), await listed()]).toEqual(["named", "example.com/named"]);
+});
+
+it("shows a QR code that opens the short link, on the public host when there is one", async () => {
+  // As long as a short link gets.
+  const slug = await createLink("https://example.org/", "q".repeat(40));
+  const scan = async (headers: HeadersInit) => {
+    const html = await (await get(`/admin/links/${slug}`, headers)).text();
+    const [, size, path] = html.match(/のQRコード" viewBox="0 0 (\d+) \d+"[^>]*><path d="([^"]+)"/)!;
+    const width = Number(size) * 4;
+    const pixels = new Uint8ClampedArray(width * width * 4).fill(255);
+    for (const [, x, y, length] of path!.matchAll(/M(\d+) (\d+)h(\d+)/g)) {
+      for (let row = Number(y) * 4; row < Number(y) * 4 + 4; row++) {
+        for (let column = Number(x) * 4; column < (Number(x) + Number(length)) * 4; column++) pixels.fill(0, (row * width + column) * 4, (row * width + column) * 4 + 3);
+      }
+    }
+    return jsQR(pixels, width, width)?.data;
+  };
+  const alice = await as("alice");
+  expect(await scan(alice)).toBe(`${base}/${slug}`);
+  expect(await scan({ ...alice, [PUBLIC_HOST_HEADER]: "s.example" })).toBe(`http://s.example/${slug}`);
 });
 
 it("shows the links 20 at a time, newest first", async () => {
