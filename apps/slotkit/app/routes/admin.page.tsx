@@ -1,4 +1,5 @@
 import { Breadcrumb, Button, Card, CheckField, ErrorNote, ICONS, IconButton, PageHead, SelectField, TextArea, TextField } from "@shp/ui";
+import { ConfirmDialog } from "@shp/ui/confirm";
 import { DateRangeField, type DateRange } from "@shp/ui/date-time";
 import { useEffect, useRef, useState } from "react";
 import { data, Form, Link, redirect, useNavigation } from "react-router";
@@ -85,7 +86,15 @@ export default function EditPage({ loaderData: { page, share, today }, actionDat
       <Form method="post" className="stack" key={params.id} ref={formRef} noValidate>
         <PageHead title={title}>
           <div className="actions">
-            {!isNew && <IconButton type="submit" form="delete" variant="danger" icon={ICONS.trash} label="予約ページを削除" name="intent" value="delete" />}
+            {!isNew && (
+              <ConfirmDialog
+                title="この予約ページを削除しますか？"
+                trigger={(open) => <IconButton variant="danger" icon={ICONS.trash} label="予約ページを削除" onClick={open} />}
+                action={<Button type="submit" form="delete" variant="destroy" name="intent" value="delete" disabled={sending}>削除する</Button>}
+              >
+                決まった予定は残ります。
+              </ConfirmDialog>
+            )}
             <Button type="submit" variant="primary" disabled={sending}>{sending ? "保存しています…" : isNew ? "作成する" : "保存する"}</Button>
           </div>
         </PageHead>
@@ -117,9 +126,7 @@ export default function EditPage({ loaderData: { page, share, today }, actionDat
           </div>
         </Card>
       </Form>
-      {!isNew && (
-        <Form method="post" id="delete" onSubmit={(e) => { if (!confirm("この予約ページを削除しますか？ 決まった予定は残ります。")) e.preventDefault(); }} />
-      )}
+      {!isNew && <Form method="post" id="delete" />}
     </>
   );
 }

@@ -29,6 +29,7 @@ const RULES: Rule[] = [
     fix: "The browser draws its popup its own way. Use <DateTimeField> or <MonthGrid> from @shp/ui/date-time.",
   },
   { name: "color input", files: /\.tsx$/, pattern: /\btype=\{?["'`]color["'`]/, fix: "The browser draws its popup its own way. Use <ColorField> from @shp/ui/color-field." },
+  { name: "browser dialog", files: /\.tsx$/, pattern: /(?<![.\w])(?:window\.)?(?:confirm|alert|prompt)\(/, fix: "Use <ConfirmDialog> from @shp/ui/confirm, or useFlash from @shp/ui/flash." },
   { name: "font", files: /\.(tsx|css)$/, pattern: /font-family|fontFamily|\bfont-mono\b|monospace|fonts\.googleapis/, fix: "The font is set by @shp/ui. Leave it alone." },
   {
     name: "color",
@@ -60,6 +61,7 @@ describe("the apps use @shp/ui", () => {
     ["color", ".btn:hover{background:#333}"],
     ["input", '<input\n  name="email"\n  type="email"\n/><input type="hidden" />'],
     ["date input", '<TextField name="from" type="datetime-local" />'],
+    ["browser dialog", '<Form onSubmit={(e) => { if (!confirm("削除しますか？")) e.preventDefault(); }}>'],
     ["color input", '<Input type="color" />'],
   ])("catches a %s", (name, text) => {
     expect(findings(rule(name), text, "x.tsx")).not.toEqual([]);
