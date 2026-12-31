@@ -5,10 +5,8 @@ import { browserRevalidates, servePublicPage } from "../src/cache/public-page";
 import { createDb, recordHit } from "../src/db/repo";
 import { ClickTarget, type Hit } from "../src/domain/stats";
 
-const requestHandler = createRequestHandler(
-  () => import("virtual:react-router/server-build"),
-  import.meta.env.MODE,
-);
+const serverBuild = () => import("virtual:react-router/server-build");
+const requestHandler = createRequestHandler(serverBuild, import.meta.env.MODE);
 
 const app = new Hono<{ Bindings: Env }>();
 
@@ -26,11 +24,12 @@ const isPrefetch = (request: Request) =>
 const count = (c: Context<{ Bindings: Env }>, hit: Hit) =>
   c.executionCtx.waitUntil(recordHit(createDb(c.env.DB), hit).catch((error) => console.error("failed to count a hit", error)));
 
-app.get("/", (c) => {
+app.get("/", async (c) => {
   // Counted before the cache, so that cache hits count too. Hono also routes HEAD here.
   const request = c.req.raw;
   if (request.method === "GET" && !fromBot(request) && !isPrefetch(request)) count(c, { kind: "view" });
-  return servePublicPage(request, c.executionCtx, () => render(c));
+  const { assets } = await serverBuild();
+  return servePublicPage(request, c.executionCtx, assets.version, () => render(c));
 });
 
 // The same page as data. It carries the edge cache's max-age, which is not for browsers.
