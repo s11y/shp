@@ -173,7 +173,7 @@
   .ui-qr > svg { align-self: flex-start; width: 160px; border: 1px solid var(--ui-line); border-radius: 10px; }
   .ui-qr-actions { display: flex; gap: 8px; }
   .ui-qr-settings { display: flex; flex: 1 1 240px; flex-direction: column; gap: 16px; min-width: 0; }
-  .ui-qr-settings > .ui-color { grid-template-columns: 88px 1fr; }
+  .ui-qr-settings > .ui-color { grid-template-columns: 108px 1fr; }
   .ui-qr-tiles { display: flex; flex-wrap: wrap; gap: 6px; }
   .ui-qr-tile { display: flex; align-items: center; justify-content: center; width: 44px; height: 44px; border: 1px solid var(--ui-edge); border-radius: 8px; background: #fff; color: var(--ui-soft); font-size: 12px; font-weight: 600; }
   .ui-qr-tile:hover { background: var(--ui-ground); }

@@ -263,8 +263,8 @@ export function QrCode({ label, fileName, ...code }: QrCodeProps) {
           {middle.kind === "text" && (
             <TextField id={`${id}-text`} name="qr-text" label="真ん中の文字" hint="8文字まで。空白を入れると改行します" maxLength={8} value={middle.text} onChange={(event) => choose({ kind: "text", text: event.target.value })} />
           )}
-          <TextField id={`${id}-caption`} name="qr-caption" label="下に入れる文字（任意）" maxLength={20} value={caption} onChange={(event) => change({ caption: event.target.value })} />
-          {caption.trim() && colorField("captionColor", "下の文字の色", BLACK)}
+          <TextField id={`${id}-caption`} name="qr-caption" label="キャプション（任意）" hint="QRコードの下に入ります" placeholder="例：SNS用" maxLength={20} value={caption} onChange={(event) => change({ caption: event.target.value })} />
+          {caption.trim() && colorField("captionColor", "キャプションの色", BLACK)}
           <p className="ui-hint">画面を開き直すと、QRコードの設定は消えます</p>
         </div>
       </div>
