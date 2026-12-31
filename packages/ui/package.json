@@ -6,6 +6,7 @@
   "exports": {
     ".": "./src/index.tsx",
     "./add-menu": "./src/add-menu.tsx",
+    "./brand-logos": "./src/brand-logos.ts",
     "./color-field": "./src/color-field.tsx",
     "./color-panel": "./src/color-panel.tsx",
     "./copy": "./src/copy.tsx",
