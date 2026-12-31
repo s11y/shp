@@ -65,6 +65,25 @@ export function IconButton({ variant, icon, label, title = label, className, typ
   );
 }
 
+/** One of a few pictures to choose from, in a `Tiles`. `children` is the picture, or a short word. */
+export const Tile = ({ label, pressed, onClick, children }: { label: string; pressed: boolean; onClick: () => void; children: ReactNode }) => (
+  <Button variant="bare" className="ui-tile" aria-label={label} title={label} aria-pressed={pressed} onClick={onClick}>
+    {children}
+  </Button>
+);
+
+/** `Tile`s under a label. `name` is what assistive technology calls them, when the label alone is not enough. */
+export function Tiles({ label, name, errors, children }: { label: string; name?: string; errors?: string[]; children: ReactNode }) {
+  const id = useId();
+  return (
+    <div className="ui-field">
+      <span id={id} className="ui-label">{label}</span>
+      <div role="group" aria-label={name} aria-labelledby={name === undefined ? id : undefined} className="ui-tiles">{children}</div>
+      <FieldError errors={errors} />
+    </div>
+  );
+}
+
 /** An "i" beside `label` that shows a short explanation when it is pressed. For what a clear name cannot say. */
 export function Info({ label, children }: { label: string; children: ReactNode }) {
   const id = useId();

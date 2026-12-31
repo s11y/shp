@@ -40,6 +40,33 @@
   white-space: nowrap;
 }
 
+/* A link's icon, at the start of the label's line so that the icons of a list stand in one column. */
+.sk-icon-label {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  align-self: stretch;
+  gap: 8px;
+}
+
+.sk-icon-label > svg {
+  flex: none;
+}
+
+.sk-icon-label > span {
+  flex: 1;
+  min-width: 0;
+  /* The icon leaves less room, so a label that wraps breaks between phrases, where the browser can tell them apart. */
+  text-wrap: balance;
+  word-break: auto-phrase;
+}
+
+/* As wide as the icon, so that a centered label stays centered. */
+.sk-icon-label:not(.sk-pop-label, .sk-ed-label)::after {
+  content: "";
+  flex: 0 0 22px;
+}
+
 /* The player of an embed block. Each theme rounds and frames the box, or rules off the row around it. */
 .sk-embed-box {
   box-sizing: border-box;

@@ -150,12 +150,12 @@
   --sk-link-pad: 12px;
 }
 
-.sk-ed-link svg {
+.sk-ed-link > svg {
   flex: none;
   transition: transform 0.12s ease;
 }
 
-.sk-ed-link:hover svg {
+.sk-ed-link:hover > svg {
   transform: translateX(3px);
 }
 
@@ -288,10 +288,10 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .sk-ed-link svg {
+  .sk-ed-link > svg {
     transition: none;
   }
-  .sk-ed-link:hover svg {
+  .sk-ed-link:hover > svg {
     transform: none;
   }
 }

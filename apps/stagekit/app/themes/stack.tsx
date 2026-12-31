@@ -6,6 +6,7 @@ import { BlockImg } from "./block-img";
 import { BlockList } from "./block-list";
 import { EmbedFrame } from "./embed-frame";
 import { Gallery } from "./gallery";
+import { LinkLabel } from "./link-label";
 import { linkColorProps, textColorStyle } from "./page-vars";
 import { SlideCarousel } from "./slide-carousel";
 import { TextBlockView } from "./text-block";
@@ -31,7 +32,7 @@ export function stackSections(key: ThemeKey, { avatarSize, linkTrailing }: { ava
     link: ({ block }) => (
       <a className={name("link")} data-layout={block.image?.layout} {...linkColorProps(block, key)} href={block.url} rel="noopener noreferrer" data-stat={`link:${block.id}`}>
         {block.image ? <BlockImg id={block.id} image={block.image} className={name("link-image")} /> : null}
-        <span className={name("label")}>{block.label}</span>
+        <LinkLabel block={block} className={name("label")} />
         {linkTrailing}
       </a>
     ),

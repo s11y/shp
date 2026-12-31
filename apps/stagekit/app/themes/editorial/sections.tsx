@@ -4,6 +4,7 @@ import { BlockImg } from "../block-img";
 import { BlockList } from "../block-list";
 import { EmbedFrame } from "../embed-frame";
 import { Gallery } from "../gallery";
+import { LinkLabel } from "../link-label";
 import { linkColorProps, textColorStyle } from "../page-vars";
 import { SlideCarousel } from "../slide-carousel";
 import { TextBlockView } from "../text-block";
@@ -15,7 +16,7 @@ const editorialBlocks: BlockComponents = {
       {block.image ? <BlockImg id={block.id} image={block.image} className="sk-ed-link-image" /> : null}
       {/* The number is a CSS counter, so it counts links only. */}
       <span className="sk-ed-index" aria-hidden="true" />
-      <span className="sk-ed-label">{block.label}</span>
+      <LinkLabel block={block} className="sk-ed-label" />
       <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5">
         <path d="M5 12h14M13 6l6 6-6 6" />
       </svg>

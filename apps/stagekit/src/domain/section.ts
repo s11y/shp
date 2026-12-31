@@ -7,6 +7,30 @@ export const SNS_PLATFORMS = ["x", "instagram", "youtube", "tiktok", "threads", 
 export const SnsPlatform = z.enum(SNS_PLATFORMS);
 export type SnsPlatform = z.infer<typeof SnsPlatform>;
 
+// What a link can show beside its label, in the order the editor offers them.
+export const LINK_ICONS = [
+  ...SNS_PLATFORMS,
+  "facebook",
+  "twitch",
+  "discord",
+  "spotify",
+  "note",
+  "web",
+  "shop",
+  "ticket",
+  "calendar",
+  "mail",
+  "phone",
+  "map",
+  "music",
+  "camera",
+  "book",
+  "gift",
+  "heart",
+] as const;
+export const LinkIcon = z.enum(LINK_ICONS);
+export type LinkIcon = z.infer<typeof LinkIcon>;
+
 // z.url() accepts any scheme, including javascript:. These URLs become hrefs.
 const HttpUrl = z
   .url({ error: "URL の形式で入力してください", abort: true })
@@ -81,6 +105,7 @@ export const LinkBlock = z.object({
   // Unset is picked to read on the button.
   textColor: HexColor.optional(),
   openInBrowser: OpenInBrowser,
+  icon: LinkIcon.optional(),
   image: BlockImage.optional(),
   ...period,
 });

@@ -216,13 +216,38 @@ describe("リンクの追加の設定", () => {
   it("使っていない設定は追加のボタンになり、使っている設定ははじめから出る", async () => {
     await mountWith([link("plain"), link("full", { color: "#b4533a", openInBrowser: true })]);
     await edit("plain");
-    expect(await addable("plain")).toEqual(["画像", "色", "画面下に固定", "外部ブラウザで開く", "表示期間"]);
+    expect(await addable("plain")).toEqual(["アイコン", "画像", "色", "画面下に固定", "外部ブラウザで開く", "表示期間"]);
     expect(document.querySelector('[data-row="plain"] :is([type="file"], [type="checkbox"], [aria-haspopup])')).toBeNull();
 
     await edit("full");
-    expect(await addable("full")).toEqual(["画像", "画面下に固定", "表示期間"]);
+    expect(await addable("full")).toEqual(["アイコン", "画像", "画面下に固定", "表示期間"]);
     expect($('[aria-label="fullのボタンの色 #b4533a"]')).not.toBeNull();
     expect($<HTMLInputElement>('[data-row="full"] [type="checkbox"]').checked).toBe(true);
+  });
+
+  it("アイコンを選ぶと、プレビュー、送信内容、閉じた行に出て、なしに戻すと消える", async () => {
+    const tile = (name: string) => `[role="group"][aria-label="ブログのアイコン"] [aria-label="${name}"]`;
+    const previewIcon = () => document.querySelector("section[aria-label='プレビュー'] .sk-soft-link svg");
+    const rowIcon = () => $('[data-row="blog"] [role="img"] svg').innerHTML;
+    const linkIcon = rowIcon();
+    await edit("blog");
+    await addOption("icon");
+    expect(document.activeElement).toBe($(tile("なし")));
+    expect(previewIcon()).toBeNull();
+
+    await click(tile("Instagram"));
+    expect(payload()[0].icon).toBe("instagram");
+    expect(previewIcon()!.innerHTML).toBe($(`${tile("Instagram")} svg`).innerHTML);
+    expect($(tile("Instagram")).getAttribute("aria-pressed")).toBe("true");
+    await edit("blog");
+    expect(rowIcon()).toBe(previewIcon()!.innerHTML);
+
+    await edit("blog");
+    await click(tile("なし"));
+    expect(payload()[0]).not.toHaveProperty("icon");
+    expect(previewIcon()).toBeNull();
+    await edit("blog");
+    expect(rowIcon()).toBe(linkIcon);
   });
 
   it("外部ブラウザで開くは押すと有効になり、外しても欄は残る", async () => {
@@ -232,7 +257,7 @@ describe("リンクの追加の設定", () => {
     expect(document.activeElement).toBe($('[data-row="blog"] [type="checkbox"]'));
     await click('[data-row="blog"] [type="checkbox"]');
     expect(payload()[0]).not.toHaveProperty("openInBrowser");
-    expect(await addable("blog")).toEqual(["画像", "色", "画面下に固定", "表示期間"]);
+    expect(await addable("blog")).toEqual(["アイコン", "画像", "色", "画面下に固定", "表示期間"]);
     expect(dirty()).toBe(false);
   });
 

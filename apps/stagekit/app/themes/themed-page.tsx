@@ -34,7 +34,7 @@ const pageColor = (theme: ThemeChoice["themeKey"]) => ({ "--sk-page-color": PAGE
 // like the links they repeat.
 function RepeatedLinks({ theme, links }: { theme: ThemeChoice["themeKey"]; links: BlockOf<"link">[] }) {
   const Blocks = THEMES[theme].Sections.blocks;
-  return <Blocks section={{ type: "blocks", blocks: links.map((link) => ({ ...link, image: undefined })) }} />;
+  return <Blocks section={{ type: "blocks", blocks: links.map((link) => ({ ...link, icon: undefined, image: undefined })) }} />;
 }
 
 // The pinned links, in a bar that stays at the bottom of the screen.
