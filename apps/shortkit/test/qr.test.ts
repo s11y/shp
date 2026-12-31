@@ -10,11 +10,11 @@ it.each([
   ["white", () => 255],
   ["black", () => 0],
   ["busy", noise],
-])("can be read with a %s logo in the middle, however long the address", (_, shade) => {
+])("can be read with a %s logo or text in the middle, however long the address", (_, shade) => {
   // From a short host and slug to a long host with the longest slug.
   for (let length = 20; length <= 100; length++) {
     const address = "https://s.example/".padEnd(length, "a1-b2c3x");
     const code = qrCode(address);
-    expect([length, scanCode(code, { ...code.logoArea, shade })]).toEqual([length, address]);
+    for (const area of ["logoArea", "textArea"] as const) expect([length, area, scanCode(code, { ...code[area], shade })]).toEqual([length, area, address]);
   }
 });

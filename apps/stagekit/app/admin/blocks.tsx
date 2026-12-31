@@ -23,7 +23,7 @@ import { mediaPath } from "../storefront/media";
 import { contrast, readableOn } from "../themes/color";
 import type { LinkLook } from "../themes/page-vars";
 import type { ThemeDefinition } from "../themes/types";
-import { ColorField } from "./color-field";
+import { ColorField } from "@shp/ui/color-field";
 import type { FieldErrors } from "@shp/ui/flash";
 import { AddImagesTile, BlockImagePicker, type ImageSlot } from "./image-picker";
 import { ListRow, useFocusAfterRender } from "./list-row";

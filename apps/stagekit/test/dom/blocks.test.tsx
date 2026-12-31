@@ -151,7 +151,7 @@ describe("リンクの文字の色", () => {
     await addOption("colors");
   };
 
-  it("ボタンの色と別に選べて、プレビューと送信内容にすぐ出て、標準に戻すと消える", async () => {
+  it("ボタンの色と別に選べて、プレビューと送信内容にすぐ出て、初期状態に戻すと消える", async () => {
     await open();
     expect(defaultSwatch()).toBe("ブログの文字の色 #3b2f2a");
     await pick("ボタンの色", "#b4533a");
@@ -161,7 +161,7 @@ describe("リンクの文字の色", () => {
     expect(payload()[0]).toMatchObject({ color: "#b4533a", textColor: "#111111" });
     expect(previewStyle()).toContain("--sk-link-text: #111111");
 
-    await click('[aria-label="ブログの文字の色 標準に戻す"]');
+    await click('[aria-label="ブログの文字の色 初期状態に戻す"]');
     expect(defaultSwatch()).toBe("ブログの文字の色 #ffffff");
     expect(payload()[0]).not.toHaveProperty("textColor");
     expect(previewStyle()).not.toContain("--sk-link-text");

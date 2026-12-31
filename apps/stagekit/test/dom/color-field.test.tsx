@@ -1,8 +1,8 @@
 import { act, useState } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { ColorField } from "../../app/admin/color-field";
-import { hexToHsv, hsvToHex } from "../../app/admin/color-panel";
+import { ColorField } from "@shp/ui/color-field";
+import { hexToHsv, hsvToHex } from "@shp/ui/color-panel";
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 
@@ -61,14 +61,14 @@ describe("色のパネル", () => {
     expect(code()).toBe("#b4533a");
   });
 
-  it("標準に戻すは色を選んでいるときだけ出て、押すと標準に戻る", async () => {
-    expect($("色 標準に戻す")).toBeNull();
+  it("初期状態に戻すは色を選んでいるときだけ出て、押すと標準の色に戻る", async () => {
+    expect($("色 初期状態に戻す")).toBeNull();
     await type("色 カラーコード", "#b4533a");
     await leave("色 カラーコード");
-    await click("色 標準に戻す");
+    await click("色 初期状態に戻す");
     expect(color).toBeUndefined();
     expect(code()).toBe("#ffffff");
-    expect($("色 標準に戻す")).toBeNull();
+    expect($("色 初期状態に戻す")).toBeNull();
     expect(document.activeElement).toBe(swatch());
   });
 
