@@ -233,3 +233,12 @@ it("shows the links 20 at a time, newest first", async () => {
   for (const page of ["0", "-1", "1.5", "x", "", "1e999"]) expect((await show(`?page=${page}`)).at).toBe("1 / 2");
   expect((await show("?page=2", await as("boss", "shortkit", "admin"))).slugs).toEqual(["alice-2", "alice-1"]);
 });
+
+it("invites whoever has no links to make one, until they have", async () => {
+  const list = async (user: string) => (await get("/admin", await as(user))).text();
+  await createLink("https://example.org/", "alices");
+  expect(await list("bob")).toContain("リンクはまだありません");
+  expect(await list("bob")).toMatch(/<a [^>]*href="\/admin\/new"/);
+  expect(await list("alice")).not.toContain("リンクはまだありません");
+  expect(await list("alice")).toMatch(/<a [^>]*href="\/admin\/new"/);
+});

@@ -1,4 +1,4 @@
-import { buttonClass, Card, Empty, Icon, ICONS, PageHead, Pager, Row, RowMain, Rows } from "@shp/ui";
+import { buttonClass, Card, EmptyState, Icon, ICONS, PageHead, Pager, Row, RowMain, Rows } from "@shp/ui";
 import { CopyIconButton } from "@shp/ui/copy";
 import { Link } from "react-router";
 import { z } from "zod";
@@ -15,14 +15,23 @@ export async function loader({ request, context: { env } }: Route.LoaderArgs) {
 }
 
 export default function AdminHome({ loaderData: { links, page, pages, host, origin } }: Route.ComponentProps) {
+  const empty = links.length === 0;
   return (
     <>
       <PageHead title="リンク" />
       <Card
         title="リンク一覧"
-        action={<Link to="/admin/new" aria-label="短縮URLを作成" title="短縮URLを作成" className={buttonClass("secondary", true)}><Icon d={ICONS.plus} /></Link>}
+        action={!empty && <Link to="/admin/new" aria-label="短縮URLを作成" title="短縮URLを作成" className={buttonClass("secondary", true)}><Icon d={ICONS.plus} /></Link>}
       >
-        {links.length === 0 ? <Empty>まだありません</Empty> : (
+        {empty ? (
+          <EmptyState
+            icon={ICONS.link}
+            title="リンクはまだありません"
+            action={<Link to="/admin/new" className={buttonClass("primary")}><Icon d={ICONS.plus} />短縮URLを作成</Link>}
+          >
+            短縮URLを作ると、ここに並びます。
+          </EmptyState>
+        ) : (
           <Rows>
             {links.map((link) => (
               <Row key={link.slug}>

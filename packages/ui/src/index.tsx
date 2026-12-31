@@ -21,6 +21,7 @@ export const ICONS = {
   download: "M12 4v12M7 11l5 5 5-5M5 20h14",
   info: "M12 3.5a8.5 8.5 0 1 0 0 17a8.5 8.5 0 1 0 0-17M12 11v5M12 7.8v.1",
   left: "M15 6l-6 6 6 6",
+  link: "M10 14a4 4 0 0 0 6 .4l3-3a4 4 0 0 0-5.7-5.7l-1.3 1.3M14 10a4 4 0 0 0-6-.4l-3 3a4 4 0 0 0 5.7 5.7l1.3-1.3",
   open: "M14 4h6v6M20 4l-9 9M10 5H5v14h14v-5",
   pencil: "M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z",
   plus: "M12 5v14M5 12h14",
@@ -188,6 +189,16 @@ export const PageHead = ({ title, children }: { title: ReactNode; children?: Rea
 );
 
 export const Empty = ({ children }: { children: ReactNode }) => <p className="ui-empty">{children}</p>;
+
+/** In place of the list a screen is for, while it has nothing in it. `action` adds the first item. */
+export const EmptyState = ({ icon, title, action, children }: { icon: string; title: string; action: ReactNode; children: ReactNode }) => (
+  <div className="ui-empty-state">
+    <span className="ui-empty-state-icon"><Icon d={icon} /></span>
+    <p className="ui-row-title">{title}</p>
+    <Empty>{children}</Empty>
+    {action}
+  </div>
+);
 
 export const Notice = (props: { role?: string; children: ReactNode }) => <p className="ui-notice" {...props} />;
 
