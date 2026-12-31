@@ -8,6 +8,7 @@
     "./add-menu": "./src/add-menu.tsx",
     "./copy": "./src/copy.tsx",
     "./line-chart": "./src/line-chart.tsx",
+    "./qr-code": "./src/qr-code.tsx",
     "./flash": "./src/flash.tsx",
     "./date-time": "./src/date-time.tsx",
     "./ui.css": "./src/ui.css"
