@@ -1,4 +1,5 @@
 import { Breadcrumb, Button, buttonClass, Card, Icon, ICONS, IconButton, PageHead, Row, RowMain, Rows, TextField } from "@shp/ui";
+import { ConfirmDialog } from "@shp/ui/confirm";
 import { CopyIconButton } from "@shp/ui/copy";
 import { DailyChart, shortDate } from "@shp/ui/line-chart";
 import { QrCode } from "@shp/ui/qr-code";
@@ -43,7 +44,13 @@ export default function AdminLink({ loaderData: { link, days, address, href, qr 
     <>
       <Breadcrumb current={name}><Link to="/admin">リンク</Link></Breadcrumb>
       <PageHead title={name}>
-        <IconButton type="submit" form="delete" variant="danger" icon={ICONS.trash} label="リンクを削除" name="intent" value="delete" />
+        <ConfirmDialog
+          title="このリンクを削除しますか？"
+          trigger={(open) => <IconButton variant="danger" icon={ICONS.trash} label="リンクを削除" onClick={open} />}
+          action={<Button type="submit" form="delete" variant="destroy" name="intent" value="delete" disabled={sending}>削除する</Button>}
+        >
+          短縮URLは開けなくなります。
+        </ConfirmDialog>
       </PageHead>
       <Card title="短縮URL">
         <Rows>
@@ -66,7 +73,7 @@ export default function AdminLink({ loaderData: { link, days, address, href, qr 
         {/* The chart shows its values only to a pointer. This is for a screen reader. */}
         <ol className="ui-sr-only">{days.map((day) => <li key={day.date}>{`${shortDate(day.date)} ${day.count}回`}</li>)}</ol>
       </Card>
-      <Form method="post" id="delete" onSubmit={(e) => { if (!confirm("このリンクを削除しますか？ 短縮URLは開けなくなります。")) e.preventDefault(); }} />
+      <Form method="post" id="delete" />
     </>
   );
 }

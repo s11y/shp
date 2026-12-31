@@ -221,6 +221,11 @@
   .ui-main { flex: 1; min-width: 0; padding: 24px 16px 48px; }
   .ui-page { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
 
+  .ui-dialog { width: min(420px, 100vw - 32px); margin: auto; padding: 20px; border: 1px solid var(--ui-line); border-radius: 12px; background: #fff; color: var(--ui-ink); box-shadow: 0 20px 25px -5px #0000001a, 0 8px 10px -6px #0000001a; }
+  .ui-dialog::backdrop { background: #00000066; }
+  .ui-dialog-text { margin-top: 8px; color: var(--ui-soft); font-size: 13px; line-height: 1.5; }
+  .ui-dialog-foot { display: flex; justify-content: flex-end; gap: 8px; margin-top: 20px; }
+
   .ui-toast { position: fixed; z-index: 50; inset-inline: 16px; bottom: 16px; display: flex; align-items: center; gap: 8px; max-width: 400px; margin-inline: auto; padding: 6px 6px 6px 16px; border: 1px solid var(--ui-ink); border-radius: 8px; background: var(--ui-ink); color: #fff; font-size: 13px; font-weight: 600; line-height: 1.5; box-shadow: 0 10px 15px -3px #0000001a, 0 4px 6px -4px #0000001a; }
   .ui-toast-error { border-color: var(--ui-bad-edge); background: var(--ui-bad-fill); color: var(--ui-bad); }
   .ui-toast > span { flex: 1; min-width: 0; padding-block: 4px; }
