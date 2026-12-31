@@ -209,3 +209,47 @@ it("serves the host's bookings only to someone who has the feed address", async 
 it("offers sensible defaults on a new page", async () => {
   expect(await (await get("/admin/pages/new", await as("alice"))).text()).toContain(`value="${DEFAULT_RULES.durationMin}" selected`);
 });
+
+it("shows each list 20 at a time, on a page of its own", async () => {
+  const [alice, boss] = [await as("alice"), await as("boss", "slotkit", "admin")];
+  await get("/admin", alice);
+  const two = (i: number) => String(i).padStart(2, "0");
+  const addPage = (i: number) =>
+    env.DB.prepare("INSERT INTO booking_pages (id, host_id, slug, title, description, location, rules, is_open) VALUES (?1, 'alice', ?1, ?1, '', '', ?2, 1)").bind(`page-${two(i)}`, JSON.stringify(DEFAULT_RULES));
+  const addPoll = (i: number) =>
+    env.DB.prepare("INSERT INTO polls (id, host_id, title, description, location, duration_min, options, created_at) VALUES (?1, 'alice', ?1, '', '', 60, '[]', 0)").bind(`poll-${two(i)}`);
+  const addBooking = (i: number) =>
+    env.DB.prepare("INSERT INTO bookings (id, host_id, title, location, start_at, end_at, guest_name, guest_email, note) VALUES (?1, 'alice', ?1, '', ?2, ?3, '', '', '')").bind(`booking-${two(i)}`, TEN, TEN + HOUR);
+  const upTo = (n: number) => Array.from({ length: n }, (_, i) => i + 1);
+  const show = async (path: string, headers = alice) => {
+    const html = (await (await get(path, headers)).text()).split("<script")[0]!;
+    const seen = (name: string) => [...new Set([...html.matchAll(new RegExp(`>(${name}-\\d\\d)<`, "g"))].map((match) => match[1]))];
+    return { pages: seen("page"), polls: seen("poll"), bookings: seen("booking"), at: [...html.matchAll(/aria-current="page">(\d+ \/ \d+)/g)].map((match) => match[1]), html };
+  };
+  const names = (name: string, from: number, to: number) => upTo(to).slice(from - 1).map((i) => `${name}-${two(i)}`);
+
+  await env.DB.batch(upTo(20).flatMap((i) => [addPage(i), addPoll(i), addBooking(i)]));
+  expect(await show("/admin")).toMatchObject({ pages: names("page", 1, 20), polls: names("poll", 1, 20), bookings: names("booking", 1, 20), at: [] });
+
+  await env.DB.batch([addPage(21), addPoll(21), addBooking(21)]);
+  expect(await show("/admin")).toMatchObject({ pages: names("page", 1, 20), polls: names("poll", 1, 20), bookings: names("booking", 1, 20), at: ["1 / 2", "1 / 2", "1 / 2"] });
+  const second = await show("/admin?polls=2&bookings=9");
+  expect(second).toMatchObject({ pages: names("page", 1, 20), polls: ["poll-21"], bookings: ["booking-21"], at: ["1 / 2", "2 / 2", "2 / 2"] });
+  expect(second.html).toContain('href="/admin?polls=2&amp;bookings=9&amp;pages=2#pages"');
+  for (const page of ["0", "-1", "1.5", "x", ""]) expect((await show(`/admin?pages=${page}`)).at[0]).toBe("1 / 2");
+  expect(await show("/admin/team?pages=2", boss)).toMatchObject({ pages: ["page-21"], bookings: names("booking", 1, 20), at: ["2 / 2", "1 / 2"] });
+
+  const { feed_token } = (await env.DB.prepare("SELECT feed_token FROM hosts WHERE id = 'alice'").first<{ feed_token: string }>())!;
+  expect((await (await get(`/feed/${feed_token}`)).text()).match(/BEGIN:VEVENT/g)).toHaveLength(21);
+});
+
+it("invites a host with nothing yet to make the first one of each list", async () => {
+  const see = async (path: string) => (await get(path, await as("alice"))).text();
+  expect(await see("/admin")).toContain("予約ページはまだありません");
+  expect(await see("/admin")).toContain("日程調整はまだありません");
+  expect(await see("/admin/calendars")).toContain("iCal のカレンダーはまだありません");
+  await createPage();
+  await createPoll();
+  expect(await see("/admin")).not.toMatch(/(予約ページ|日程調整)はまだありません/);
+  for (const to of ["/admin/pages/new", "/admin/polls/new"]) expect(await see("/admin")).toContain(`href="${to}"`);
+});
