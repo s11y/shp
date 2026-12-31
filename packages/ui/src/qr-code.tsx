@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { CopyButton } from "./copy.tsx";
 import { Button, ErrorNote } from "./index.tsx";
 
 type QrCodeProps = {
@@ -26,7 +27,7 @@ async function png(size: number, path: string): Promise<Blob> {
   return new Promise((resolve, reject) => canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error("No image was made"))), "image/png"));
 }
 
-/** A QR code and a button that saves it as an image. The app works out the squares. */
+/** A QR code and buttons that save or copy it as an image. The app works out the squares. */
 export function QrCode({ size, path, label, fileName }: QrCodeProps) {
   const [failed, setFailed] = useState(false);
   const save = async () => {
@@ -45,7 +46,10 @@ export function QrCode({ size, path, label, fileName }: QrCodeProps) {
   return (
     <div className="ui-qr">
       <svg role="img" aria-label={label} viewBox={`0 0 ${size} ${size}`} shapeRendering="crispEdges"><path d={path} /></svg>
-      <Button onClick={save}>画像を保存</Button>
+      <div className="ui-qr-actions">
+        <Button onClick={save}>画像を保存</Button>
+        <CopyButton label="画像をコピー" png={() => png(size, path)} />
+      </div>
       <ErrorNote>{failed && "画像を保存できませんでした。もう一度お試しください"}</ErrorNote>
     </div>
   );
