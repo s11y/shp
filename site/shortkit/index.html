@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>shortkit: 自分の Cloudflare に置く URL 短縮</title>
+<meta name="description" content="短縮URLとQRコードを作り、クリック数を確かめられる OSS です。自分の Cloudflare アカウントで動きます。">
+<link rel="canonical" href="https://shp-app.com/shortkit/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="shortkit: 自分の Cloudflare に置く URL 短縮">
+<meta property="og:description" content="短縮URLとQRコードを作り、クリック数を確かめられる OSS です。自分の Cloudflare アカウントで動きます。">
+<meta property="og:url" content="https://shp-app.com/shortkit/">
+<meta property="og:image" content="https://shp-app.com/img/shortkit-og.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" type="image/svg+xml" href="../img/logo.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@500;700;900&display=swap">
+<link rel="stylesheet" href="../lp.css">
+</head>
+<body>
+<header class="band hero">
+ <div class="in">
+  <div class="top"><b><img src="../img/logo.svg" width="36" height="36" alt="">shortkit</b><nav aria-label="ページ内"><a href="#features">できること</a><a href="#start">はじめかた</a><a href="https://github.com/s11y/shp">GitHub</a></nav></div>
+  <div class="cols">
+   <div class="copy">
+    <h1><span>短縮URLとQRコードを、</span><span>自分の Cloudflare で</span></h1>
+    <p>長い URL を好きな文字の短いリンクにして、クリック数を確かめる。そのためのアプリを、自分のアカウントで公開できる OSS です。サーバーは要りません。</p>
+    <div class="go"><a href="#start">はじめかたを見る</a><a href="https://github.com/s11y/shp/tree/main/apps/shortkit">GitHub で見る</a></div>
+   </div>
+   <div class="phones">
+    <img src="../img/shortkit-phone-list.webp" width="560" height="1213" alt="リンクの一覧。名前、短縮URL、クリック数が並ぶ">
+    <img src="../img/shortkit-phone-qr.webp" width="560" height="1213" alt="短縮URLと、真ん中にロゴを入れたQRコード">
+    <img src="../img/shortkit-phone-clicks.webp" width="560" height="1213" alt="クリック数の折れ線グラフ">
+   </div>
+  </div>
+ </div>
+</header>
+
+<main>
+<section class="band" id="features">
+ <div class="in">
+  <h2>短くして、配って、確かめる</h2>
+  <p class="lead">リンクの作成も編集も、ブラウザの管理画面でできます。リンクを開く人はログインしません。</p>
+  <div class="show">
+   <article>
+    <div class="txt"><h3>好きな文字で短くする</h3><p><code>s.example.com/spring</code> のように、後ろの文字を自分で決められます。決めなければ、6 文字が自動で入ります。リンクに名前を付けて、一覧で見分けられます。</p></div>
+    <img src="../img/shortkit-list.webp" width="1600" height="1075" loading="lazy" alt="リンク一覧の画面。4 つのリンクの名前、短縮URL、元の URL、クリック数">
+   </article>
+   <article>
+    <div class="txt"><h3>QRコードを配ったあとで、行き先を変える</h3><p>短縮URLのQRコードを、画像でダウンロードできます。真ん中にロゴも入れられます。開くページをあとから変えても、同じ短縮URLとQRコードを使えるので、印刷物を作り直さずに済みます。</p></div>
+    <img src="../img/shortkit-qr.webp" width="1152" height="856" loading="lazy" alt="リンクの編集画面。ロゴ入りのQRコードと、開くページの URL を変える「リンク元」の欄">
+   </article>
+   <article>
+    <div class="txt"><h3>クリック数を日ごとに見る</h3><p>全部の回数と、過去 30 日の 1 日ごとの回数が分かります。検索エンジンなどのボットは、判別できたものを数えません。保存するのは 1 時間ごとの回数だけで、開いた人を見分ける情報は保存しません。</p></div>
+    <img src="../img/shortkit-clicks.webp" width="1152" height="550" loading="lazy" alt="クリック数の画面。合計と、過去 30 日の折れ線グラフ">
+   </article>
+  </div>
+  <p class="note">画面の店と数字は、撮影用に作った架空のものです。</p>
+ </div>
+</section>
+
+<section class="band gray">
+ <div class="in">
+  <h2>ほかにできること</h2>
+  <dl class="list">
+   <div><dt>短いドメイン</dt><dd>持っているドメインを短縮URLに付けられます。管理画面は別のアドレスのままにできます。</dd></div>
+   <div><dt>複数人で使う</dt><dd>メンバーを追加すると、それぞれが自分のリンクを作れます。管理者は全員のリンクを見て、編集や削除ができます。</dd></div>
+  </dl>
+ </div>
+</section>
+
+<section class="band">
+ <div class="in">
+  <h2>使う前に確かめたいこと</h2>
+  <div class="fit">
+   <div><h3>こんな方におすすめ</h3><ul><li>自分のドメインで短縮URLを配りたい</li><li>リンクとクリック数を自分のアカウントに置きたい</li><li>生成 AI に聞いたり頼んだりしながら、作業を進められる</li><li>コードを読んで、自分で直したい</li></ul></div>
+   <div><h3>ほかのサービスが合う場合</h3><ul><li>登録だけですぐ使いたい</li><li>クリックした人の地域や端末まで調べたい</li><li>更新や不具合の対応を任せたい</li></ul></div>
+  </div>
+ </div>
+</section>
+
+<section class="band start" id="start">
+ <div class="in">
+  <h2>はじめかた</h2>
+  <p class="lead">ドメインなしで、<code>workers.dev</code> のアドレスに公開する手順です。</p>
+  <h3>用意するもの</h3>
+  <ul class="need">
+   <li>Cloudflare アカウント。ダッシュボードで workers.dev のサブドメインを登録しておきます。サブドメインは短縮URLに入るので、人に見せてよい名前か確かめてください。</li>
+   <li>Workers の有料プラン（月 5 ドルから）を勧めます。無料プランでは CPU 時間の上限を超え、ログインに失敗することがあります。</li>
+   <li>Git、Node.js 26 以上、pnpm</li>
+  </ul>
+  <h3>公開までの手順</h3>
+  <ol class="steps">
+   <li><b>コードを手元に置く</b><div class="code"><pre><code>git clone https://github.com/s11y/shp.git
+cd shp
+pnpm install</code></pre></div></li>
+   <li><b>Cloudflare にログインする</b><div class="code"><pre><code>npx wrangler login</code></pre></div></li>
+   <li><b>土台を作る</b><p>データベースとログインの仕組みを、自分のアカウントに作ります。</p><div class="code"><pre><code>pnpm shp setup --workers-dev</code></pre></div></li>
+   <li><b>管理者を作る</b><p>最後に表示される <code>/_gateway/setup?token=…</code> の URL を開き、メールアドレスとパスワードを決めます。</p></li>
+   <li><b>shortkit を公開する</b><div class="code"><pre><code>pnpm --filter @shortkit/web build
+pnpm shp deploy apps/shortkit</code></pre></div><p><code>https://shortkit.&lt;サブドメイン&gt;.workers.dev/admin</code> が管理画面です。</p></li>
+   <li><b>短いドメインを付ける（任意）</b><p>ドメインの準備ができたら実行します。<code>s.example.com</code> は自分のホスト名に替えます。</p><div class="code"><pre><code>pnpm shp domain add shortkit s.example.com --public</code></pre></div><p>短縮URLを配ったあとで変えると、管理画面に出る短縮URLも変わります。配る前に付けておくことを勧めます。</p></li>
+  </ol>
+  <p class="lead">ドメインの準備は<a href="https://github.com/s11y/shp/blob/main/docs/domain.md">独自ドメインの手順書</a>、うまくいかないときの対処は<a href="https://github.com/s11y/shp/blob/main/docs/deploy.md">デプロイ手順書</a>にあります。</p>
+ </div>
+</section>
+
+<section class="band">
+ <div class="in">
+  <h2>よくある質問</h2>
+  <div class="faq">
+   <details><summary>ドメインは必要ですか</summary><p>無くても使えます。短縮URLは <code>https://shortkit.&lt;サブドメイン&gt;.workers.dev/spring</code> のような形になります。もっと短くしたいときは、短いドメインを用意してください。</p></details>
+   <details><summary>作ったリンクの文字は変えられますか</summary><p>変えられません。変えられるのは、開くページと名前です。別の文字にしたいときは、新しいリンクを作ります。</p></details>
+   <details><summary>shp と shortkit は何が違いますか</summary><p>shortkit は URL を短縮するアプリです。shp はそれを Cloudflare で動かす土台で、ログイン、アドレスの割り当て、デプロイ用のコマンドを受け持ちます。手順どおりに進めると両方が入ります。</p></details>
+   <details><summary>料金はかかりますか</summary><p>shortkit は無料で使えます。Cloudflare の利用料とドメインの料金は、自分に請求されます。</p></details>
+   <details><summary>公開する前に試せますか</summary><p>はい。Cloudflare に何も作らず、手元のパソコンで動かせます。手順は <a href="https://github.com/s11y/shp/tree/main/apps/shortkit#手元で動かす">shortkit の README</a> にあります。</p></details>
+   <details><summary>困ったときはどこに聞けますか</summary><p><a href="https://github.com/s11y/shp/issues">GitHub の Issues</a> に書いてください。個人で作っているため、返事に時間がかかることがあります。</p></details>
+  </div>
+ </div>
+</section>
+</main>
+
+<footer><div class="in"><span>shp（MIT ライセンス）</span><a href="../">リンクまとめの stagekit</a><a href="https://github.com/s11y/shp">GitHub</a><a href="https://github.com/s11y/shp/blob/main/docs/deploy.md">デプロイ手順書</a></div></footer>
+
+<script src="../lp.js"></script>
+</body>
+</html>

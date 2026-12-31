@@ -12,7 +12,7 @@
 
 どのアプリも、共通のゲートウェイの下で動きます。ログイン、メンバーと権限の管理、アプリごとの URL の割り当ては、ゲートウェイが受け持ちます。公開ページ、予約ページ、短縮URLを開く人はログインしません。
 
-stagekit の画面は [shp-app.com](https://shp-app.com/) で見られます。
+画面は紹介ページで見られます。[stagekit](https://shp-app.com/)、[shortkit](https://shp-app.com/shortkit/)
 
 ## 公開する
 
