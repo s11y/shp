@@ -18,8 +18,10 @@ const androidIntent: Opener = (url) => {
   return `intent://${url.slice(url.indexOf("://") + 3)}#Intent;scheme=${protocol.slice(0, -1)};action=android.intent.action.VIEW;category=android.intent.category.BROWSABLE;S.browser_fallback_url=${encodeURIComponent(url)};end`;
 };
 
+type App = "line" | "threads" | "instagram" | "facebook" | "x" | "tiktok";
+
 // First match wins. null: no reliable way out for a single link, so it opens as usual.
-const APPS: readonly { app: string; token: RegExp; ios: Opener | null; android: Opener | null }[] = [
+const APPS: readonly { app: App; token: RegExp; ios: Opener | null; android: Opener | null }[] = [
   { app: "line", token: /\bLine\/\d/, ios: lineExternal, android: lineExternal },
   { app: "threads", token: /\bBarcelona\b/, ios: null, android: androidIntent },
   { app: "instagram", token: /\bInstagram\b/, ios: instagramExternal, android: androidIntent },
@@ -28,9 +30,14 @@ const APPS: readonly { app: string; token: RegExp; ios: Opener | null; android: 
   { app: "tiktok", token: /musical_ly|BytedanceWebview|\btrill_/, ios: null, android: androidIntent },
 ];
 
+const findApp = (userAgent: string) => APPS.find((a) => a.token.test(userAgent));
+
+// The SNS app whose in-app browser this is, whether or not links can leave it.
+export const inAppBrowser = (userAgent: string): App | undefined => findApp(userAgent)?.app;
+
 function detect(userAgent: string) {
   const os = /iPhone|iPad|iPod/.test(userAgent) ? "ios" : /Android/.test(userAgent) ? "android" : null;
-  const found = APPS.find((a) => a.token.test(userAgent));
+  const found = findApp(userAgent);
   const open = os && found?.[os];
   return open ? { variant: `${found.app}-${os}`, open } : null;
 }

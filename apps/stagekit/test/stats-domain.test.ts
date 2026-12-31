@@ -3,8 +3,8 @@ import type { Section } from "../src/domain/section";
 import { ClickTarget, clickRows, epochHour, firstHour, summarize, type HourlyCount } from "../src/domain/stats";
 
 const at = (iso: string) => epochHour(Date.parse(iso));
-const view = (iso: string, count: number): HourlyCount => ({ hour: at(iso), kind: "view", target: "", count });
-const click = (iso: string, target: string, count: number): HourlyCount => ({ hour: at(iso), kind: "click", target, count });
+const view = (iso: string, count: number): HourlyCount => ({ hour: at(iso), kind: "view", target: "", source: "direct", device: "mobile", count });
+const click = (iso: string, target: string, count: number): HourlyCount => ({ hour: at(iso), kind: "click", target, source: "", device: "", count });
 
 describe("ClickTarget", () => {
   it.each(["link:link-1", "link:1", `link:${crypto.randomUUID()}`, "sns:x", "sns:line"])("%s を受け付ける", (target) => {
@@ -66,7 +66,7 @@ describe("summarize", () => {
     const { daily } = summarize([], { now, timeZone, days: 30 });
     const hour = firstHour(now, 30);
     // The hour before the query range must already be older than the oldest day.
-    expect(summarize([{ hour: hour - 1, kind: "view", target: "", count: 1 }], { now, timeZone, days: 30 }).views).toBe(0);
+    expect(summarize([{ hour: hour - 1, kind: "view", target: "", source: "direct", device: "mobile", count: 1 }], { now, timeZone, days: 30 }).views).toBe(0);
     expect(daily).toHaveLength(30);
   });
 });
