@@ -1,4 +1,4 @@
-import { Button, Card, Empty, ICONS, IconButton, PageHead, Row, RowMain, Rows } from "@shp/ui";
+import { Button, Card, EmptyState, ICONS, IconButton, PageHead, Row, RowMain, Rows } from "@shp/ui";
 import { ConfirmDialog } from "@shp/ui/confirm";
 import { Form } from "react-router";
 import { syncBookings } from "../../src/google-sync";
@@ -41,7 +41,9 @@ export default function Team({ loaderData: d }: Route.ComponentProps) {
       <PageHead title="全員の予定" />
       <p className="ui-hint">管理者だけに見える画面です。辞めた人の予約ページも、ここで受付を止められます。</p>
       <Card id="pages" title="予約ページ">
-        {d.pages.items.length === 0 ? <Empty>まだ誰も予約ページを作っていません。</Empty> : (
+        {d.pages.items.length === 0 ? (
+          <EmptyState icon={ICONS.calendar} title="予約ページはまだありません" hint="メンバーが予約ページを作ると、ここに並びます。" />
+        ) : (
           <Rows>
             {d.pages.items.map((p) => (
               <Row wrap key={p.id}>
@@ -63,8 +65,10 @@ export default function Team({ loaderData: d }: Route.ComponentProps) {
         )}
         <ListPager list="pages" at={d.pages} />
       </Card>
-      <Card id="bookings" title="これからの予定">
-        {d.bookings.items.length === 0 ? <Empty>決まった予定がここに並びます。</Empty> : (
+      <Card id="bookings" title="今後の予定">
+        {d.bookings.items.length === 0 ? (
+          <EmptyState icon={ICONS.clock} title="今後の予定はまだありません" hint="メンバーの予定が決まると、ここに並びます。" />
+        ) : (
           <Rows>
             {d.bookings.items.map((b) => (
               <Row wrap key={b.id}>

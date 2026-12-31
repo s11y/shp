@@ -1,4 +1,4 @@
-import { Button, Card, Empty, EmptyState, ErrorNote, ICONS, Icon, IconButton, Notice, PageHead, Row, RowMain, Rows, buttonClass } from "@shp/ui";
+import { Button, Card, EmptyState, ErrorNote, ICONS, Icon, IconButton, Notice, PageHead, Row, RowMain, Rows, buttonClass } from "@shp/ui";
 import { ConfirmDialog } from "@shp/ui/confirm";
 import { CopyIconButton } from "@shp/ui/copy";
 import { saved, useFlash } from "@shp/ui/flash";
@@ -102,8 +102,10 @@ export default function AdminHome({ loaderData: d }: Route.ComponentProps) {
         )}
         <ListPager list="polls" at={d.polls} />
       </Card>
-      <Card id="bookings" title="これからの予定">
-        {d.bookings.items.length === 0 ? <Empty>まだありません</Empty> : (
+      <Card id="bookings" title="今後の予定">
+        {d.bookings.items.length === 0 ? (
+          <EmptyState icon={ICONS.clock} title="今後の予定はまだありません" hint="予約が入るか、日程調整で日時を決めると、ここに並びます。" />
+        ) : (
           <Rows>
             {d.bookings.items.map((b) => (
               <Row key={b.id}>

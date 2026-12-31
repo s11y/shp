@@ -105,6 +105,7 @@
   .ui-empty { color: var(--ui-muted); font-size: 13px; line-height: 1.5; }
   .ui-empty-state { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 32px 16px; text-align: center; }
   .ui-empty-state-icon { display: grid; place-items: center; width: 48px; height: 48px; margin-bottom: 8px; border-radius: 999px; background: var(--ui-fill); color: var(--ui-soft); }
+  .ui-empty-state > .ui-hint { text-wrap: balance; word-break: auto-phrase; }
   .ui-empty-state > .ui-button { margin-top: 16px; }
   .ui-notice { padding: 12px; border: 1px solid var(--ui-line); border-radius: 8px; background: #fff; font-size: 13px; line-height: 1.5; }
   .ui-notice-error { border-color: var(--ui-bad-edge); background: var(--ui-bad-fill); color: var(--ui-bad); }
