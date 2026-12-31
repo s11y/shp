@@ -1,37 +1,51 @@
-import { Card, Empty, Page, PageHead } from "@shp/ui";
-import { DailyChart, shortDate } from "@shp/ui/line-chart";
-import { eq } from "drizzle-orm";
+import { buttonClass, Card, Empty, Icon, ICONS, Page, PageHead } from "@shp/ui";
+import { DailyChart, LineChart, shortDate } from "@shp/ui/line-chart";
 import { Link } from "react-router";
 import { requireOperator } from "../../src/auth/operator";
-import { createDb, getHomePage, getHourlyCounts } from "../../src/db/repo";
-import { studios } from "../../src/db/schema";
-import { clickRows, deviceRows, firstHour, sourceRows, summarize } from "../../src/domain/stats";
+import { createDb, getDailyCounts, getHomePage } from "../../src/db/repo";
+import { PERIODS, periodOf, type Period } from "../../src/domain/period";
+import { clickRows, deviceRows, monthly, sourceRows, summarize } from "../../src/domain/stats";
 import { snsLabel } from "../storefront/icons";
 import type { Route } from "./+types/admin.stats";
 
-const PERIODS = [7, 30] as const;
+const periodLabel = (period: Period) => (period === "all" ? "全期間" : period === 365 ? "1年" : `${period}日`);
 
 export async function loader({ request, context }: Route.LoaderArgs) {
   const env = context.cloudflare.env;
   const { studioId } = await requireOperator(request, env);
   const db = createDb(env.DB);
-  const days = new URL(request.url).searchParams.get("days") === "7" ? 7 : 30;
-  const now = Date.now();
-  const [[studio], page, rows] = await Promise.all([
-    db.select({ timeZone: studios.timezone }).from(studios).where(eq(studios.id, studioId)),
-    getHomePage(db, studioId),
-    getHourlyCounts(db, firstHour(now, days)),
-  ]);
-  const { daily, views, clicks, clicksByTarget, viewsBySource, viewsByDevice } = summarize(rows, { now, timeZone: studio!.timeZone, days });
+  const period = periodOf(request);
+  const [page, { days, rows }] = await Promise.all([getHomePage(db, studioId), getDailyCounts(db, studioId, period)]);
+  const { daily, views, clicks, clicksByTarget, viewsBySource, viewsByDevice } = summarize(days, rows);
   return {
-    days,
-    daily,
+    period,
+    // More days than this are too many to tell apart in the chart.
+    chart: daily.length > 365 ? { unit: "month" as const, months: monthly(daily) } : { unit: "day" as const, days: daily },
     views,
     clicks,
     sources: sourceRows(viewsBySource),
     devices: deviceRows(viewsByDevice),
     links: clickRows(clicksByTarget, page?.sections ?? [], snsLabel),
   };
+}
+
+function ViewsChart({ chart }: Pick<Route.ComponentProps["loaderData"], "chart">) {
+  // The chart shows its values only to a pointer. The list is for a screen reader.
+  if (chart.unit === "day") {
+    return (
+      <Card id="h-views" title="日ごとの閲覧数">
+        <DailyChart days={chart.days.map(({ date, views }) => ({ date, count: views }))} />
+        <ol className="ui-sr-only">{chart.days.map((day) => <li key={day.date}>{`${shortDate(day.date)} ${day.views.toLocaleString("ja-JP")}回`}</li>)}</ol>
+      </Card>
+    );
+  }
+  const months = chart.months.map(({ month, views }) => ({ label: month.split("-").map(Number).join("/"), value: views }));
+  return (
+    <Card id="h-views" title="月ごとの閲覧数">
+      <LineChart maxLabels={5} points={months.map((month, i) => (i === months.length - 1 ? { ...month, label: "今月" } : month))} />
+      <ol className="ui-sr-only">{months.map((month) => <li key={month.label}>{`${month.label} ${month.value.toLocaleString("ja-JP")}回`}</li>)}</ol>
+    </Card>
+  );
 }
 
 function Total({ label, value }: { label: string; value: number }) {
@@ -70,22 +84,28 @@ function CountTable({ name, unit, rows }: { name: string; unit: string; rows: { 
 }
 
 export default function AdminStats({ loaderData }: Route.ComponentProps) {
-  const { days, daily, views, clicks, sources, devices, links } = loaderData;
+  const { period, chart, views, clicks, sources, devices, links } = loaderData;
   return (
     <Page>
       <PageHead title="アクセス">
-        <nav aria-label="期間" className="flex gap-0.5 rounded-lg border border-edge bg-white p-0.5 text-[13px] font-semibold">
-          {PERIODS.map((period) => (
-            <Link
-              key={period}
-              to={`?days=${period}`}
-              aria-current={period === days ? "page" : undefined}
-              className={`ui-focus flex min-h-8 items-center rounded-md px-3.5 ${period === days ? "bg-ink text-white" : "text-soft hover:bg-ground"}`}
-            >
-              {period}日
-            </Link>
-          ))}
-        </nav>
+        <div className="flex flex-wrap items-center gap-2">
+          <nav aria-label="期間" className="flex gap-0.5 rounded-lg border border-edge bg-white p-0.5 text-[13px] font-semibold">
+            {PERIODS.map((option) => (
+              <Link
+                key={option}
+                to={`?days=${option}`}
+                aria-current={option === period ? "page" : undefined}
+                className={`ui-focus flex min-h-8 items-center rounded-md px-2 sm:px-3.5 ${option === period ? "bg-ink text-white" : "text-soft hover:bg-ground"}`}
+              >
+                {periodLabel(option)}
+              </Link>
+            ))}
+          </nav>
+          <a className={buttonClass()} href={`/admin/stats.csv?days=${period}`} download>
+            <Icon d={ICONS.download} />
+            CSV
+          </a>
+        </div>
       </PageHead>
 
       <dl className="m-0 grid grid-cols-2 gap-4">
@@ -93,11 +113,7 @@ export default function AdminStats({ loaderData }: Route.ComponentProps) {
         <Total label="クリック数" value={clicks} />
       </dl>
 
-      <Card id="h-daily" title="日ごとの閲覧数">
-        <DailyChart days={daily.map(({ date, views }) => ({ date, count: views }))} />
-        {/* The chart shows its values only to a pointer. This is for a screen reader. */}
-        <ol className="ui-sr-only">{daily.map((day) => <li key={day.date}>{`${shortDate(day.date)} ${day.views.toLocaleString("ja-JP")}回`}</li>)}</ol>
-      </Card>
+      <ViewsChart key={period} chart={chart} />
 
       <Card
         id="h-sources"

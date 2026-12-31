@@ -1,10 +1,9 @@
 import { describe, expect, it } from "vitest";
 import type { Section } from "../src/domain/section";
-import { ClickTarget, clickRows, epochHour, firstHour, summarize, type HourlyCount } from "../src/domain/stats";
-
-const at = (iso: string) => epochHour(Date.parse(iso));
-const view = (iso: string, count: number): HourlyCount => ({ hour: at(iso), kind: "view", target: "", source: "direct", device: "mobile", count });
-const click = (iso: string, target: string, count: number): HourlyCount => ({ hour: at(iso), kind: "click", target, source: "", device: "", count });
+import { toCsv } from "../src/domain/csv";
+import { epochHour } from "../src/domain/hour";
+import { localDays } from "../src/domain/period";
+import { ClickTarget, clickRows, monthly } from "../src/domain/stats";
 
 describe("ClickTarget", () => {
   it.each(["link:link-1", "link:1", `link:${crypto.randomUUID()}`, "sns:x", "sns:line"])("%s を受け付ける", (target) => {
@@ -19,55 +18,58 @@ describe("ClickTarget", () => {
   );
 });
 
-describe("summarize", () => {
+describe("localDays", () => {
+  const at = (iso: string) => epochHour(Date.parse(iso));
   // 2026-12-26 12:00 in Tokyo.
   const now = Date.parse("2026-12-26T03:00:00Z");
 
   it("スタジオの時刻で日を区切る", () => {
-    const rows = [
-      view("2026-12-25T14:00:00Z", 1), // 23:00 on the 25th in Tokyo
-      view("2026-12-25T15:00:00Z", 2), // 00:00 on the 26th
-    ];
-    const tokyo = summarize(rows, { now, timeZone: "Asia/Tokyo", days: 2 });
-    expect(tokyo.daily).toEqual([
-      { date: "2026-12-25", views: 1 },
-      { date: "2026-12-26", views: 2 },
-    ]);
-    const utc = summarize(rows, { now, timeZone: "UTC", days: 2 });
-    expect(utc.daily).toEqual([
-      { date: "2026-12-25", views: 3 },
-      { date: "2026-12-26", views: 0 },
+    expect(localDays(7, { now, timeZone: "Asia/Tokyo", oldestHour: null }).slice(-2)).toEqual([
+      { date: "2026-12-25", start: at("2026-12-24T15:00:00Z"), end: at("2026-12-25T15:00:00Z") },
+      { date: "2026-12-26", start: at("2026-12-25T15:00:00Z"), end: at("2026-12-26T15:00:00Z") },
     ]);
   });
 
-  it("0 件の日も並べ、期間より前の分は数えない", () => {
-    const rows = [
-      view("2026-12-19T14:00:00Z", 100), // the 19th: one day too old
-      view("2026-12-19T15:00:00Z", 4), // the 20th: the oldest day
-      click("2026-12-19T14:00:00Z", "link:a", 100),
-      click("2026-12-21T00:00:00Z", "link:a", 2),
-      click("2026-12-26T00:00:00Z", "link:a", 3),
-      click("2026-12-26T00:00:00Z", "sns:x", 1),
-    ];
-    const summary = summarize(rows, { now, timeZone: "Asia/Tokyo", days: 7 });
-    expect(summary.daily.map((d) => d.date)).toEqual([20, 21, 22, 23, 24, 25, 26].map((d) => `2026-12-${d}`));
-    expect(summary.daily.map((d) => d.views)).toEqual([4, 0, 0, 0, 0, 0, 0]);
-    expect(summary.views).toBe(4);
-    expect(summary.clicks).toBe(6);
-    expect(Object.fromEntries(summary.clicksByTarget)).toEqual({ "link:a": 5, "sns:x": 1 });
+  it("夏時間の切り替わりは 23 時間と 25 時間の日になり、日は抜けない", () => {
+    const days = localDays(365, { now, timeZone: "America/New_York", oldestHour: null });
+    const hours = Object.fromEntries(days.map((day) => [day.date, day.end - day.start]));
+    expect(days).toHaveLength(365);
+    expect(hours["2026-03-08"]).toBe(23);
+    expect(hours["2026-11-01"]).toBe(25);
+    expect(Object.values(hours).filter((n) => n !== 24)).toHaveLength(2);
   });
 
-  it("夏時間の切り替わりでも日が抜けたり重なったりしない", () => {
-    const summary = summarize([], { now: Date.parse("2026-03-09T04:30:00Z"), timeZone: "America/New_York", days: 3 });
-    expect(summary.daily.map((d) => d.date)).toEqual(["2026-03-07", "2026-03-08", "2026-03-09"]);
+  it.each(["Pacific/Kiritimati", "Etc/GMT+12", "Asia/Kolkata", "Africa/Cairo", "Asia/Tokyo"])("%s でも、日は隙間なく今まで続く", (timeZone) => {
+    const days = localDays(365, { now, timeZone, oldestHour: null });
+    expect(days).toHaveLength(365);
+    expect(new Set(days.map((day) => day.date)).size).toBe(365);
+    expect(days.slice(1).every((day, i) => day.start === days[i]!.end)).toBe(true);
+    expect(days.at(-1)!.start).toBeLessThanOrEqual(epochHour(now));
+    expect(days.at(-1)!.end).toBeGreaterThan(epochHour(now));
   });
 
-  it.each(["Pacific/Kiritimati", "Etc/GMT+12", "Asia/Tokyo"])("%s の最古の日の最初の時間も firstHour 以降にある", (timeZone) => {
-    const { daily } = summarize([], { now, timeZone, days: 30 });
-    const hour = firstHour(now, 30);
-    // The hour before the query range must already be older than the oldest day.
-    expect(summarize([{ hour: hour - 1, kind: "view", target: "", source: "direct", device: "mobile", count: 1 }], { now, timeZone, days: 30 }).views).toBe(0);
-    expect(daily).toHaveLength(30);
+  it("全期間は最初の記録の日から始まり、記録が浅いか無いときは 7 日分になる", () => {
+    const all = (oldestHour: number | null) => localDays("all", { now, timeZone: "Asia/Tokyo", oldestHour });
+    expect(all(at("2024-02-28T15:00:00Z"))[0]!.date).toBe("2024-02-29");
+    expect(all(at("2026-12-25T00:00:00Z")).map((day) => day.date)).toHaveLength(7);
+    expect(all(null)).toHaveLength(7);
+  });
+});
+
+describe("monthly", () => {
+  it("月ごとに足し、閲覧のない月も残す", () => {
+    const daily = [["2025-12-30", 1], ["2025-12-31", 2], ["2026-01-01", 0], ["2026-02-01", 5]].map(([date, views]) => ({ date: String(date), views: Number(views) }));
+    expect(monthly(daily)).toEqual([
+      { month: "2025-12", views: 3 },
+      { month: "2026-01", views: 0 },
+      { month: "2026-02", views: 5 },
+    ]);
+  });
+});
+
+describe("toCsv", () => {
+  it("区切り文字を含む値を囲み、数式になる文字列は文字として渡す", () => {
+    expect(toCsv([["a,b", 'say "hi"', "1\n2"], ["=HYPERLINK(1)", "+1", "@x", "-1", -1]])).toBe('\uFEFF"a,b","say ""hi""","1\n2"\r\n\'=HYPERLINK(1),\'+1,\'@x,\'-1,-1\r\n');
   });
 });
 

@@ -12,17 +12,9 @@ export type ClickTarget = z.infer<typeof ClickTarget>;
 
 export type Hit = ({ kind: "view" } & Visit) | { kind: "click"; target: ClickTarget };
 
-// One stored counter: the hits of one kind, target, source and device in one UTC hour.
+// The hits of one kind, target, source and device in one local day.
 // "" is a click, or a view from before stagekit recorded where views come from.
-export type HourlyCount = { hour: number; kind: Hit["kind"]; target: string; source: Source | ""; device: Device | ""; count: number };
-
-const HOUR_MS = 3_600_000;
-const DAY_MS = 24 * HOUR_MS;
-
-export const epochHour = (ms: number) => Math.floor(ms / HOUR_MS);
-
-// The earliest hour that can fall in the last `days` local days, in any time zone.
-export const firstHour = (now: number, days: number) => epochHour(now - (days + 1) * DAY_MS);
+export type DailyCount = { date: string; kind: Hit["kind"]; target: string; source: Source | ""; device: Device | ""; count: number };
 
 export type StatsSummary = {
   // Every local day of the period, oldest first, as YYYY-MM-DD.
@@ -36,37 +28,16 @@ export type StatsSummary = {
 
 const add = <K>(counts: Map<K, number>, key: K, count: number) => counts.set(key, (counts.get(key) ?? 0) + count);
 
-// An hour belongs to the local day it starts in. That is exact for time zones on whole hours.
-export function summarize(rows: HourlyCount[], { now, timeZone, days }: { now: number; timeZone: string; days: number }): StatsSummary {
-  const format = new Intl.DateTimeFormat("en-US", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" });
-  const toLocalDate = (ms: number) => {
-    const parts = Object.fromEntries(format.formatToParts(ms).map((p) => [p.type, p.value]));
-    return `${parts.year}-${parts.month}-${parts.day}`;
-  };
-  // Formatting is slow, and an hour has a row for every link, source and device in it.
-  const dates = new Map<number, string>();
-  const dateOfHour = (hour: number) => {
-    const date = dates.get(hour) ?? toLocalDate(hour * HOUR_MS);
-    dates.set(hour, date);
-    return date;
-  };
-
-  // Calendar arithmetic on the date itself, so a 23 or 25 hour day does not skip or repeat one.
-  const today = Date.parse(toLocalDate(now));
-  const viewsByDate = new Map<string, number>();
-  for (let i = days - 1; i >= 0; i--) viewsByDate.set(new Date(today - i * DAY_MS).toISOString().slice(0, 10), 0);
-
+export function summarize(days: readonly { date: string }[], rows: readonly DailyCount[]): StatsSummary {
+  const viewsByDate = new Map(days.map(({ date }) => [date, 0]));
   const clicksByTarget: StatsSummary["clicksByTarget"] = new Map();
   const viewsBySource: StatsSummary["viewsBySource"] = new Map();
   const viewsByDevice: StatsSummary["viewsByDevice"] = new Map();
   let views = 0;
   let clicks = 0;
   for (const row of rows) {
-    const date = dateOfHour(row.hour);
-    const soFar = viewsByDate.get(date);
-    if (soFar === undefined) continue;
     if (row.kind === "view") {
-      viewsByDate.set(date, soFar + row.count);
+      add(viewsByDate, row.date, row.count);
       views += row.count;
       add(viewsBySource, row.source, row.count);
       add(viewsByDevice, row.device, row.count);
@@ -76,6 +47,13 @@ export function summarize(rows: HourlyCount[], { now, timeZone, days }: { now: n
     }
   }
   return { daily: [...viewsByDate].map(([date, count]) => ({ date, views: count })), views, clicks, clicksByTarget, viewsBySource, viewsByDevice };
+}
+
+// The views of each month that has one of the days, as YYYY-MM.
+export function monthly(daily: StatsSummary["daily"]): { month: string; views: number }[] {
+  const months = new Map<string, number>();
+  for (const { date, views } of daily) add(months, date.slice(0, 7), views);
+  return [...months].map(([month, views]) => ({ month, views }));
 }
 
 export type ClickRow = { target: string; label: string; clicks: number };
@@ -99,9 +77,8 @@ function clickLabels(block: Block): [id: string, label: string][] {
   }
 }
 
-// One row per link and SNS service now on the page, in page order. Clicks on anything no longer there
-// add up in one last row, which only exists when there are some.
-export function clickRows(clicksByTarget: ReadonlyMap<string, number>, sections: Section[], snsName: (platform: SnsPlatform) => string): ClickRow[] {
+// What the stats call each link and SNS service now on the page, by click target, in page order.
+function targetLabels(sections: Section[], snsName: (platform: SnsPlatform) => string): Map<string, string> {
   const labels = new Map<string, string>();
   for (const section of sections) {
     if (section.type === "blocks") {
@@ -110,9 +87,18 @@ export function clickRows(clicksByTarget: ReadonlyMap<string, number>, sections:
     // Two accounts on one service share a target, and so a row.
     if (section.type === "sns") for (const { platform } of section.accounts) labels.set(`sns:${platform}`, snsName(platform));
   }
+  return labels;
+}
+
+const DELETED_LINK = "削除したリンク";
+
+// One row per link and SNS service now on the page, in page order. Clicks on anything no longer there
+// add up in one last row, which only exists when there are some.
+export function clickRows(clicksByTarget: ReadonlyMap<string, number>, sections: Section[], snsName: (platform: SnsPlatform) => string): ClickRow[] {
+  const labels = targetLabels(sections, snsName);
   const rows = [...labels].map(([target, label]) => ({ target, label, clicks: clicksByTarget.get(target) ?? 0 }));
   const deleted = [...clicksByTarget].reduce((sum, [target, count]) => (labels.has(target) ? sum : sum + count), 0);
-  return deleted > 0 ? [...rows, { target: "", label: "削除したリンク", clicks: deleted }] : rows;
+  return deleted > 0 ? [...rows, { target: "", label: DELETED_LINK, clicks: deleted }] : rows;
 }
 
 const SOURCE_LABELS: Record<Source, string> = {
@@ -131,11 +117,31 @@ const SOURCE_LABELS: Record<Source, string> = {
 };
 const DEVICE_LABELS: Record<Device, string> = { mobile: "スマートフォン", tablet: "タブレット", desktop: "パソコン" };
 
+const BEFORE_RECORDING = "記録を始める前";
+
 // One row per name that has views, most first. Views from before the recording started go last.
 function viewRows<K extends string>(views: ReadonlyMap<K | "", number>, names: readonly K[], labels: Record<K, string>): { key: string; label: string; count: number }[] {
   const rows = names.map((key) => ({ key, label: labels[key], count: views.get(key) ?? 0 })).sort((a, b) => b.count - a.count);
-  return [...rows, { key: "", label: "記録を始める前", count: views.get("") ?? 0 }].filter((row) => row.count > 0);
+  return [...rows, { key: "", label: BEFORE_RECORDING, count: views.get("") ?? 0 }].filter((row) => row.count > 0);
 }
 
 export const sourceRows = (views: StatsSummary["viewsBySource"]) => viewRows(views, SOURCES, SOURCE_LABELS);
 export const deviceRows = (views: StatsSummary["viewsByDevice"]) => viewRows(views, DEVICES, DEVICE_LABELS);
+
+// The counts of the period with a heading row, for a spreadsheet. Every row is one count, so any column can be summed by.
+export function csvRows(rows: readonly DailyCount[], sections: Section[], snsName: (platform: SnsPlatform) => string): (string | number)[][] {
+  const labels = targetLabels(sections, snsName);
+  const deletedByDate = new Map<string, number>();
+  const table: (string | number)[][] = [];
+  for (const { date, kind, target, source, device, count } of rows) {
+    if (kind === "view") {
+      table.push([date, "閲覧", "", source ? SOURCE_LABELS[source] : BEFORE_RECORDING, device ? DEVICE_LABELS[device] : BEFORE_RECORDING, count]);
+    } else {
+      const label = labels.get(target);
+      if (label === undefined) add(deletedByDate, date, count);
+      else table.push([date, "クリック", label, "", "", count]);
+    }
+  }
+  for (const [date, count] of deletedByDate) table.push([date, "クリック", DELETED_LINK, "", "", count]);
+  return [["日付", "種類", "リンク", "流入元", "端末", "件数"], ...table.sort(([a], [b]) => (a! < b! ? -1 : a! > b! ? 1 : 0))];
+}

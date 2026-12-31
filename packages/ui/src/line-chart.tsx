@@ -10,8 +10,8 @@ export function axisTicks(max: number): number[] {
 }
 
 // One series over consecutive days, oldest first. It shows values only on hover or tap,
-// so the screen that uses it must also list them as text.
-export function LineChart({ points }: { points: { label: string; value: number }[] }) {
+// so the screen that uses it must also list them as text. `maxLabels` is how many labels fit on a phone.
+export function LineChart({ points, maxLabels = 7 }: { points: { label: string; value: number }[]; maxLabels?: number }) {
   const [active, setActive] = useState<number | null>(null);
   const ticks = axisTicks(Math.max(...points.map((p) => p.value)));
   const top = ticks.at(-1)!;
@@ -21,7 +21,7 @@ export function LineChart({ points }: { points: { label: string; value: number }
   const y = (value: number) => 100 - (value / top) * 100;
   const line = points.map((p, i) => `${x(i)},${y(p.value)}`).join(" ");
   // Counted back from the last point, so that it always has a label.
-  const labelEvery = Math.ceil(points.length / 7);
+  const labelEvery = Math.ceil(points.length / maxLabels);
   const marked = active ?? last;
 
   const select = (event: PointerEvent<HTMLDivElement>) => {
