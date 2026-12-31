@@ -86,7 +86,7 @@ export function ColorField({ label, name, color, defaultColor, warning, errors, 
           {color === undefined ? null : (
             <Button
               variant="text"
-              aria-label={`${name} 標準に戻す`}
+              aria-label={`${name} 初期状態に戻す`}
               onClick={() => {
                 onChange(undefined);
                 // This button goes away with the color.
@@ -94,7 +94,7 @@ export function ColorField({ label, name, color, defaultColor, warning, errors, 
               }}
               className="ui-color-reset"
             >
-              標準に戻す
+              初期状態に戻す
             </Button>
           )}
         </ColorPanel>

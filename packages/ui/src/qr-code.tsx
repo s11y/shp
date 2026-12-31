@@ -4,13 +4,18 @@ import { ColorField } from "./color-field.tsx";
 import { CopyIconButton } from "./copy.tsx";
 import { Button, Card, ErrorNote, FieldError, IconButton, ICONS, TextField } from "./index.tsx";
 
+/** Measured in squares of the code. */
+type Area = { x: number; y: number; width: number; height: number };
+
 type QrCodeProps = {
   /** The width and height of `path`, blank edge included. */
   size: number;
   /** The dark squares, one unit each. */
   path: string;
-  /** The square in the middle that may be covered. What is put there is round. Scanners must be able to do without it. */
-  logoArea: { at: number; size: number };
+  /** The part in the middle that a logo may cover, a square. Scanners must be able to do without it, and without `textArea`. */
+  logoArea: Area;
+  /** The part in the middle that text may cover. */
+  textArea: Area;
   /** What the code opens, for a screen reader. */
   label: string;
   /** The downloaded file's name, without `.png`. */
@@ -23,14 +28,15 @@ type Middle =
   | { kind: "text"; text: string }
   | { kind: "image"; canvas: HTMLCanvasElement; url: string };
 
-type Design = { dots: string; background: string; middle: Middle; caption: string; captionColor: string };
-/** A picture laid over the code, placed in squares of the code. */
-type Overlay = { canvas: HTMLCanvasElement; x: number; y: number; width: number; height: number };
+type Code = Pick<QrCodeProps, "size" | "path" | "logoArea" | "textArea">;
+type Design = { dots: string; background: string; middle: Middle; textColor: string; caption: string; captionColor: string };
+/** A picture laid over the code. */
+type Overlay = Area & { canvas: HTMLCanvasElement };
 
 const BLACK = "#000000";
 const WHITE = "#ffffff";
 const PIXELS = 512;
-/** The edge around what is in the middle, in squares of the code. */
+/** The edge around a logo or a letter in the middle, in squares of the code. */
 const EDGE = 0.5;
 /** The height of the strip under the code that the caption is in, and of its letters, in squares of the code. */
 const CAPTION = { strip: 6, letters: 4 };
@@ -83,51 +89,62 @@ const font = (pixels: number, weight: number) => `${weight} ${pixels}px "Noto Sa
 // The web font comes in parts, loaded as they are used. If one cannot be, the fallback is drawn.
 const loadFont = (text: string, weight: number) => document.fonts.load(font(100, weight), text).catch(() => {});
 
-/** Draws around the middle of a disc `size` wide, as large as fits in it. */
-async function middlePainter(middle: Middle, color: string): Promise<((context: CanvasRenderingContext2D, size: number) => void) | null> {
-  switch (middle.kind) {
-    case "none":
-      return null;
-    case "brand": {
-      const badge = await loadImage(middle.url);
-      return (context, size) => context.drawImage(badge, -size / 2, -size / 2, size, size);
-    }
-    case "image":
-      return (context, size) => {
-        const scale = size / Math.hypot(middle.canvas.width, middle.canvas.height);
-        const [width, height] = [middle.canvas.width * scale, middle.canvas.height * scale];
-        context.drawImage(middle.canvas, -width / 2, -height / 2, width, height);
-      };
-    case "text": {
-      const [first, ...rest] = middle.text.trim().split(/\s+/) as [string, ...string[]];
-      if (!first) return null;
-      const lines = rest.length ? [first, rest.join(" ")] : [first];
-      await loadFont(middle.text, 700);
-      return (context, size) => {
-        context.font = font(100, 700);
-        const widest = Math.max(...lines.map((line) => context.measureText(line).width));
-        const pixels = (100 * size) / Math.hypot(widest, 100 * LINE_HEIGHT * lines.length);
-        context.font = font(pixels, 700);
-        context.fillStyle = color;
-        context.textAlign = "center";
-        context.textBaseline = "middle";
-        lines.forEach((line, i) => context.fillText(line, 0, (i - (lines.length - 1) / 2) * pixels * LINE_HEIGHT));
-      };
-    }
-  }
-}
-
-async function drawMiddle({ middle, dots, background }: Design, { at, size }: QrCodeProps["logoArea"]): Promise<Overlay | null> {
-  const draw = await middlePainter(middle, dots);
-  if (!draw) return null;
+/** A round plate in the background's colour, with a picture on it. `across` is the part of the picture that fills the width of the plate. */
+function onPlate(picture: HTMLImageElement | HTMLCanvasElement, across: number, { background }: Design, area: Area): Overlay {
   const canvas = paint(PIXELS, PIXELS, (context) => {
     context.translate(PIXELS / 2, PIXELS / 2);
     context.fillStyle = background;
     context.arc(0, 0, PIXELS / 2, 0, 2 * Math.PI);
     context.fill();
-    draw(context, PIXELS * (1 - (2 * EDGE) / size));
+    const scale = (PIXELS * (1 - (2 * EDGE) / area.width)) / across;
+    context.scale(scale, scale);
+    context.drawImage(picture, -picture.width / 2, -picture.height / 2);
   });
-  return { canvas, x: at, y: at, width: size, height: size };
+  return { ...area, canvas };
+}
+
+/** As large as fits, with an edge in the background's colour around the letters. */
+async function drawText(text: string, { textColor, background }: Design, area: Area): Promise<Overlay | null> {
+  const [first, ...rest] = text.trim().split(/\s+/) as [string, ...string[]];
+  if (!first) return null;
+  const lines = rest.length ? [first, rest.join(" ")] : [first];
+  await loadFont(text, 700);
+  const scale = (2 * PIXELS) / area.width;
+  const canvas = paint(area.width * scale, area.height * scale, (context) => {
+    context.font = font(100, 700);
+    const measured = lines.map((line) => context.measureText(line));
+    const top = measured[0]!.actualBoundingBoxAscent;
+    const height = top + 100 * LINE_HEIGHT * (lines.length - 1) + measured.at(-1)!.actualBoundingBoxDescent;
+    const fit = Math.min((area.width - 2 * EDGE) / Math.max(...measured.map((line) => line.width)), (area.height - 2 * EDGE) / height) * scale;
+    context.translate((area.width * scale) / 2, (area.height * scale) / 2);
+    context.font = font(100 * fit, 700);
+    context.textAlign = "center";
+    context.lineJoin = "round";
+    context.lineWidth = 2 * EDGE * scale;
+    context.strokeStyle = background;
+    context.fillStyle = textColor;
+    const at = (line: number) => (top - height / 2 + 100 * LINE_HEIGHT * line) * fit;
+    lines.forEach((line, i) => context.strokeText(line, 0, at(i)));
+    lines.forEach((line, i) => context.fillText(line, 0, at(i)));
+  });
+  return { ...area, canvas };
+}
+
+async function drawMiddle(design: Design, { logoArea, textArea }: Code): Promise<Overlay | null> {
+  const { middle } = design;
+  switch (middle.kind) {
+    case "none":
+      return null;
+    case "text":
+      return drawText(middle.text, design, textArea);
+    case "image":
+      // Its corners reach the edge of the plate.
+      return onPlate(middle.canvas, Math.hypot(middle.canvas.width, middle.canvas.height), design, logoArea);
+    case "brand": {
+      const badge = await loadImage(middle.url);
+      return onPlate(badge, badge.naturalWidth, design, logoArea);
+    }
+  }
 }
 
 const stripHeight = ({ caption }: Design) => (caption.trim() ? CAPTION.strip : 0);
@@ -150,13 +167,14 @@ async function drawCaption(design: Design, size: number): Promise<Overlay | null
   return { canvas, x: 0, y: size, width: size, height: CAPTION.strip };
 }
 
-async function drawOverlays(design: Design, { size, logoArea }: Pick<QrCodeProps, "size" | "logoArea">) {
-  const drawn = await Promise.all([drawMiddle(design, logoArea), drawCaption(design, size)]);
+async function drawOverlays(design: Design, code: Code) {
+  const drawn = await Promise.all([drawMiddle(design, code), drawCaption(design, code.size)]);
   return drawn.filter((overlay) => overlay !== null);
 }
 
-async function png(design: Design, { size, path, logoArea }: Pick<QrCodeProps, "size" | "path" | "logoArea">): Promise<Blob> {
-  const overlays = await drawOverlays(design, { size, logoArea });
+async function png(design: Design, code: Code): Promise<Blob> {
+  const { size, path } = code;
+  const overlays = await drawOverlays(design, code);
   // A whole number of pixels per square keeps the edges sharp. About 1000px is enough to print.
   const scale = Math.ceil(1000 / size);
   const canvas = paint(size * scale, (size + stripHeight(design)) * scale, (context) => {
@@ -172,8 +190,8 @@ async function png(design: Design, { size, path, logoArea }: Pick<QrCodeProps, "
 
 /** A card with a QR code to copy or download as an image, and settings for its colours, what goes in the middle and the text below. A picked image never leaves the browser. */
 export function QrCode({ label, fileName, ...code }: QrCodeProps) {
-  const { size, path, logoArea } = code;
-  const [design, setDesign] = useState<Design>({ dots: BLACK, background: WHITE, middle: { kind: "none" }, caption: "", captionColor: BLACK });
+  const { size, path } = code;
+  const [design, setDesign] = useState<Design>({ dots: BLACK, background: WHITE, middle: { kind: "none" }, textColor: BLACK, caption: "", captionColor: BLACK });
   const [preview, setPreview] = useState<(Omit<Overlay, "canvas"> & { url: string })[]>([]);
   const [imageFailed, setImageFailed] = useState(false);
   const [saveFailed, setSaveFailed] = useState(false);
@@ -184,13 +202,14 @@ export function QrCode({ label, fileName, ...code }: QrCodeProps) {
 
   useEffect(() => {
     let stale = false;
-    drawOverlays(design, { size, logoArea: { at: logoArea.at, size: logoArea.size } }).then((drawn) => {
+    drawOverlays(design, code).then((drawn) => {
       if (!stale) setPreview(drawn.map(({ canvas, ...place }) => ({ ...place, url: canvas.toDataURL() })));
     });
     return () => {
       stale = true;
     };
-  }, [design, size, logoArea.at, logoArea.size]);
+    // The path tells one code from another.
+  }, [design, path]);
 
   const choose = (next: Middle) => {
     change({ middle: next });
@@ -222,7 +241,7 @@ export function QrCode({ label, fileName, ...code }: QrCodeProps) {
     }
   };
 
-  const colorField = (key: "dots" | "background" | "captionColor", name: string, defaultColor: string, warning?: string) => (
+  const colorField = (key: "dots" | "background" | "textColor" | "captionColor", name: string, defaultColor: string, warning?: string) => (
     <ColorField label={name} name={name} color={design[key] === defaultColor ? undefined : design[key]} defaultColor={defaultColor} warning={warning} onChange={(color) => change({ [key]: color ?? defaultColor })} />
   );
   const tile = (name: string, pressed: boolean, onClick: () => void, face: ReactNode) => (
@@ -261,7 +280,10 @@ export function QrCode({ label, fileName, ...code }: QrCodeProps) {
             <FieldError errors={imageFailed ? ["この画像は読み込めませんでした。PNG や JPEG の画像を選んでください"] : undefined} />
           </div>
           {middle.kind === "text" && (
-            <TextField id={`${id}-text`} name="qr-text" label="真ん中の文字" hint="8文字まで。空白を入れると改行します" maxLength={8} value={middle.text} onChange={(event) => choose({ kind: "text", text: event.target.value })} />
+            <>
+              <TextField id={`${id}-text`} name="qr-text" label="真ん中の文字" hint="8文字まで。空白を入れると改行します" placeholder="例：SALE" maxLength={8} value={middle.text} onChange={(event) => choose({ kind: "text", text: event.target.value })} />
+              {colorField("textColor", "真ん中の文字の色", BLACK)}
+            </>
           )}
           <TextField id={`${id}-caption`} name="qr-caption" label="キャプション（任意）" hint="QRコードの下に入ります" placeholder="例：SNS用" maxLength={20} value={caption} onChange={(event) => change({ caption: event.target.value })} />
           {caption.trim() && colorField("captionColor", "キャプションの色", BLACK)}
