@@ -15,6 +15,7 @@ export const LINK_ICONS = [
   "discord",
   "spotify",
   "note",
+  "github",
   "web",
   "shop",
   "ticket",
