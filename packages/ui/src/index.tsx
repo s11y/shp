@@ -191,11 +191,10 @@ export const PageHead = ({ title, children }: { title: ReactNode; children?: Rea
 export const Empty = ({ children }: { children: ReactNode }) => <p className="ui-empty">{children}</p>;
 
 /** In place of the list a screen is for, while it has nothing in it. `action` adds the first item. */
-export const EmptyState = ({ icon, title, action, children }: { icon: string; title: string; action: ReactNode; children: ReactNode }) => (
+export const EmptyState = ({ icon, title, action }: { icon: string; title: string; action: ReactNode }) => (
   <div className="ui-empty-state">
     <span className="ui-empty-state-icon"><Icon d={icon} /></span>
     <p className="ui-row-title">{title}</p>
-    <Empty>{children}</Empty>
     {action}
   </div>
 );

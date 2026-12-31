@@ -28,9 +28,7 @@ export default function AdminHome({ loaderData: { links, page, pages, host, orig
             icon={ICONS.link}
             title="リンクはまだありません"
             action={<Link to="/admin/new" className={buttonClass("primary")}><Icon d={ICONS.plus} />短縮URLを作成</Link>}
-          >
-            短縮URLを作ると、ここに並びます。
-          </EmptyState>
+          />
         ) : (
           <Rows>
             {links.map((link) => (
