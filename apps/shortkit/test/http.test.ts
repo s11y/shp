@@ -1,8 +1,8 @@
 import { PUBLIC_HOST_HEADER } from "@shp/app-sdk";
 import { env } from "cloudflare:workers";
-import jsQR from "jsqr";
 import { beforeEach, expect, it } from "vitest";
 import { as, base, clearDatabase, createLink, expectClicks, get, linkPage, post } from "./helpers";
+import { scanCode } from "./scan";
 
 beforeEach(async () => {
   await clearDatabase();
@@ -206,14 +206,7 @@ it("shows a QR code that opens the short link, on the public host when there is 
   const scan = async (headers: HeadersInit) => {
     const html = await (await get(`/admin/links/${slug}`, headers)).text();
     const [, size, path] = html.match(/のQRコード" viewBox="0 0 (\d+) \d+"[^>]*><path d="([^"]+)"/)!;
-    const width = Number(size) * 4;
-    const pixels = new Uint8ClampedArray(width * width * 4).fill(255);
-    for (const [, x, y, length] of path!.matchAll(/M(\d+) (\d+)h(\d+)/g)) {
-      for (let row = Number(y) * 4; row < Number(y) * 4 + 4; row++) {
-        for (let column = Number(x) * 4; column < (Number(x) + Number(length)) * 4; column++) pixels.fill(0, (row * width + column) * 4, (row * width + column) * 4 + 3);
-      }
-    }
-    return jsQR(pixels, width, width)?.data;
+    return scanCode({ size: Number(size), path: path! });
   };
   const alice = await as("alice");
   expect(await scan(alice)).toBe(`${base}/${slug}`);
