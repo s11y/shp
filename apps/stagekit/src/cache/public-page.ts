@@ -11,18 +11,24 @@ function cacheKey(url: string, variant: string): Request {
   return new Request(new URL(variant ? `/?inapp=${variant}` : "/", url).href);
 }
 
+// Names the build that rendered a copy. The files its HTML points to are gone once another build is deployed.
+const BUILD_HEADER = "X-Build";
+
 export async function servePublicPage(
   request: Request,
   ctx: { waitUntil(promise: Promise<unknown>): void },
+  build: string,
   render: () => Promise<Response>,
 ): Promise<Response> {
   const cache = edgeCache();
   const key = cacheKey(request.url, cacheVariant(request.headers.get("user-agent") ?? ""));
   const hit = await cache.match(key);
-  if (hit) return browserRevalidates(hit);
+  if (hit?.headers.get(BUILD_HEADER) === build) return browserRevalidates(hit);
 
-  const response = await render();
-  if (response.status !== 200) return response;
+  const rendered = await render();
+  if (rendered.status !== 200) return rendered;
+  const response = new Response(rendered.body, rendered);
+  response.headers.set(BUILD_HEADER, build);
 
   // Redirects and errors are never stored, nor is a page about to change. Browsers revalidate so a purge
   // shows up at once.
