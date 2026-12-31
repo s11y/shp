@@ -130,7 +130,7 @@ describe("管理画面のアクセス", () => {
   const totals = (html: string) =>
     Object.fromEntries([...html.matchAll(/<dt[^>]*>([^<]*)<\/dt><dd[^>]*>([^<]*)<\/dd>/g)].map(([, label, value]) => [label, value]));
   const linkRows = (html: string) => [...html.matchAll(/<th scope="row"[^>]*>([^<]*)<\/th><td[^>]*>([^<]*)<\/td>/g)].map(([, label, value]) => [label, value]);
-  const dailyViews = (html: string) => [...html.matchAll(/<li[^>]*><time [^>]*>[^<]*<\/time>.*?<span[^>]*>([\d,]+)<\/span><\/li>/g)].map(([, value]) => value);
+  const dailyViews = (html: string) => [...html.matchAll(/<li>\d+\/\d+ ([\d,]+)回<\/li>/g)].map(([, value]) => value);
 
   it("閲覧数とクリック数を今のリンク名と SNS 名で出し、消えたリンクは 1 行にまとめる", async () => {
     await store(0, "view", "", 1234);
@@ -150,9 +150,9 @@ describe("管理画面のアクセス", () => {
       ["削除したリンク", "5"],
     ]);
     expect(dailyViews(month)).toHaveLength(30);
-    // Newest first.
-    expect(dailyViews(month)[0]).toBe("1,234");
-    expect(dailyViews(month)[10]).toBe("5");
+    // Oldest first.
+    expect(dailyViews(month).at(-1)).toBe("1,234");
+    expect(dailyViews(month).at(-11)).toBe("5");
 
     const week = await admin("?days=7");
     expect(totals(week)).toEqual({ 閲覧数: "1,234", クリック数: "8" });

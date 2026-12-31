@@ -61,20 +61,8 @@ export default function AdminStats({ loaderData }: Route.ComponentProps) {
 
       <Card id="h-daily" title="日ごとの閲覧数">
         <DailyChart days={daily.map(({ date, views }) => ({ date, count: views }))} />
-        <details className="text-[13px]">
-          <summary className="ui-focus w-fit cursor-pointer rounded text-soft">数字で見る</summary>
-          {/* Newest first, so that today needs no scrolling. */}
-          <ol className="m-0 mt-2 flex list-none flex-col p-0 tabular-nums">
-            {[...daily].reverse().map((day) => (
-              <li key={day.date} className="flex justify-between border-t border-fill py-1.5 first:border-t-0">
-                <time dateTime={day.date} className="text-soft">
-                  {shortDate(day.date)}
-                </time>
-                <span>{day.views.toLocaleString("ja-JP")}</span>
-              </li>
-            ))}
-          </ol>
-        </details>
+        {/* The chart shows its values only to a pointer. This is for a screen reader. */}
+        <ol className="ui-sr-only">{daily.map((day) => <li key={day.date}>{`${shortDate(day.date)} ${day.views.toLocaleString("ja-JP")}回`}</li>)}</ol>
       </Card>
 
       <Card id="h-links" title="リンクごとのクリック数">
