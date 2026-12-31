@@ -11,10 +11,10 @@ const PageNumber = z.coerce.number().int().min(1).catch(1);
 export async function loader({ request, context: { env } }: Route.LoaderArgs) {
   const viewer = await requireViewer(request, env);
   const wanted = PageNumber.parse(new URL(request.url).searchParams.get("page"));
-  return { ...(await listLinks(env.DB, viewer, wanted)), ...shortHost(request), isAdmin: viewer.isAdmin };
+  return { ...(await listLinks(env.DB, viewer, wanted)), ...shortHost(request) };
 }
 
-export default function AdminHome({ loaderData: { links, page, pages, host, origin, isAdmin } }: Route.ComponentProps) {
+export default function AdminHome({ loaderData: { links, page, pages, host, origin } }: Route.ComponentProps) {
   return (
     <>
       <PageHead title="リンク" />
@@ -31,7 +31,7 @@ export default function AdminHome({ loaderData: { links, page, pages, host, orig
                   <RowMain title={link.title || `${host}/${link.slug}`}>
                     {link.title && <span className="ui-row-sub">{`${host}/${link.slug}`}</span>}
                     <span className="ui-row-sub ui-truncate">{link.url}</span>
-                    <span className="ui-row-sub">クリック {link.clicks}回{isAdmin && `・${link.ownerName}`}</span>
+                    <span className="ui-row-sub">クリック {link.clicks}回</span>
                   </RowMain>
                 </Link>
                 <CopyIconButton label={`${host}/${link.slug} をコピー`} title="リンクをコピー" text={`${origin}/${link.slug}`} />

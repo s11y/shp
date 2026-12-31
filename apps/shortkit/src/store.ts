@@ -8,14 +8,14 @@ export const ensureOwner = (db: D1Database, id: string, name: string) =>
 
 // --- Links --------------------------------------------------------------------------------------
 
-export type Link = { slug: string; url: string; title: string; ownerName: string; clicks: number };
+export type Link = { slug: string; url: string; title: string; clicks: number };
 
 // Who reaches a link: its owner, and every admin. ?1 and ?2 are bound by `reach`.
 const REACHABLE = "(?1 OR owner_id = ?2)";
 const reach = (viewer: Viewer) => [viewer.isAdmin ? 1 : 0, viewer.id] as const;
 
-const LINK = `SELECT l.slug, l.url, l.title, o.name AS ownerName, (SELECT COALESCE(SUM(count), 0) FROM clicks c WHERE c.slug = l.slug) AS clicks
-  FROM links l JOIN owners o ON o.id = l.owner_id WHERE ${REACHABLE}`;
+const LINK = `SELECT l.slug, l.url, l.title, (SELECT COALESCE(SUM(count), 0) FROM clicks c WHERE c.slug = l.slug) AS clicks
+  FROM links l WHERE ${REACHABLE}`;
 
 const PAGE_SIZE = 20;
 
