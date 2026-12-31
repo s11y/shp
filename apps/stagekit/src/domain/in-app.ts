@@ -1,3 +1,5 @@
+import { appendQuery } from "./link-url";
+
 // How to open a link outside an SNS app's in-app browser, in Safari or Chrome.
 // The schemes other than LINE's parameter are undocumented and can stop working without notice.
 
@@ -7,9 +9,7 @@ type Opener = (url: string) => string;
 // LINE opens a URL with this parameter in the external browser.
 const lineExternal: Opener = (url) => {
   if (new URL(url).searchParams.has("openExternalBrowser")) return url;
-  // Appended as text: URLSearchParams would re-encode the query the owner typed.
-  const [beforeHash = "", ...hash] = url.split("#");
-  return [`${beforeHash}${beforeHash.includes("?") ? "&" : "?"}openExternalBrowser=1`, ...hash].join("#");
+  return appendQuery(url, "openExternalBrowser=1");
 };
 const instagramExternal: Opener = (url) => `instagram://extbrowser/?url=${encodeURIComponent(url)}`;
 // Opens the default browser. A host that handles intents but finds no browser loads the fallback.

@@ -3,6 +3,7 @@ import { drizzle, type DrizzleD1Database } from "drizzle-orm/d1";
 import { Sections, type Section } from "../domain/section";
 import { epochHour, type Hit, type HourlyCount } from "../domain/stats";
 import { DEFAULT_THEME, ThemeChoice, ThemeKey, ThemeSettings } from "../domain/theme";
+import { Tracking } from "../domain/tracking";
 import * as schema from "./schema";
 
 export type Db = DrizzleD1Database<typeof schema>;
@@ -135,6 +136,15 @@ function upsertTheme(db: Db, studioId: string, input: ThemeChoice) {
 // What one save of the editor stores. D1 runs a batch as one transaction, so it is both or neither.
 export async function saveHome(db: Db, studioId: string, { sections, theme }: { sections: Section[]; theme: ThemeChoice }): Promise<void> {
   await db.batch([updateSections(db, studioId, "", sections), upsertTheme(db, studioId, theme)]);
+}
+
+export async function getTracking(db: Db, studioId: string): Promise<Tracking> {
+  const [row] = await db.select({ tracking: schema.studios.tracking }).from(schema.studios).where(eq(schema.studios.id, studioId));
+  return Tracking.parse(row?.tracking ?? {});
+}
+
+export async function saveTracking(db: Db, studioId: string, tracking: Tracking): Promise<void> {
+  await db.update(schema.studios).set({ tracking: Tracking.parse(tracking) }).where(eq(schema.studios.id, studioId));
 }
 
 export function deriveHandle(name: string): string {

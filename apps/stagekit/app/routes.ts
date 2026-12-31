@@ -7,5 +7,6 @@ export default [
     index("routes/admin._index.tsx"),
     route("theme", "routes/admin.theme.tsx"),
     route("stats", "routes/admin.stats.tsx"),
+    route("tracking", "routes/admin.tracking.tsx"),
   ]),
 ] satisfies RouteConfig;
