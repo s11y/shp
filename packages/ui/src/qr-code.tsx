@@ -269,20 +269,21 @@ export function QrCode({ label, fileName, ...code }: QrCodeProps) {
           {colorField("dots", "QRコードの色", BLACK, readable(dots, background) ? undefined : "読み取れないことがあります。QRコードの色を濃くするか、背景の色を薄くしてください")}
           {colorField("background", "背景の色", WHITE)}
           <div className="ui-field">
-            <span id={`${id}-middle`} className="ui-label">真ん中に入れるもの（任意）</span>
-            <div role="group" aria-labelledby={`${id}-middle`} className="ui-qr-tiles">
+            <span id={`${id}-middle`} className="ui-label">ロゴ・文字（任意）</span>
+            <div role="group" aria-labelledby={`${id}-middle`} aria-describedby={`${id}-middle-hint`} className="ui-qr-tiles">
               {tile("なし", middle.kind === "none", () => choose({ kind: "none" }), "なし")}
               {BRAND_BADGES.map(({ key, name, url }) => tile(name, middle.kind === "brand" && middle.url === url, () => choose({ kind: "brand", url }), <img key={key} src={url} alt="" />))}
               {tile("文字", middle.kind === "text", () => middle.kind !== "text" && choose({ kind: "text", text: "" }), "文字")}
               {tile("画像", middle.kind === "image", () => picker.current?.click(), middle.kind === "image" ? <img src={middle.url} alt="" /> : "画像")}
             </div>
+            <p id={`${id}-middle-hint`} className="ui-hint">QRコードの中央に入ります</p>
             <input ref={picker} type="file" accept="image/*" hidden onChange={pick} />
             <FieldError errors={imageFailed ? ["この画像は読み込めませんでした。PNG や JPEG の画像を選んでください"] : undefined} />
           </div>
           {middle.kind === "text" && (
             <>
-              <TextField id={`${id}-text`} name="qr-text" label="真ん中の文字" hint="8文字まで。空白を入れると改行します" placeholder="例：SALE" maxLength={8} value={middle.text} onChange={(event) => choose({ kind: "text", text: event.target.value })} />
-              {colorField("textColor", "真ん中の文字の色", BLACK)}
+              <TextField id={`${id}-text`} name="qr-text" label="文字" hint="8文字まで。空白を入れると改行します" placeholder="例：SALE" maxLength={8} value={middle.text} onChange={(event) => choose({ kind: "text", text: event.target.value })} />
+              {colorField("textColor", "文字の色", BLACK)}
             </>
           )}
           <TextField id={`${id}-caption`} name="qr-caption" label="キャプション（任意）" hint="QRコードの下に入ります" placeholder="例：SNS用" maxLength={20} value={caption} onChange={(event) => change({ caption: event.target.value })} />

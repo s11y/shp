@@ -8,8 +8,8 @@
 - [src/color-field.tsx](src/color-field.tsx)：色の入力欄。押すと、色を選ぶパネル（[src/color-panel.tsx](src/color-panel.tsx)）が開きます。ブラウザの `type="color"` は使いません
 - [src/copy.tsx](src/copy.tsx)：文字、URL、画像をコピーするボタン
 - [src/line-chart.tsx](src/line-chart.tsx)：日ごとの数の折れ線グラフ
-- [src/qr-code.tsx](src/qr-code.tsx)：QRコードのカード。色を変えたり、真ん中にSNSのロゴ、文字、画像を、下にキャプションを入れたりして、画像としてダウンロードやコピーができます
-- [src/brand-logos.ts](src/brand-logos.ts)：QRコードの真ん中に入れられるSNSのロゴ
+- [src/qr-code.tsx](src/qr-code.tsx)：QRコードのカード。色を変えたり、中央にSNSのロゴ、文字、画像を、下にキャプションを入れたりして、画像としてダウンロードやコピーができます
+- [src/brand-logos.ts](src/brand-logos.ts)：QRコードの中央に入れられるSNSのロゴ
 - [src/flash.tsx](src/flash.tsx)：「保存しました」のような、画面の下に出る通知
 - [src/ui.css](src/ui.css)：色、文字、余白。色は `--ui-ink` のような変数で使います
 
