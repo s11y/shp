@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://shp-app.com/sitemap.xml
