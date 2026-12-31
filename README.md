@@ -1,29 +1,61 @@
-# stagekit
+# shp
 
-Cloudflare Workers の上で動く、OSS のリンクまとめサイト（link-in-bio）です。データは D1、画像は R2 に置きます。
+自分の Cloudflare アカウントで動かす、小さな Web アプリ集です。使いたいアプリだけを選んで公開できます。ページもデータも自分のアカウントに置かれます。
 
-画面と機能の紹介は [shp-app.com](https://shp-app.com/) にあります。
+## アプリ
 
-## 公開までの手順
+| アプリ | できること | 保存先 |
+|---|---|---|
+| [stagekit](apps/stagekit/README.md) | SNS やショップへのリンクを 1 ページにまとめる | D1、R2 |
+| [slotkit](apps/slotkit/README.md) | リンクを送って、相手と予定を決める | D1 |
+| [shortkit](apps/shortkit/README.md) | 短縮URLとQRコードを作り、クリック数を見る | D1 |
 
-stagekit は shp ゲートウェイの下で動くアプリです。ドメインが無くても `workers.dev` で公開できます。
+どのアプリも、共通のゲートウェイの下で動きます。ログイン、メンバーと権限の管理、アプリごとの URL の割り当ては、ゲートウェイが受け持ちます。公開ページ、予約ページ、短縮URLを開く人はログインしません。
 
-用意するものは、Cloudflare アカウント、Git、Node.js 26 以上、pnpm です。先に Cloudflare のダッシュボードで R2 を有効にし、workers.dev のサブドメインを登録してください。無料プランではログインに失敗することがあるため、Workers Paid（月 5 ドルから）を勧めます。
+stagekit の画面は [shp-app.com](https://shp-app.com/) で見られます。
 
-1. `git clone https://github.com/s11y/shp.git`、`cd shp`、`pnpm install`
-2. `npx wrangler login`
-3. `pnpm shp setup --workers-dev`（ゲートウェイを作る）
-4. 最後に表示される `/_gateway/setup?token=…` の URL を開き、管理者を作る。初期パスワードは無く、メールアドレスとパスワードを自分で決める
-5. `pnpm --filter @stagekit/web build` のあと `pnpm shp deploy apps/stagekit`
-6. `https://stagekit.<サブドメイン>.workers.dev/admin` を開き、手順 4 のメールアドレスとパスワードでログインする。公開ページは `/admin` を除いた URL
+## 公開する
 
-公開ページに自分のドメインを付ける手順は、ドメインの取り方から [docs/domain.md](docs/domain.md) にあります。
+次のものを用意します。
 
-自分のドメインでの始め方、更新、パスワードを忘れたときの対処は [docs/deploy.md](docs/deploy.md) にあります。
+- Cloudflare アカウント。先にダッシュボードで workers.dev のサブドメインを登録します。stagekit を使うなら、R2 も有効にします。
+- Git、Node.js 26 以上、pnpm
+
+無料プランではログインに失敗することがあるため、Workers Paid（月 5 ドルから）を勧めます。ドメインは無くてもかまいません。
+
+1. コードを手元に置き、Cloudflare にログインします。
+
+   ```sh
+   git clone https://github.com/s11y/shp.git
+   cd shp
+   pnpm install
+   npx wrangler login
+   ```
+
+2. ゲートウェイを作ります。
+
+   ```sh
+   pnpm shp setup --workers-dev
+   ```
+
+3. 最後に表示される `/_gateway/setup?token=…` の URL を開き、管理者のメールアドレスとパスワードを決めます。
+4. 使いたいアプリをビルドして公開します。次は stagekit の例です。ほかのアプリでは、2 か所の `stagekit` を `slotkit` か `shortkit` に替えます。
+
+   ```sh
+   pnpm --filter @stagekit/web build
+   pnpm shp deploy apps/stagekit
+   ```
+
+5. `https://<アプリ名>.<サブドメイン>.workers.dev/admin` を開き、手順 3 のメールアドレスとパスワードでログインします。
+
+アプリを増やすときは、手順 4 と 5 を繰り返します。
+
+- [デプロイ手順書](docs/deploy.md)：自分のドメインでの始め方、メンバーの追加、更新、困ったときの対処
+- [独自ドメインを付ける](docs/domain.md)：ドメインの取り方と付け方
 
 ## 開発
 
-ゲートウェイと stagekit を手元の `wrangler dev` で動かします。
+ゲートウェイとアプリを手元の `wrangler dev` で動かします。Cloudflare には何も作りません。次は stagekit の例です。ほかのアプリでは `@slotkit/web` か `@shortkit/web` に替えます。
 
 ```sh
 pnpm install
@@ -31,18 +63,20 @@ pnpm --filter @stagekit/web local:setup
 pnpm --filter @stagekit/web local
 ```
 
-1. `local:setup` は開発用の鍵と secret を `apps/stagekit/dev/.dev.vars` に作り、手元の D1 にマイグレーションと初期データを入れます。何度実行しても同じ状態になります。
-2. `local` は stagekit をビルドし、ゲートウェイと一緒に起動します。
-3. `local:setup` が最後に表示する `http://stagekit.apps.localhost:8787/_gateway/setup?token=…` を開き、管理者を作ります。
-4. 公開ページは `http://stagekit.apps.localhost:8787/`、管理画面は `/admin` です。
+起動したら、`local:setup` が最後に表示した URL を開いて管理者を作ります。管理画面は `http://<アプリ名>.apps.localhost:8787/admin` です。
 
-`pnpm typecheck` と `pnpm test` で検査します。
+`local:setup` は、開発用の鍵と手元のデータベースを用意します。何度実行してもかまいません。データはアプリごとに分かれているので、管理者もアプリごとに作ります。
 
-紹介ページは [site/index.html](site/index.html) です。`pnpm site:deploy` を実行すると、Cloudflare Workers の静的配信で [shp-app.com](https://shp-app.com/) に出ます。
+`pnpm typecheck` と `pnpm test` で、すべてのアプリとパッケージを検査します。
 
-## ほかのアプリ
-
-同じゲートウェイの下で、日程調整アプリ [slotkit](apps/slotkit/README.md) と、URL 短縮アプリ [shortkit](apps/shortkit/README.md) も動きます。
+| 場所 | 中身 |
+|---|---|
+| `apps/gateway` | ログイン、権限、URL の割り当てを受け持つゲートウェイ |
+| `apps/stagekit`、`apps/slotkit`、`apps/shortkit` | アプリ |
+| [`packages/cli`](packages/cli/README.md) | `pnpm shp` コマンド（説明は英語） |
+| [`packages/ui`](packages/ui/README.md) | 管理画面で共通の見た目と部品 |
+| `packages/app-sdk` | アプリの定義と、ゲートウェイから渡されるログイン情報の確認 |
+| `site` | [shp-app.com](https://shp-app.com/) の紹介ページ。`pnpm site:deploy` で公開します |
 
 ## ライセンス
 
