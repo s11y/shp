@@ -1,0 +1,1 @@
+ALTER TABLE `studios` ADD `tracking` text DEFAULT '{}' NOT NULL;

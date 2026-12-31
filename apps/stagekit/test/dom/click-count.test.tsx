@@ -22,7 +22,7 @@ async function render(node: React.ReactNode) {
   await act(async () => root.render(node));
 }
 
-const publicPage = () => <Index {...({ loaderData: { sections, theme: DEFAULT_THEME } } as any)} />;
+const publicPage = () => <Index {...({ loaderData: { sections, theme: DEFAULT_THEME, tracking: {} } } as any)} />;
 
 // Cancelled, so that happy-dom does not follow the link.
 function press(selector: string, type: "click" | "auxclick", button: number) {

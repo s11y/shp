@@ -16,6 +16,8 @@ export const studios = sqliteTable("studios", {
   handle: text("handle").notNull().unique(),
   name: text("name").notNull(),
   timezone: text("timezone").notNull().default("Asia/Tokyo"),
+  // JSON of Tracking. Read and written only through src/db/repo.ts, which validates it.
+  tracking: text("tracking", { mode: "json" }).notNull().default(sql`'{}'`),
   ...timestamps,
 });
 

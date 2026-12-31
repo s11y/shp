@@ -17,3 +17,10 @@ export function toLinkUrl(typed: string): string {
   }
   return text;
 }
+
+// Appended as text: URLSearchParams would re-encode the query the owner typed.
+export function appendQuery(url: string, query: string): string {
+  const [beforeHash = "", ...hash] = url.split("#");
+  const separator = !beforeHash.includes("?") ? "?" : /[?&]$/.test(beforeHash) ? "" : "&";
+  return [`${beforeHash}${separator}${query}`, ...hash].join("#");
+}

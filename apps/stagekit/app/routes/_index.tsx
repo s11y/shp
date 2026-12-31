@@ -2,13 +2,15 @@ import { eq } from "drizzle-orm";
 import { useEffect } from "react";
 import { data } from "react-router";
 import { PUBLIC_PAGE_TTL_SECONDS } from "../../src/cache/public-page";
-import { createDb, getHomePage, getThemeSettings } from "../../src/db/repo";
+import { createDb, getHomePage, getThemeSettings, getTracking } from "../../src/db/repo";
 import { studios } from "../../src/db/schema";
 import { openerFor } from "../../src/domain/in-app";
 import { secondsUntilChange, shownSections, wallClock } from "../../src/domain/schedule";
 import { withExternalLinks } from "../../src/domain/section";
 import { DEFAULT_THEME } from "../../src/domain/theme";
+import { withUtm } from "../../src/domain/tracking";
 import { buildMeta, metaTags } from "../storefront/meta";
+import { TrackingTags } from "../storefront/tracking-tags";
 import { ThemedPage } from "../themes/themed-page";
 import type { Route } from "./+types/_index";
 
@@ -17,18 +19,20 @@ export async function loader({ request, context }: Route.LoaderArgs) {
   // Single-studio mode: the studio is the only row.
   const [studio] = await db.select().from(studios).limit(1);
   // No studio yet: the first operator to open /admin creates it. Until then the page is empty.
-  const [page, theme] = studio
-    ? await Promise.all([getHomePage(db, studio.id), getThemeSettings(db, studio.id)])
-    : [null, null];
+  const [page, theme, tracking] = studio
+    ? await Promise.all([getHomePage(db, studio.id), getThemeSettings(db, studio.id), getTracking(db, studio.id)])
+    : [null, null, null];
   const sections = page?.sections ?? [];
   // Without a studio there are no blocks, so no time zone matters.
   const timeZone = studio?.timezone ?? "UTC";
   const now = Date.now();
+  const shown = withUtm(shownSections(sections, wallClock(now, timeZone)), tracking?.utm);
   const maxAge = secondsUntilChange(sections, now, timeZone, PUBLIC_PAGE_TTL_SECONDS);
   const loaded = {
     // Filtered here, so that a hidden block is in neither the HTML nor the data the browser gets.
-    sections: withExternalLinks(shownSections(sections, wallClock(now, timeZone)), openerFor(request.headers.get("user-agent") ?? "")),
+    sections: withExternalLinks(shown, openerFor(request.headers.get("user-agent") ?? "")),
     theme: theme ? { themeKey: theme.themeKey, settings: theme.settings } : DEFAULT_THEME,
+    tracking: { googleAnalyticsId: tracking?.googleAnalyticsId, metaPixelId: tracking?.metaPixelId },
     meta: buildMeta({
       studioName: studio?.name ?? "stagekit",
       pageTitle: page?.title ?? "",
@@ -68,5 +72,10 @@ function useClickCount() {
 
 export default function Index({ loaderData }: Route.ComponentProps) {
   useClickCount();
-  return <ThemedPage theme={loaderData.theme} sections={loaderData.sections} />;
+  return (
+    <>
+      <TrackingTags {...loaderData.tracking} />
+      <ThemedPage theme={loaderData.theme} sections={loaderData.sections} />
+    </>
+  );
 }

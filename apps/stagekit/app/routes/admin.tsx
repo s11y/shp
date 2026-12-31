@@ -17,6 +17,7 @@ export async function loader({ request, context }: Route.LoaderArgs) {
 const NAV = [
   { to: "/admin", label: "編集", end: true, icon: "M6 3h8l4 4v14H6zM14 3v4h4M9 12h6M9 16h6" },
   { to: "/admin/stats", label: "アクセス", end: false, icon: "M4 20h16M7 16v-5M12 16V5M17 16V9" },
+  { to: "/admin/tracking", label: "外部計測", end: false, icon: "M4 12a8 8 0 1 0 16 0a8 8 0 1 0-16 0M9 12a3 3 0 1 0 6 0a3 3 0 1 0-6 0M12 2v4M12 18v4M2 12h4M18 12h4" },
 ];
 
 export default function AdminLayout({ loaderData }: Route.ComponentProps) {
