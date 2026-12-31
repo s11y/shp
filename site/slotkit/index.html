@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>slotkit: 自分の Cloudflare に置く日程調整</title>
+<meta name="description" content="リンクを送って予定を決める、日程調整の OSS です。予約ページと複数人の日程調整を、自分の Cloudflare アカウントで動かせます。">
+<link rel="canonical" href="https://shp-app.com/slotkit/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="slotkit: 自分の Cloudflare に置く日程調整">
+<meta property="og:description" content="リンクを送って予定を決める、日程調整の OSS です。予約ページと複数人の日程調整を、自分の Cloudflare アカウントで動かせます。">
+<meta property="og:url" content="https://shp-app.com/slotkit/">
+<meta property="og:image" content="https://shp-app.com/img/slotkit-og.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" type="image/svg+xml" href="../img/logo.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@500;700;900&display=swap">
+<link rel="stylesheet" href="../lp.css">
+</head>
+<body>
+<header class="band hero">
+ <div class="in">
+  <div class="top"><b><img src="../img/logo.svg" width="36" height="36" alt="">slotkit</b><nav aria-label="ページ内"><a href="#features">できること</a><a href="#start">はじめかた</a><a href="https://github.com/s11y/shp">GitHub</a></nav></div>
+  <div class="cols">
+   <div class="copy">
+    <h1><span>リンクを送って、</span><span>予定を決める</span></h1>
+    <p>空いている時間から選んでもらう予約ページと、○ △ × で集める複数人の日程調整。どちらも自分の Cloudflare アカウントで公開できる OSS です。サーバーもドメインも要りません。</p>
+    <div class="go"><a href="#start">はじめかたを見る</a><a href="https://github.com/s11y/shp/tree/main/apps/slotkit">GitHub で見る</a></div>
+   </div>
+   <div class="phones">
+    <img src="../img/slotkit-phone-poll.webp" width="560" height="1213" alt="日程調整の回答画面。3 つの候補に ○ △ × を付ける">
+    <img src="../img/slotkit-phone-book.webp" width="560" height="1213" alt="予約ページ。カレンダーと、選べる時間">
+    <img src="../img/slotkit-phone-done.webp" width="560" height="1213" alt="予約が決まった画面。日時と、カレンダーに追加するボタン">
+   </div>
+  </div>
+ </div>
+</header>
+
+<main>
+<section class="band" id="features">
+ <div class="in">
+  <h2>日程を決めるやりとりを、リンク 1 つに</h2>
+  <p class="lead">予約する人も、回答する人もログインしません。リンクを開いて選ぶだけです。</p>
+  <div class="show">
+   <article>
+    <div class="txt"><h3>空いている時間から選んでもらう</h3><p>予約ページのリンクを送ると、相手が日時を選び、その場で予定が決まります。決まったあと、相手は自分のカレンダーに追加したり、取り消したりできます。</p></div>
+    <img src="../img/slotkit-book.webp" width="1600" height="1075" loading="lazy" alt="予約ページ。左にカレンダー、右に選んだ日の時間の一覧">
+   </article>
+   <article>
+    <div class="txt"><h3>複数人の都合を集める</h3><p>候補の日時を選んでリンクを送ると、全員の ○ △ × が表に並びます。都合の合う人が多い候補には「有力」と付きます。どれにするかは、自分で決めます。</p></div>
+    <img src="../img/slotkit-poll.webp" width="1152" height="603" loading="lazy" alt="回答の一覧。3 人の ○ △ × と、全員が参加できる候補に付いた「有力」の印">
+   </article>
+   <article>
+    <div class="txt"><h3>受け付ける時間を決める</h3><p>曜日ごとの時間帯、受付期間、申し込みの締め切り、前後に空ける時間を、予約ページごとに決められます。</p></div>
+    <img src="../img/slotkit-hours.webp" width="1152" height="1203" loading="lazy" alt="予約ページの設定。曜日ごとの受付時間と、受付期間、締め切り">
+   </article>
+  </div>
+  <p class="note">画面の店と人の名前は、撮影用に作った架空のものです。</p>
+ </div>
+</section>
+
+<section class="band gray">
+ <div class="in">
+  <h2>ほかにできること</h2>
+  <dl class="list">
+   <div><dt>予定がある時間を外す</dt><dd>Google カレンダーなどの iCal の URL を登録すると、予定がある時間が予約ページに出なくなります。</dd></div>
+   <div><dt>決まった予定をカレンダーで見る</dt><dd>購読用の URL をカレンダーアプリに登録すると、決まった予定が表示されます。</dd></div>
+   <div><dt>Google カレンダーへの書き込み</dt><dd>Google Cloud で準備をすると、決まった予定が Google カレンダーに自動で入ります。<a href="https://github.com/s11y/shp/tree/main/apps/slotkit#google-カレンダーとつなぐ任意">準備の手順</a></dd></div>
+   <div><dt>複数人で使う</dt><dd>メンバーを追加すると、それぞれが自分の予約ページを作れます。管理者は全員の予約ページと予定を見て、止めたり取り消したりできます。</dd></div>
+  </dl>
+ </div>
+</section>
+
+<section class="band">
+ <div class="in">
+  <h2>使う前に確かめたいこと</h2>
+  <div class="fit">
+   <div><h3>こんな方におすすめ</h3><ul><li>予定と相手の連絡先を自分のアカウントに置きたい</li><li>相手に会員登録を求めたくない</li><li>生成 AI に聞いたり頼んだりしながら、作業を進められる</li><li>コードを読んで、自分で直したい</li></ul></div>
+   <div><h3>ほかのサービスが合う場合</h3><ul><li>登録だけですぐ使いたい</li><li>確認やリマインドのメールを自動で送りたい</li><li>日本時間以外で予定を決めたい</li><li>更新や不具合の対応を任せたい</li></ul></div>
+  </div>
+ </div>
+</section>
+
+<section class="band start" id="start">
+ <div class="in">
+  <h2>はじめかた</h2>
+  <p class="lead">ドメインなしで、<code>workers.dev</code> のアドレスに公開する手順です。</p>
+  <h3>用意するもの</h3>
+  <ul class="need">
+   <li>Cloudflare アカウント。ダッシュボードで workers.dev のサブドメインを登録しておきます。サブドメインは相手に送る URL に入るので、人に見せてよい名前か確かめてください。</li>
+   <li>Workers の有料プラン（月 5 ドルから）を勧めます。無料プランでは CPU 時間の上限を超え、ログインに失敗することがあります。</li>
+   <li>Git、Node.js 26 以上、pnpm</li>
+  </ul>
+  <h3>公開までの手順</h3>
+  <ol class="steps">
+   <li><b>コードを手元に置く</b><div class="code"><pre><code>git clone https://github.com/s11y/shp.git
+cd shp
+pnpm install</code></pre></div></li>
+   <li><b>Cloudflare にログインする</b><div class="code"><pre><code>npx wrangler login</code></pre></div></li>
+   <li><b>土台を作る</b><p>データベースとログインの仕組みを、自分のアカウントに作ります。</p><div class="code"><pre><code>pnpm shp setup --workers-dev</code></pre></div></li>
+   <li><b>管理者を作る</b><p>最後に表示される <code>/_gateway/setup?token=…</code> の URL を開き、メールアドレスとパスワードを決めます。</p></li>
+   <li><b>slotkit を公開する</b><div class="code"><pre><code>pnpm --filter @slotkit/web build
+pnpm shp deploy apps/slotkit</code></pre></div><p><code>https://slotkit.&lt;サブドメイン&gt;.workers.dev/admin</code> が管理画面です。</p></li>
+  </ol>
+  <p class="lead">自分のドメインを付ける手順は<a href="https://github.com/s11y/shp/blob/main/docs/domain.md">独自ドメインの手順書</a>、うまくいかないときの対処は<a href="https://github.com/s11y/shp/blob/main/docs/deploy.md">デプロイ手順書</a>にあります。</p>
+ </div>
+</section>
+
+<section class="band">
+ <div class="in">
+  <h2>よくある質問</h2>
+  <div class="faq">
+   <details><summary>予約が入ると、メールは届きますか</summary><p>届きません。slotkit はメールを送りません。決まった予定は管理画面で見られます。相手には、予定を確認して取り消せる URL を画面で渡します。</p></details>
+   <details><summary>Google カレンダーは必要ですか</summary><p>無くても使えます。つながない場合は、決めた受付時間のうち、slotkit で決まった予定と重ならない時間が予約ページに出ます。</p></details>
+   <details><summary>会議の URL は相手にいつ見えますか</summary><p>予約ページの場所に入れた会議の URL は、予定が決まったあとに見えます。それまでは「オンライン」と出ます。</p></details>
+   <details><summary>shp と slotkit は何が違いますか</summary><p>slotkit は日程調整のアプリです。shp はそれを Cloudflare で動かす土台で、ログイン、アドレスの割り当て、デプロイ用のコマンドを受け持ちます。手順どおりに進めると両方が入ります。</p></details>
+   <details><summary>料金はかかりますか</summary><p>slotkit は無料で使えます。Cloudflare の利用料は、自分のアカウントに請求されます。</p></details>
+   <details><summary>公開する前に試せますか</summary><p>はい。Cloudflare に何も作らず、手元のパソコンで動かせます。手順は <a href="https://github.com/s11y/shp/tree/main/apps/slotkit#手元で動かす">slotkit の README</a> にあります。</p></details>
+   <details><summary>困ったときはどこに聞けますか</summary><p><a href="https://github.com/s11y/shp/issues">GitHub の Issues</a> に書いてください。個人で作っているため、返事に時間がかかることがあります。</p></details>
+  </div>
+ </div>
+</section>
+</main>
+
+<footer><div class="in"><span>shp（MIT ライセンス）</span><a href="../">shp のアプリ一覧</a><a href="https://github.com/s11y/shp">GitHub</a><a href="https://github.com/s11y/shp/blob/main/docs/deploy.md">デプロイ手順書</a></div></footer>
+
+<script src="../lp.js"></script>
+</body>
+</html>
