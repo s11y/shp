@@ -1,7 +1,8 @@
-import { and, eq, min, sql } from "drizzle-orm";
+import { and, eq, isNotNull, isNull, min, sql } from "drizzle-orm";
 import { drizzle, type DrizzleD1Database } from "drizzle-orm/d1";
 import { FeedItem } from "../domain/feed";
 import { feedUrls, Sections, type Section } from "../domain/section";
+import type { PageAddress } from "../domain/handle";
 import { epochHour } from "../domain/hour";
 import { localDays, type LocalDay, type Period } from "../domain/period";
 import type { DailyCount, Hit } from "../domain/stats";
@@ -33,7 +34,7 @@ export type ThemeRecord = ThemeChoice & { studioId: string };
 
 export async function createStudio(
   db: Db,
-  input: { handle: string; name: string; timezone?: string },
+  input: { handle: string; name: string; timezone?: string; ownerId?: string },
 ): Promise<Studio> {
   const [row] = await db
     .insert(schema.studios)
@@ -42,8 +43,11 @@ export async function createStudio(
   return row!;
 }
 
-export async function getStudioByHandle(db: Db, handle: string): Promise<Studio | null> {
-  const [row] = await db.select().from(schema.studios).where(eq(schema.studios.handle, handle));
+const isAt = (address: PageAddress) =>
+  address === null ? isNull(schema.studios.ownerId) : and(eq(schema.studios.handle, address), isNotNull(schema.studios.ownerId));
+
+export async function getStudioAt(db: Db, address: PageAddress): Promise<Studio | null> {
+  const [row] = await db.select().from(schema.studios).where(isAt(address)).limit(1);
   return row ?? null;
 }
 
@@ -201,19 +205,20 @@ export function deriveHandle(name: string): string {
   return slug || "studio";
 }
 
-// stagekit has one studio. The first operator to open /admin creates it, with an empty home page
-// and the default theme. Every statement inserts only while the studios table is empty (the studio)
+// The members share one studio. The first operator to open /admin creates it, with an empty home page
+// and the default theme. Every statement inserts only while there is no shared studio (the studio)
 // or while this call's studio row exists (the rest), and D1 runs a batch as one transaction, so
-// concurrent first visits create exactly one studio. Returns the id of the studio that exists.
+// concurrent first visits create exactly one. Returns its id.
 export async function ensureStudio(d1: D1Database, name: string): Promise<string> {
-  const existing = await d1.prepare("SELECT id FROM studios LIMIT 1").first<{ id: string }>();
+  const shared = "SELECT id FROM studios WHERE owner_id IS NULL LIMIT 1";
+  const existing = await d1.prepare(shared).first<{ id: string }>();
   if (existing) return existing.id;
 
   const studioId = crypto.randomUUID();
   const own = "WHERE EXISTS (SELECT 1 FROM studios WHERE id = ?)";
   await d1.batch([
     d1
-      .prepare("INSERT INTO studios (id, handle, name) SELECT ?, ?, ? WHERE NOT EXISTS (SELECT 1 FROM studios)")
+      .prepare(`INSERT INTO studios (id, handle, name) SELECT ?, ?, ? WHERE NOT EXISTS (${shared})`)
       .bind(studioId, deriveHandle(name), name),
     d1
       .prepare(`INSERT INTO pages (id, studio_id, slug, title, sections, published_at) SELECT ?, ?, '', ?, '[]', ? ${own}`)
@@ -222,15 +227,15 @@ export async function ensureStudio(d1: D1Database, name: string): Promise<string
       .prepare(`INSERT INTO themes_settings (studio_id, theme_key, settings) SELECT ?, ?, ? ${own}`)
       .bind(studioId, DEFAULT_THEME.themeKey, JSON.stringify(DEFAULT_THEME.settings), studioId),
   ]);
-  return (await d1.prepare("SELECT id FROM studios LIMIT 1").first<{ id: string }>())!.id;
+  return (await d1.prepare(shared).first<{ id: string }>())!.id;
 }
 
-// Finds the studio in the same statement, so that a hit costs one query, and none is stored while there is no studio.
-export async function recordHit(db: Db, hit: Hit): Promise<void> {
+// Finds the studio in the same statement, so that a hit costs one query, and none is stored for a page that does not exist.
+export async function recordHit(db: Db, address: PageAddress, hit: Hit): Promise<void> {
   const { kind, target, source, device } = { target: "", source: "", device: "", ...hit } as const;
   await db.run(sql`
     INSERT INTO page_stats (studio_id, hour, kind, target, source, device, count)
-    SELECT id, ${epochHour(Date.now())}, ${kind}, ${target}, ${source}, ${device}, 1 FROM studios WHERE true LIMIT 1
+    SELECT id, ${epochHour(Date.now())}, ${kind}, ${target}, ${source}, ${device}, 1 FROM studios WHERE ${isAt(address)} LIMIT 1
     ON CONFLICT (studio_id, hour, kind, target, source, device) DO UPDATE SET count = count + 1`);
 }
 

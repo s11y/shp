@@ -92,6 +92,13 @@
       "when": 1798801719861,
       "tag": "0012_per_studio_stats_and_feeds",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "6",
+      "when": 1798847634750,
+      "tag": "0013_studio_owner",
+      "breakpoints": true
     }
   ]
 }

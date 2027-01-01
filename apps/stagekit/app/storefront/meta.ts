@@ -12,17 +12,18 @@ export function buildMeta(input: {
   studioName: string;
   pageTitle: string;
   sections: Section[];
-  origin: string;
+  url: URL;
 }): PublicMeta {
   const profile = input.sections.find((s) => s.type === "profile");
+  const { origin, host, pathname, href } = input.url;
   const imageKey = profile?.avatarKey ?? profile?.cover?.image.key;
   return {
     // The page row's title and the studio name start as the first operator's account name, so a profile saved
     // without a name must not fall back to them.
-    title: profile ? profile.pageTitle || profile.displayName || new URL(input.origin).host : input.pageTitle || input.studioName,
+    title: profile ? profile.pageTitle || profile.displayName || `${host}${pathname}`.replace(/\/$/, "") : input.pageTitle || input.studioName,
     description: profile?.bio ?? "",
-    image: imageKey ? `${input.origin}${mediaPath(imageKey)}` : null,
-    url: `${input.origin}/`,
+    image: imageKey ? `${origin}${mediaPath(imageKey)}` : null,
+    url: href,
   };
 }
 

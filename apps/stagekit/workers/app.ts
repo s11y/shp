@@ -3,6 +3,7 @@ import { isbot } from "isbot";
 import { createRequestHandler } from "react-router";
 import { browserRevalidates, servePublicPage } from "../src/cache/public-page";
 import { createDb, recordHit } from "../src/db/repo";
+import { Handle, type PageAddress } from "../src/domain/handle";
 import { ClickTarget, type Hit } from "../src/domain/stats";
 import { visitOf } from "../src/domain/visit";
 
@@ -22,26 +23,37 @@ const isPrefetch = (request: Request) =>
   ["sec-purpose", "purpose"].some((name) => request.headers.get(name)?.includes("prefetch"));
 
 // Counting neither delays the response nor breaks it.
-const count = (c: Context<{ Bindings: Env }>, hit: Hit) =>
-  c.executionCtx.waitUntil(recordHit(createDb(c.env.DB), hit).catch((error) => console.error("failed to count a hit", error)));
+const count = (c: Context<{ Bindings: Env }>, address: PageAddress, hit: Hit) =>
+  c.executionCtx.waitUntil(recordHit(createDb(c.env.DB), address, hit).catch((error) => console.error("failed to count a hit", error)));
 
-app.get("/", async (c) => {
+async function servePage(c: Context<{ Bindings: Env }>, address: PageAddress) {
   // Counted before the cache, so that cache hits count too. Hono also routes HEAD here.
   const request = c.req.raw;
-  if (request.method === "GET" && !fromBot(request) && !isPrefetch(request)) count(c, { kind: "view", ...visitOf(request) });
+  if (request.method === "GET" && !fromBot(request) && !isPrefetch(request)) count(c, address, { kind: "view", ...visitOf(request) });
   const { assets } = await serverBuild();
   return servePublicPage(request, c.executionCtx, assets.version, () => render(c));
-});
+}
+
+app.get("/", (c) => servePage(c, null));
 
 // The same page as data. It carries the edge cache's max-age, which is not for browsers.
 app.get("/_root.data", async (c) => browserRevalidates(await render(c)));
 
+// `/<handle>` and its data. Everything else, `/admin` too, goes on to the routes below.
+app.get("/:name", async (c, next) => {
+  const name = new URL(c.req.url).pathname.slice(1);
+  const handle = Handle.safeParse(name.replace(/\.data$/, ""));
+  if (!handle.success) return next();
+  return name === handle.data ? servePage(c, handle.data) : browserRevalidates(await render(c));
+});
+
 // The body is the clicked anchor's data-stat, sent with navigator.sendBeacon.
-app.post("/api/click", async (c) => {
+app.post("/api/click/:handle?", async (c) => {
   if (fromBot(c.req.raw)) return c.body(null, 204);
+  const address = Handle.nullable().safeParse(c.req.param("handle") ?? null);
   const target = ClickTarget.safeParse(await c.req.text());
-  if (!target.success) return c.body(null, 400);
-  count(c, { kind: "click", target: target.data });
+  if (!address.success || !target.success) return c.body(null, 400);
+  count(c, address.data, { kind: "click", target: target.data });
   return c.body(null, 204);
 });
 
