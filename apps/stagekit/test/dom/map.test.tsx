@@ -30,7 +30,10 @@ describe("入力中の地図", () => {
     }
     expect(document.querySelector("strong")!.textContent).toBe("東京駅前");
     expect(src()).toBe(mapEmbedUrl("東京"));
+    const before = document.querySelector("iframe");
     act(() => vi.advanceTimersByTime(1000));
     expect(src()).toBe(mapEmbedUrl("東京駅前"));
+    // A changed src on the same iframe would add an entry to the browser's history.
+    expect(document.querySelector("iframe")).not.toBe(before);
   });
 });

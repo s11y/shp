@@ -49,6 +49,14 @@ describe("地図の保存", () => {
     expect(html).toContain(`href="https://www.google.com/maps/dir/?api=1&amp;destination=${encodeURIComponent(address)}"`);
   });
 
+  it("壊れた文字が混ざっても、公開ページと管理画面が開く", async () => {
+    await save({ query: "東京\ud83d" });
+    const page = await get("/");
+    expect(page.status).toBe(200);
+    expect(await page.text()).toContain(encodeURIComponent("東京\ufffd"));
+    expect((await get("/admin", auth)).status).toBe(200);
+  });
+
   it("表示名が空なら住所を 1 度だけ出す", async () => {
     await save({ query: address, label: "  " });
     expect(await publicPage()).toContain(`<p><strong>${address}</strong></p>`);
