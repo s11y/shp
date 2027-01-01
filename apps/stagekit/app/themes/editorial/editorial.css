@@ -221,6 +221,20 @@
 
 .sk-group-grid > .sk-ed-link {
   column-gap: 10px;
+  counter-increment: none;
+}
+
+/* The label needs the number's room, so these links are not counted either. */
+.sk-group-grid .sk-ed-index {
+  display: none;
+}
+
+.sk-ed:is([data-button-shape], [data-button-fill]) .sk-group-grid > .sk-ed-link:not([data-layout]) {
+  padding-inline: 12px;
+}
+
+.sk-ed:is([data-button-shape], [data-button-fill]) .sk-group-grid > .sk-ed-link[data-layout="thumb"] {
+  padding-right: 8px;
 }
 
 .sk-ed-link > svg {

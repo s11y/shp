@@ -74,6 +74,11 @@
   gap: inherit;
 }
 
+/* A long label makes both links of a row tall, and the full round would cut into it. */
+:is([data-button-shape="pill"], .sk-soft:not([data-button-shape]), .sk-pastel:not([data-button-shape])) .sk-group-grid {
+  --sk-button-radius: 28px;
+}
+
 /* Half the width goes to the label: no arrow, no room that only keeps it centered. The doubled class outranks the
    themes' rules. */
 .sk-group-grid.sk-group-grid > a:not([data-layout], .sk-ed-link) {
