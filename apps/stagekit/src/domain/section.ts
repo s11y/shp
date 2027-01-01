@@ -208,12 +208,29 @@ export const FeedBlock = z.object({
 });
 
 // Checked here and not on each block: the editor extends those.
-export const Block = z
-  .discriminatedUnion("kind", [LinkBlock, HeadingBlock, TextBlock, EmbedBlock, SlidesBlock, GalleryBlock, FaqBlock, MapBlock, FeedBlock])
-  .refine(({ showFrom, showUntil }) => !showFrom || !showUntil || showFrom < showUntil, {
+const inOrder = <T extends z.ZodType<{ showFrom?: string; showUntil?: string }>>(block: T) =>
+  block.refine(({ showFrom, showUntil }) => !showFrom || !showUntil || showFrom < showUntil, {
     error: "表示終了は表示開始より後にしてください",
     path: ["showUntil"],
   });
+
+export const GROUP_LAYOUTS = ["list", "grid"] as const;
+export const GroupLayout = z.enum(GROUP_LAYOUTS);
+export type GroupLayout = z.infer<typeof GroupLayout>;
+
+// Links under one title. Each is a link like any other, with a period of its own inside the group's.
+export const GroupBlock = z.object({
+  kind: z.literal("group"),
+  id: BlockId,
+  title: z.string().min(1).max(100, "題名は 100 文字以内で入力してください").optional(),
+  layout: GroupLayout,
+  links: z.array(inOrder(LinkBlock)).min(1, "リンクを追加してください"),
+  ...period,
+});
+
+export const Block = inOrder(
+  z.discriminatedUnion("kind", [LinkBlock, GroupBlock, HeadingBlock, TextBlock, EmbedBlock, SlidesBlock, GalleryBlock, FaqBlock, MapBlock, FeedBlock]),
+);
 export type Block = z.infer<typeof Block>;
 export type BlockKind = Block["kind"];
 export type BlockOf<K extends BlockKind> = Extract<Block, { kind: K }>;
@@ -221,12 +238,17 @@ export type BlockOf<K extends BlockKind> = Extract<Block, { kind: K }>;
 export const MAX_PINNED = 3;
 
 // A stored block, or one the editor holds, whose images have no keys.
-type AnyBlock = { [K in BlockKind]: { kind: K } & (K extends "slides" | "gallery" ? { slides: object[] } : unknown) }[BlockKind];
+type AnyBlock = { [K in BlockKind]: { kind: K; id: string; showFrom?: string; showUntil?: string } & (K extends "slides" | "gallery" ? { slides: object[] } : K extends "group" ? { links: object[] } : unknown) }[BlockKind];
 type LinkOf<B> = Extract<B, { kind: "link" }>;
 type SlideOf<B> = Extract<B, { kind: "slides" | "gallery" }> extends { slides: (infer S)[] } ? S : never;
 
-// Every link button among the blocks, in the order it is shown.
-export const linksOf = <B extends AnyBlock>(blocks: B[]): LinkOf<B>[] => blocks.filter((block): block is LinkOf<B> => block.kind === "link");
+// Every link button among the blocks, in the order it is shown, with its path.
+const linkEntries = <B extends AnyBlock>(blocks: B[]): [path: (string | number)[], link: LinkOf<B>][] =>
+  blocks.flatMap((block, i): [(string | number)[], LinkOf<B>][] => {
+    if (block.kind === "link") return [[[i], block as LinkOf<B>]];
+    return block.kind === "group" ? (block.links as LinkOf<B>[]).map((link, j) => [[i, "links", j], link]) : [];
+  });
+export const linksOf = <B extends AnyBlock>(blocks: B[]): LinkOf<B>[] => linkEntries(blocks).map(([, link]) => link);
 
 // The blocks with each link button changed, and each slide, which may be a link too.
 export function mapLinks<B extends AnyBlock>(
@@ -237,6 +259,8 @@ export function mapLinks<B extends AnyBlock>(
     switch (block.kind) {
       case "link":
         return link(block as LinkOf<B>);
+      case "group":
+        return { ...block, links: (block.links as LinkOf<B>[]).map(link) };
       case "slides":
       case "gallery":
         return slide ? { ...block, slides: (block.slides as SlideOf<B>[]).map(slide) } : block;
@@ -256,9 +280,9 @@ export const BlocksSection = z.object({
   type: z.literal("blocks"),
   blocks: z.array(Block).superRefine((blocks, ctx) => {
     // Every one over the limit is named, so that the editor marks its row.
-    const pinned = linksOf(blocks).filter((link) => link.pinned);
-    for (const link of pinned.slice(MAX_PINNED)) {
-      ctx.addIssue({ code: "custom", path: [blocks.indexOf(link), "pinned"], message: `画面下に固定できるリンクは ${MAX_PINNED} つまでです` });
+    const pinned = linkEntries(blocks).filter(([, link]) => link.pinned);
+    for (const [path] of pinned.slice(MAX_PINNED)) {
+      ctx.addIssue({ code: "custom", path: [...path, "pinned"], message: `画面下に固定できるリンクは ${MAX_PINNED} つまでです` });
     }
   }),
 });
@@ -280,6 +304,8 @@ function blockImages(blocks: Block[]): [id: string, image: StoredImage][] {
     switch (block.kind) {
       case "link":
         return block.image ? [[block.id, block.image]] : [];
+      case "group":
+        return blockImages(block.links);
       case "heading":
       case "text":
       case "embed":
@@ -325,6 +351,26 @@ export const feedUrls = (sections: Section[]): string[] =>
 export const Entry = z.union([z.object({ block: z.string() }), z.object({ sns: z.object({ platform: SnsPlatform, url: z.string() }) })]);
 export type Entry = z.infer<typeof Entry>;
 
+type Period = { showFrom?: string; showUntil?: string };
+
+// When both periods show. Two that never meet become one long over, as a period has to start before it ends.
+function sharedPeriod(a: Period, b: Period): Period {
+  const showFrom = [a.showFrom, b.showFrom].filter(Boolean).sort().at(-1);
+  const showUntil = [a.showUntil, b.showUntil].filter(Boolean).sort()[0];
+  return showFrom && showUntil && showFrom >= showUntil ? { showFrom: undefined, showUntil: "2000-01-01T00:00" } : { showFrom, showUntil };
+}
+
+// The blocks without one of them, which may be a link of a group. The links of a group that goes stay in its
+// place, and show only when they did inside it.
+export function withoutBlock<B extends AnyBlock>(blocks: B[], id: string): B[] {
+  return blocks.flatMap((block): B[] => {
+    if (block.kind !== "group") return block.id === id ? [] : [block];
+    const links = block.links as LinkOf<B>[];
+    if (block.id !== id) return [{ ...block, links: links.filter((link) => link.id !== id) }];
+    return links.map((link) => ({ ...link, ...sharedPeriod(block, link) }));
+  });
+}
+
 // The stored sections without one entry. Unchanged when it is already gone.
 export function withoutEntry(sections: Section[], entry: Entry): Section[] {
   return sections.map((section) => {
@@ -333,7 +379,7 @@ export function withoutEntry(sections: Section[], entry: Entry): Section[] {
       const at = section.accounts.findIndex(({ platform, url }) => platform === entry.sns.platform && url === entry.sns.url);
       return { ...section, accounts: section.accounts.filter((_, i) => i !== at) };
     }
-    if (section.type === "blocks") return { ...section, blocks: section.blocks.filter(({ id }) => id !== entry.block) };
+    if (section.type === "blocks") return { ...section, blocks: withoutBlock(section.blocks, entry.block).filter((block) => block.kind !== "group" || block.links.length > 0) };
     // A link that is gone is no longer the cover's button.
     if (section.type === "profile" && section.cover?.linkId === entry.block) return { ...section, cover: { ...section.cover, linkId: undefined } };
     return section;

@@ -32,9 +32,9 @@ type Props = {
   title: ReactNode;
   subtitle?: ReactNode;
   expanded: boolean;
-  index: number;
-  count: number;
-  onMove: (to: number) => void;
+  // Each is absent where there is no way further.
+  onUp?: () => void;
+  onDown?: () => void;
   onToggle: () => void;
   removal: Removal;
   children: ReactNode;
@@ -45,11 +45,13 @@ export type Removal = {
   stored: boolean;
   // While a save or another removal is on its way.
   disabled: boolean;
+  // What is special about removing this one.
+  note?: string;
   onConfirm: () => void;
 };
 
 // One entry of an editable list. Collapsed it is a single row; expanded it shows its fields.
-export function ListRow({ id, name, leading, title, subtitle, expanded, index, count, onMove, onToggle, removal, children }: Props) {
+export function ListRow({ id, name, leading, title, subtitle, expanded, onUp, onDown, onToggle, removal, children }: Props) {
   if (expanded) {
     return (
       <Row open data-row={id}>
@@ -71,6 +73,7 @@ export function ListRow({ id, name, leading, title, subtitle, expanded, index, c
               </Button>
             }
           >
+            {removal.note}
             {removal.stored ? "公開ページからもすぐに消えます。元に戻せません。" : "まだ保存していない内容です。元に戻せません。"}
           </ConfirmDialog>
           <Button data-edit onClick={onToggle} aria-expanded="true" aria-label={`${name}の編集を閉じる`}>
@@ -83,10 +86,10 @@ export function ListRow({ id, name, leading, title, subtitle, expanded, index, c
   return (
     <Row data-row={id}>
       <div className="flex flex-col">
-        <Button variant="bare" data-move="up" className={arrow} disabled={index === 0} onClick={() => onMove(index - 1)} aria-label={`${name}を上へ`}>
+        <Button variant="bare" data-move="up" className={arrow} disabled={!onUp} onClick={onUp} aria-label={`${name}を上へ`}>
           ▲
         </Button>
-        <Button variant="bare" data-move="down" className={arrow} disabled={index === count - 1} onClick={() => onMove(index + 1)} aria-label={`${name}を下へ`}>
+        <Button variant="bare" data-move="down" className={arrow} disabled={!onDown} onClick={onDown} aria-label={`${name}を下へ`}>
           ▼
         </Button>
       </div>

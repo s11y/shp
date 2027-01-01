@@ -27,13 +27,20 @@ export function blockState({ showFrom, showUntil }: Period, now: string): BlockS
   return showFrom && now < showFrom ? "upcoming" : "shown";
 }
 
-// What a visitor gets at `now`: the blocks then shown, without their periods.
+const shownNow = <B extends Period>(blocks: B[], now: string) =>
+  blocks.filter((block) => blockState(block, now) === "shown").map(({ showFrom, showUntil, ...block }) => block as B);
+
+// What a visitor gets at `now`: the blocks then shown, without their periods. A group goes with its last link.
 export function shownSections(sections: Section[], now: string): Section[] {
   return sections.map((section) =>
     section.type === "blocks"
       ? {
           ...section,
-          blocks: section.blocks.filter((block) => blockState(block, now) === "shown").map(({ showFrom, showUntil, ...block }) => block),
+          blocks: shownNow(section.blocks, now).flatMap((block): Block[] => {
+            if (block.kind !== "group") return [block];
+            const links = shownNow(block.links, now);
+            return links.length > 0 ? [{ ...block, links }] : [];
+          }),
         }
       : section,
   );
@@ -42,7 +49,7 @@ export function shownSections(sections: Section[], now: string): Section[] {
 // Whole seconds from `ms` until a block changes state, at most `max`. Asks what the clock there reads at
 // each coming minute instead of converting showFrom back to an instant, which daylight saving makes ambiguous.
 export function secondsUntilChange(sections: Section[], ms: number, timeZone: string, max: number): number {
-  const blocks = sections.flatMap((section) => (section.type === "blocks" ? section.blocks : []));
+  const blocks = sections.flatMap((section) => (section.type === "blocks" ? section.blocks.flatMap((block): Block[] => (block.kind === "group" ? [block, ...block.links] : [block])) : []));
   const statesAt = (at: number) => {
     const now = wallClock(at, timeZone);
     return blocks.map((block) => blockState(block, now)).join();
