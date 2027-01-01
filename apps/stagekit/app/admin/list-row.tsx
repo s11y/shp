@@ -1,4 +1,5 @@
 import { Button, ICONS, IconButton, Row, RowFoot, RowMain } from "@shp/ui";
+import { ConfirmDialog } from "@shp/ui/confirm";
 import { useLayoutEffect, useRef, type ReactNode } from "react";
 
 const arrow = "h-6 w-8 rounded text-soft disabled:text-faint";
@@ -35,18 +36,43 @@ type Props = {
   count: number;
   onMove: (to: number) => void;
   onToggle: () => void;
-  onRemove: () => void;
+  removal: Removal;
   children: ReactNode;
 };
 
+export type Removal = {
+  // Whether the entry is on the public page, which it then leaves at once.
+  stored: boolean;
+  // While a save or another removal is on its way.
+  disabled: boolean;
+  onConfirm: () => void;
+};
+
 // One entry of an editable list. Collapsed it is a single row; expanded it shows its fields.
-export function ListRow({ id, name, leading, title, subtitle, expanded, index, count, onMove, onToggle, onRemove, children }: Props) {
+export function ListRow({ id, name, leading, title, subtitle, expanded, index, count, onMove, onToggle, removal, children }: Props) {
   if (expanded) {
     return (
       <Row open data-row={id}>
         {children}
         <RowFoot>
-          <IconButton icon={ICONS.trash} variant="danger" onClick={onRemove} label={`${name}を削除`} title="削除" />
+          <ConfirmDialog
+            title={`「${name}」を削除しますか？`}
+            trigger={(ask) => <IconButton icon={ICONS.trash} variant="danger" disabled={removal.disabled} onClick={ask} label={`${name}を削除`} title="削除" />}
+            action={
+              <Button
+                variant="destroy"
+                disabled={removal.disabled}
+                onClick={(event) => {
+                  event.currentTarget.closest("dialog")!.close();
+                  removal.onConfirm();
+                }}
+              >
+                削除する
+              </Button>
+            }
+          >
+            {removal.stored ? "公開ページからもすぐに消えます。元に戻せません。" : "まだ保存していない内容です。元に戻せません。"}
+          </ConfirmDialog>
           <Button data-edit onClick={onToggle} aria-expanded="true" aria-label={`${name}の編集を閉じる`}>
             閉じる
           </Button>

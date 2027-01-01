@@ -34,7 +34,7 @@ import type { ThemeDefinition } from "../themes/types";
 import { ColorField } from "@shp/ui/color-field";
 import type { FieldErrors } from "@shp/ui/flash";
 import { AddImagesTile, BlockImagePicker, type ImageSlot } from "./image-picker";
-import { ListRow, useFocusAfterRender } from "./list-row";
+import { ListRow, useFocusAfterRender, type Removal } from "./list-row";
 import { OpenInBrowserField, RowChip, rowSubtitle } from "./open-in-browser";
 import { ScheduleFields, scheduleSubtitle, type ScheduleMenu, type StudioClock } from "./schedule";
 
@@ -659,7 +659,7 @@ export function BlockRow({
   shareColors,
   onMove,
   onToggle,
-  onRemove,
+  removal,
 }: {
   block: EditorBlock;
   index: number;
@@ -674,7 +674,7 @@ export function BlockRow({
   shareColors?: () => void;
   onMove: (to: number) => void;
   onToggle: () => void;
-  onRemove: () => void;
+  removal: Removal;
 }) {
   const spec = specOf(block.kind);
   const name = spec.name(block) || `${spec.label} ${index + 1}`;
@@ -706,7 +706,7 @@ export function BlockRow({
       count={count}
       onMove={onMove}
       onToggle={onToggle}
-      onRemove={onRemove}
+      removal={removal}
     >
       <spec.Fields
         block={block}

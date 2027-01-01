@@ -101,6 +101,7 @@ describe("コンテンツの編集", () => {
 
     await click(`[data-row="${id}"] [data-edit]`);
     await click(`[data-row="${id}"] [aria-label="お知らせを削除"]`);
+    await click("dialog[open] .ui-button-destroy");
     expect(preview()).toEqual(["A ブログ"]);
     expect(dirty()).toBe(false);
   });
@@ -148,6 +149,7 @@ describe("空のとき", () => {
     expect(addButtons("blocks")).toHaveLength(1);
 
     await click('[aria-label="見出し 1を削除"]');
+    await click("dialog[open] .ui-button-destroy");
     expect(card("h-blocks").textContent).toContain("コンテンツはまだありません");
     expect(document.activeElement).toBe($('[data-add="blocks"]'));
     expect(dirty()).toBe(false);
@@ -163,6 +165,7 @@ describe("空のとき", () => {
     expect(addButtons("sns")).toHaveLength(1);
 
     await click('section[aria-labelledby="h-sns"] [title="削除"]');
+    await click("dialog[open] .ui-button-destroy");
     expect(card("h-sns").textContent).toContain("SNS アカウントはまだありません");
     expect(document.activeElement).toBe($('[data-add="sns"]'));
     expect(dirty()).toBe(false);
