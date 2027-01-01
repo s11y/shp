@@ -137,11 +137,15 @@
   background: #ffffff;
 }
 
-.sk-mono-faq > details {
+:is(.sk-mono-faq > details, .sk-mono-map) {
   border: 1px solid #111111;
   border-radius: var(--sk-card-radius, 0px);
   background: #ffffff;
   color: #111111;
+}
+
+.sk-mono-map a {
+  border-radius: var(--sk-button-radius, 0px);
 }
 
 .sk-mono-faq summary {

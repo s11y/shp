@@ -134,6 +134,22 @@
   padding: 0 var(--sk-link-pad, 0) 18px;
 }
 
+/* A row like the embed's, with a square map. */
+.sk-ed-map {
+  /* The link ends at the edge of the row, and its focus ring goes past it. */
+  overflow: visible;
+  padding: 16px var(--sk-link-pad, 0);
+  border-bottom: 1px solid #c9c3b8;
+}
+
+.sk-ed-map > .sk-map-place {
+  padding: 14px 0 0;
+}
+
+.sk-ed-map a {
+  border-radius: var(--sk-button-radius, 0px);
+}
+
 /* A row like the embed's, with square images and no shadow. */
 .sk-ed-slides {
   padding: 16px var(--sk-link-pad, 0) 8px;

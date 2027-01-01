@@ -121,7 +121,7 @@
   box-shadow: 0 2px 10px rgba(139, 84, 60, 0.1);
 }
 
-.sk-soft-faq > details {
+:is(.sk-soft-faq > details, .sk-soft-map) {
   border-radius: var(--sk-card-radius, 20px);
   background: #fff;
   color: #3b2f2a;

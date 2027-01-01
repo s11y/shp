@@ -181,9 +181,23 @@ export const FaqBlock = z.object({
   ...period,
 });
 
+export const MapBlock = z.object({
+  kind: z.literal("map"),
+  id: BlockId,
+  // What Google is asked for. A URL is not looked up, and a shared one does not say where it leads.
+  query: z
+    .string()
+    .min(1, "住所か店名を入力してください")
+    .max(200, "住所か店名は 200 文字以内で入力してください")
+    .refine((value) => !value.includes("://"), "URL ではなく、住所か店名を入力してください"),
+  // What the page calls the place. Unset is the query itself.
+  label: z.string().min(1).max(100, "表示名は 100 文字以内で入力してください").optional(),
+  ...period,
+});
+
 // Checked here and not on each block: the editor extends those.
 export const Block = z
-  .discriminatedUnion("kind", [LinkBlock, HeadingBlock, TextBlock, EmbedBlock, SlidesBlock, GalleryBlock, FaqBlock])
+  .discriminatedUnion("kind", [LinkBlock, HeadingBlock, TextBlock, EmbedBlock, SlidesBlock, GalleryBlock, FaqBlock, MapBlock])
   .refine(({ showFrom, showUntil }) => !showFrom || !showUntil || showFrom < showUntil, {
     error: "表示終了は表示開始より後にしてください",
     path: ["showUntil"],
@@ -228,6 +242,7 @@ function blockImages(blocks: Block[]): [id: string, image: StoredImage][] {
       case "text":
       case "embed":
       case "faq":
+      case "map":
         return [];
       case "slides":
       case "gallery":
@@ -272,6 +287,7 @@ export function withExternalLinks(sections: Section[], open: ((url: string) => s
       case "text":
       case "embed":
       case "faq":
+      case "map":
         return block;
       case "slides":
       case "gallery":

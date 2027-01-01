@@ -14,6 +14,7 @@ import {
   ImageLayout,
   LINK_ICONS,
   LinkBlock,
+  MapBlock,
   MAX_FAQ_ITEMS,
   MAX_GALLERY_PHOTOS,
   MAX_SLIDES,
@@ -384,6 +385,15 @@ function SlidesFields({ block, path, errors, image, onChange }: SlidesFieldsProp
   );
 }
 
+function MapFields({ block, path, errors, onChange }: BlockFieldsProps<"map">) {
+  return (
+    <>
+      <TextField name={`${path}.query`} label="住所か店名" hint="住所で入れると、場所が確実に決まります。" value={block.query} onChange={(e) => onChange({ query: e.target.value })} errors={errors[`${path}.query`]} />
+      <TextField name={`${path}.label`} label="表示名（任意）" value={block.label ?? ""} onChange={(e) => onChange({ label: e.target.value })} errors={errors[`${path}.label`]} />
+    </>
+  );
+}
+
 const newFaqItem = (): FaqItem => ({ id: crypto.randomUUID(), question: "", answer: "" });
 
 function FaqFields({ block, path, errors, onChange }: BlockFieldsProps<"faq">) {
@@ -580,6 +590,21 @@ const BLOCKS: { [K in BlockKind]: BlockSpec<K> } = {
     name: () => "",
     subtitle: (block) => `${block.items.length} 問`,
     Fields: FaqFields,
+  },
+  map: {
+    label: "地図",
+    icon: "M12 21c-4.5-4.8-6.5-8-6.5-11a6.5 6.5 0 0 1 13 0c0 3-2 6.2-6.5 11zM12 12.5a2.5 2.5 0 1 0 0-5a2.5 2.5 0 1 0 0 5",
+    draft: MapBlock.extend({ query: z.string(), label: z.string().optional(), ...draftPeriod }),
+    empty: (id) => ({ kind: "map", id, query: "" }),
+    stored: (block) => ({ ...block, query: block.query.trim(), label: block.label?.trim() || undefined }),
+    images: () => [],
+    keyed: (block) => block,
+    drawable: (block) => block.query.trim() !== "",
+    summary: (block) => block.label?.trim() || block.query,
+    untitled: "（住所未入力）",
+    name: (block) => block.label?.trim() || block.query,
+    subtitle: (block) => (block.label?.trim() ? block.query : undefined),
+    Fields: MapFields,
   },
 };
 

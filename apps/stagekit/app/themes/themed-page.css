@@ -256,6 +256,63 @@
   overflow-wrap: anywhere;
 }
 
+/* A map block: the map over the name of the place and the way there. Each theme draws the box. */
+:where(.sk-map) {
+  box-sizing: border-box;
+  overflow: hidden;
+}
+
+.sk-map > iframe {
+  display: block;
+  width: 100%;
+  height: 240px;
+  border: 0;
+}
+
+:where(.sk-map-place) {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 18px;
+}
+
+:where(.sk-map-place p) {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.6;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+:where(.sk-map-place strong) {
+  display: block;
+  font-size: 15px;
+  font-weight: 700;
+}
+
+:where(.sk-map-place a) {
+  flex: none;
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  min-height: 44px;
+  padding: 8px 16px;
+  border: 1px solid currentColor;
+  border-radius: var(--sk-button-radius, 999px);
+  color: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+/* Inside the box, which clips what is outside it. */
+:where(.sk-map-place a):focus-visible {
+  outline: 3px solid currentColor;
+  outline-offset: 3px;
+}
+
 /*
  * The cover: a photo from edge to edge of the column, which is the whole width of a phone. The doubled
  * class outranks the themes' own rules.
