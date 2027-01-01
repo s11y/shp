@@ -6,6 +6,7 @@ import { EmbedFrame } from "../embed-frame";
 import { Faq } from "../faq";
 import { Gallery } from "../gallery";
 import { LinkLabel } from "../link-label";
+import { MapView } from "../map";
 import { linkColorProps, textColorStyle } from "../page-vars";
 import { SlideCarousel } from "../slide-carousel";
 import { TextBlockView } from "../text-block";
@@ -29,6 +30,7 @@ const editorialBlocks: BlockComponents = {
   slides: ({ block }) => <SlideCarousel block={block} className="sk-ed-slides" />,
   gallery: ({ block }) => <Gallery block={block} className="sk-ed-slides" />,
   faq: ({ block }) => <Faq block={block} className="sk-ed-faq" />,
+  map: ({ block }) => <MapView block={block} className="sk-ed-map" />,
 };
 
 export const editorialSections: SectionComponents = {

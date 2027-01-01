@@ -54,6 +54,8 @@ export function withUtm(sections: Section[], utm: Utm | undefined): Section[] {
       case "text":
       case "embed":
       case "faq":
+      // Google's analytics are not the owner's to see.
+      case "map":
         return block;
     }
   };

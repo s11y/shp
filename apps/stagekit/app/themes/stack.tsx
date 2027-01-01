@@ -8,6 +8,7 @@ import { EmbedFrame } from "./embed-frame";
 import { Faq } from "./faq";
 import { Gallery } from "./gallery";
 import { LinkLabel } from "./link-label";
+import { MapView } from "./map";
 import { linkColorProps, textColorStyle } from "./page-vars";
 import { SlideCarousel } from "./slide-carousel";
 import { TextBlockView } from "./text-block";
@@ -43,6 +44,7 @@ export function stackSections(key: ThemeKey, { avatarSize, linkTrailing }: { ava
     slides: ({ block }) => <SlideCarousel block={block} className={name("slides")} />,
     gallery: ({ block }) => <Gallery block={block} className={name("slides")} />,
     faq: ({ block }) => <Faq block={block} className={name("faq")} />,
+    map: ({ block }) => <MapView block={block} className={name("map")} />,
   };
 
   return {

@@ -63,6 +63,8 @@ function clickLabels(block: Block): [id: string, label: string][] {
   switch (block.kind) {
     case "link":
       return [[block.id, block.label]];
+    case "map":
+      return [[block.id, `${block.label ?? block.query}（経路）`]];
     // A slide has no name of its own: its place in the block and where it leads tell it apart.
     case "slides":
     case "gallery":
