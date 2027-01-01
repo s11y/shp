@@ -322,11 +322,12 @@ const PROVIDER_ICONS: Record<EmbedProviderId, string> = {
   spotify: "M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0M7 9.5c3.5-1 7-.7 10 1M7.5 13c2.8-.7 5.5-.4 8 .9M8 16c2-.4 4-.2 5.8.7",
   appleMusic: "M9 18V6l11-2v12M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0M20 16a3 3 0 1 1-6 0 3 3 0 0 1 6 0",
   soundcloud: "M3 14v4M6 12v6M9 10v8M12 18V7c4-1.5 6 1 6.5 4 3.5-.5 4 7 0 7z",
+  instagram: "M8 3h8a5 5 0 0 1 5 5v8a5 5 0 0 1-5 5H8a5 5 0 0 1-5-5V8a5 5 0 0 1 5-5M16 12a4 4 0 1 1-8 0 4 4 0 0 1 8 0M17 7h.01",
 };
 
 function EmbedFields({ block, path, errors, onChange }: BlockFieldsProps<"embed">) {
   return (
-    <TextField name={`${path}.url`} label="URL" type="url" placeholder="YouTube や音楽サービスの URL" value={block.url} onChange={(e) => onChange({ url: e.target.value })} errors={errors[`${path}.url`]} />
+    <TextField name={`${path}.url`} label="URL" type="url" placeholder="YouTube、音楽サービス、Instagram の URL" value={block.url} onChange={(e) => onChange({ url: e.target.value })} errors={errors[`${path}.url`]} />
   );
 }
 

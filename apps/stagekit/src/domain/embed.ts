@@ -1,9 +1,10 @@
-// Turns a URL someone copied from a video or music service into the service's embed player. Only the
+// Turns a URL someone copied from a video or music service, or from Instagram, into the service's embed player. Only the
 // user's URL is stored; everything about the iframe is derived here, from parts matched one by one, so
 // nothing but a provider's own player can end up in the src.
 
-// Written as the iframe's style: video keeps its shape, audio players have a fixed height.
-export type EmbedSize = { aspectRatio: "16 / 9" } | { aspectRatio: "9 / 16"; maxWidth: number } | { height: number };
+// Written as the iframe's style: video keeps its shape, audio players have a fixed height. A player that
+// tells the page how tall it is takes `untilMeasured` before that.
+export type EmbedSize = { aspectRatio: "16 / 9" } | { aspectRatio: "9 / 16"; maxWidth: number } | { height: number } | { untilMeasured: number };
 
 type Player = { src: string; size: EmbedSize };
 
@@ -86,6 +87,31 @@ function soundcloud(_url: URL, path: string[]): Player | null {
   return { src: `https://w.soundcloud.com/player/?url=${page}&visual=false`, size: { height: set ? 450 : 166 } };
 }
 
+// First path segments that are Instagram's own pages, which a profile's name cannot be.
+const INSTAGRAM_PAGES = new Set(["about", "accounts", "api", "archive", "challenge", "developer", "direct", "directory", "download", "emails", "explore", "legal", "p", "popular", "reel", "reels", "s", "share", "stories", "tv", "web"]);
+
+function instagram(_url: URL, path: string[]): Player | null {
+  const isName = (name = "") => /^[A-Za-z0-9_.]{1,30}$/.test(name) && !INSTAGRAM_PAGES.has(name.toLowerCase());
+  const [first] = path;
+  if (path.length === 1 && isName(first)) return { src: `https://www.instagram.com/${first}/embed/`, size: { untilMeasured: 430 } };
+  // A post is also at /<name>/p/<id>.
+  const [type, id, ...rest] = isName(first) ? path.slice(1) : path;
+  if ((type !== "p" && type !== "reel" && type !== "reels") || !id || !/^[A-Za-z0-9_-]{5,64}$/.test(id) || rest.length > 0) return null;
+  return { src: `https://www.instagram.com/${type === "p" ? "p" : "reel"}/${id}/embed/`, size: { untilMeasured: 560 } };
+}
+
+// The height an Instagram embed posts to the page around it, or null for its other messages.
+export function measuredHeight(message: unknown): number | null {
+  if (typeof message !== "string") return null;
+  try {
+    const { type, details } = JSON.parse(message);
+    const height = type === "MEASURE" ? details.height : 0;
+    return Number.isFinite(height) && height > 0 ? Math.min(Math.ceil(height), 3000) : null;
+  } catch {
+    return null;
+  }
+}
+
 const PROVIDERS = {
   youtube: {
     name: "YouTube",
@@ -96,6 +122,12 @@ const PROVIDERS = {
   spotify: { name: "Spotify", allow: "encrypted-media", hosts: ["open.spotify.com"], player: spotify },
   appleMusic: { name: "Apple Music", allow: "encrypted-media", hosts: ["music.apple.com"], player: appleMusic },
   soundcloud: { name: "SoundCloud", allow: "encrypted-media", hosts: ["soundcloud.com", "www.soundcloud.com", "m.soundcloud.com"], player: soundcloud },
+  instagram: {
+    name: "Instagram",
+    allow: "encrypted-media; picture-in-picture; fullscreen",
+    hosts: ["instagram.com", "www.instagram.com", "m.instagram.com"],
+    player: instagram,
+  },
 } satisfies Record<string, Provider>;
 
 export type EmbedProviderId = keyof typeof PROVIDERS;
