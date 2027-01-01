@@ -1,4 +1,4 @@
-import { Button, CheckField, FieldError, Icon, IconButton, ICONS, TextArea, TextField, Tile, Tiles } from "@shp/ui";
+import { Button, CheckField, FieldError, Icon, IconButton, ICONS, SelectField, TextArea, TextField, Tile, Tiles } from "@shp/ui";
 import { AddMenu } from "@shp/ui/add-menu";
 import { useId, useRef, useState, type ComponentType, type ReactNode } from "react";
 import { flushSync } from "react-dom";
@@ -8,6 +8,7 @@ import {
   EmbedBlock,
   FaqBlock,
   FaqItem,
+  FeedBlock,
   GalleryBlock,
   HeadingBlock,
   IMAGE_LAYOUTS,
@@ -25,6 +26,7 @@ import {
   type BlockKind,
   type BlockOf,
 } from "../../src/domain/section";
+import { MAX_FEED_ITEMS } from "../../src/domain/feed";
 import { isWebUrl, toLinkUrl } from "../../src/domain/link-url";
 import { linkIconLabel, LinkMark } from "../storefront/icons";
 import { mediaPath } from "../storefront/media";
@@ -394,6 +396,24 @@ function MapFields({ block, path, errors, onChange }: BlockFieldsProps<"map">) {
   );
 }
 
+const FEED_COUNTS = Array.from({ length: MAX_FEED_ITEMS }, (_, i) => i + 1);
+
+function FeedFields({ block, path, errors, onChange }: BlockFieldsProps<"feed">) {
+  return (
+    <>
+      <TextField name={`${path}.url`} label="URL" type="url" placeholder="note やブログの URL" value={block.url} onChange={(e) => onChange({ url: e.target.value })} errors={errors[`${path}.url`]} />
+      <SelectField name={`${path}.count`} label="記事の数" value={block.count} onChange={(e) => onChange({ count: Number(e.target.value) })} errors={errors[`${path}.count`]}>
+        {FEED_COUNTS.map((count) => (
+          <option key={count} value={count}>
+            {count} 件
+          </option>
+        ))}
+      </SelectField>
+      <CheckField label="記事の画像を出す" name={`${path}.thumbnails`} checked={block.thumbnails ?? false} onChange={(e) => onChange({ thumbnails: e.target.checked || undefined })} />
+    </>
+  );
+}
+
 const newFaqItem = (): FaqItem => ({ id: crypto.randomUUID(), question: "", answer: "" });
 
 function FaqFields({ block, path, errors, onChange }: BlockFieldsProps<"faq">) {
@@ -605,6 +625,21 @@ const BLOCKS: { [K in BlockKind]: BlockSpec<K> } = {
     name: (block) => block.label?.trim() || block.query,
     subtitle: (block) => (block.label?.trim() ? block.query : undefined),
     Fields: MapFields,
+  },
+  feed: {
+    label: "新着記事",
+    icon: "M5 5a14 14 0 0 1 14 14M5 11.5a7.5 7.5 0 0 1 7.5 7.5M6.2 17.8v.1",
+    draft: FeedBlock.extend({ url: z.string(), count: z.number(), ...draftPeriod }),
+    empty: (id) => ({ kind: "feed", id, url: "", count: 3, thumbnails: true }),
+    stored: (block) => ({ ...block, url: block.url.trim() }),
+    images: () => [],
+    keyed: (block) => block,
+    drawable: (block) => isWebUrl(block.url.trim()),
+    summary: (block) => block.url.trim().replace(/^https?:\/\//i, ""),
+    untitled: "（URL 未入力）",
+    name: () => "",
+    subtitle: (block) => `${block.count} 件`,
+    Fields: FeedFields,
   },
 };
 

@@ -6,6 +6,7 @@ import { BlockImg } from "./block-img";
 import { BlockList } from "./block-list";
 import { EmbedFrame } from "./embed-frame";
 import { Faq } from "./faq";
+import { FeedView } from "./feed";
 import { Gallery } from "./gallery";
 import { LinkLabel } from "./link-label";
 import { MapView } from "./map";
@@ -45,6 +46,7 @@ export function stackSections(key: ThemeKey, { avatarSize, linkTrailing }: { ava
     gallery: ({ block }) => <Gallery block={block} className={name("slides")} />,
     faq: ({ block }) => <Faq block={block} className={name("faq")} />,
     map: ({ block }) => <MapView block={block} className={name("map")} />,
+    feed: ({ block }) => <FeedView block={block} className={name("feed")} />,
   };
 
   return {

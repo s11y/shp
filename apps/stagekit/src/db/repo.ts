@@ -1,6 +1,7 @@
 import { and, eq, min, sql } from "drizzle-orm";
 import { drizzle, type DrizzleD1Database } from "drizzle-orm/d1";
-import { Sections, type Section } from "../domain/section";
+import { FeedItem } from "../domain/feed";
+import { feedUrls, Sections, type Section } from "../domain/section";
 import { epochHour } from "../domain/hour";
 import { localDays, type LocalDay, type Period } from "../domain/period";
 import type { DailyCount, Hit } from "../domain/stats";
@@ -96,7 +97,9 @@ export async function savePageSections(
   sections: Section[],
 ): Promise<Page | null> {
   const [row] = await updateSections(db, studioId, slug, sections);
-  return row ? toPage(row) : null;
+  if (!row) return null;
+  await deleteUnusedFeeds(db, sections);
+  return toPage(row);
 }
 
 const updateSections = (db: Db, studioId: string, slug: string, sections: Section[]) =>
@@ -135,9 +138,41 @@ function upsertTheme(db: Db, studioId: string, input: ThemeChoice) {
     });
 }
 
-// What one save of the editor stores. D1 runs a batch as one transaction, so it is both or neither.
-export async function saveHome(db: Db, studioId: string, { sections, theme }: { sections: Section[]; theme: ThemeChoice }): Promise<void> {
-  await db.batch([updateSections(db, studioId, "", sections), upsertTheme(db, studioId, theme)]);
+export type FeedRecord = { url: string; feedUrl: string; items: FeedItem[]; checkedAt: number };
+
+const deleteUnusedFeeds = (db: Db, sections: Section[]) =>
+  db.delete(schema.feeds).where(sql`${schema.feeds.url} NOT IN (SELECT value FROM json_each(${JSON.stringify(feedUrls(sections))}))`);
+
+// What one save of the editor stores. D1 runs a batch as one transaction, so it is all or nothing.
+// `feeds` are those of the sections, the stored ones too: another save may have deleted them since they were read.
+export async function saveHome(
+  db: Db,
+  studioId: string,
+  { sections, theme, feeds: used = [] }: { sections: Section[]; theme: ThemeChoice; feeds?: FeedRecord[] },
+): Promise<void> {
+  const { feeds } = schema;
+  await db.batch([
+    updateSections(db, studioId, "", sections),
+    upsertTheme(db, studioId, theme),
+    deleteUnusedFeeds(db, sections),
+    ...used.map((feed) => db.insert(feeds).values({ ...feed, items: FeedItem.array().parse(feed.items) }).onConflictDoNothing()),
+  ]);
+}
+
+export async function getFeeds(db: Db): Promise<FeedRecord[]> {
+  const rows = await db.select().from(schema.feeds);
+  return rows.map((row) => ({ ...row, items: FeedItem.array().parse(row.items) }));
+}
+
+// True for one caller only, however many saw the same checkedAt.
+export async function claimFeedCheck(db: Db, { url, checkedAt }: FeedRecord): Promise<boolean> {
+  const { feeds } = schema;
+  const claimed = await db.update(feeds).set({ checkedAt: Date.now() }).where(and(eq(feeds.url, url), eq(feeds.checkedAt, checkedAt))).returning({ url: feeds.url });
+  return claimed.length > 0;
+}
+
+export async function updateFeed(db: Db, url: string, { feedUrl, items }: Pick<FeedRecord, "feedUrl" | "items">): Promise<void> {
+  await db.update(schema.feeds).set({ feedUrl, items: FeedItem.array().parse(items) }).where(eq(schema.feeds.url, url));
 }
 
 export async function getTracking(db: Db, studioId: string): Promise<Tracking> {

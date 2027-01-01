@@ -1,7 +1,9 @@
 import type { ReactNode } from "react";
+import type { FeedArticle } from "../../src/domain/feed";
 import type { Section } from "../../src/domain/section";
 import type { ThemeChoice } from "../../src/domain/theme";
 import { PickedImageSrcs } from "../themes/block-img";
+import { FeedArticles } from "../themes/feed";
 import { ThemedPage, type PageBackground } from "../themes/themed-page";
 
 // Renders through the same theme as the public page.
@@ -11,6 +13,7 @@ export function PreviewFrame({
   avatarSrc,
   background,
   imageSrcs = {},
+  feeds = {},
 }: {
   theme: ThemeChoice;
   sections: Section[];
@@ -18,6 +21,7 @@ export function PreviewFrame({
   background?: PageBackground | null;
   // Picked files that have no key yet, by the id of what each is for.
   imageSrcs?: Readonly<Record<string, string>>;
+  feeds?: Readonly<Record<string, FeedArticle[]>>;
 }) {
   return (
     <section aria-label="プレビュー">
@@ -26,7 +30,9 @@ export function PreviewFrame({
         {/* On a small screen, a phone-wide page scaled down to the frame. */}
         <div className="h-full max-lg:[zoom:0.65]">
           <PickedImageSrcs value={imageSrcs}>
-            <ThemedPage theme={theme} sections={sections} avatarSrc={avatarSrc} background={background} embedded />
+            <FeedArticles value={feeds}>
+              <ThemedPage theme={theme} sections={sections} avatarSrc={avatarSrc} background={background} embedded />
+            </FeedArticles>
           </PickedImageSrcs>
         </div>
       </div>

@@ -130,7 +130,7 @@
   box-shadow: 0 0 24px rgb(122 162 255 / 0.18);
 }
 
-:is(.sk-night-faq > details, .sk-night-map) {
+:is(.sk-night-faq > details, .sk-night-map, .sk-night-feed) {
   border: 1px solid rgb(157 184 255 / 0.34);
   border-radius: var(--sk-card-radius, 16px);
   background: #1c2440;

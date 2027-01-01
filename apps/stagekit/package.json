@@ -21,6 +21,7 @@
     "@shp/app-sdk": "workspace:*",
     "@shp/ui": "workspace:*",
     "drizzle-orm": "^0.45.4",
+    "fast-xml-parser": "^5.12.2",
     "hono": "^4.13.23",
     "isbot": "^5.2.5",
     "react": "^19.3.1",
