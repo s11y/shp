@@ -1,5 +1,5 @@
 import type { ComponentType, CSSProperties } from "react";
-import { COVER_ID, isPinned, type BlockOf, type Section } from "../../src/domain/section";
+import { COVER_ID, linksOf, type BlockOf, type Section } from "../../src/domain/section";
 import type { ThemeChoice, ThemeSettings } from "../../src/domain/theme";
 import { mediaPath } from "../storefront/media";
 import { BlockImg } from "./block-img";
@@ -25,8 +25,7 @@ export function rootProps({ font, buttonShape, buttonFill }: ThemeSettings): Pag
 
 type RepeatProps = { theme: ThemeChoice["themeKey"]; sections: Section[] };
 
-const linksOf = (sections: Section[]) =>
-  sections.flatMap((section) => (section.type === "blocks" ? section.blocks.filter((block): block is BlockOf<"link"> => block.kind === "link") : []));
+const pageLinks = (sections: Section[]) => sections.flatMap((section) => (section.type === "blocks" ? linksOf(section.blocks) : []));
 
 const pageColor = (theme: ThemeChoice["themeKey"]) => ({ "--sk-page-color": PAGE_COLORS[theme] }) as CSSProperties;
 
@@ -39,7 +38,7 @@ function RepeatedLinks({ theme, links }: { theme: ThemeChoice["themeKey"]; links
 
 // The pinned links, in a bar that stays at the bottom of the screen.
 function PinnedBar({ theme, sections }: RepeatProps) {
-  const links = linksOf(sections).filter(isPinned);
+  const links = pageLinks(sections).filter((link) => link.pinned);
   if (links.length === 0) return null;
   return (
     <nav className="sk-pinned" aria-label="画面下のリンク" style={pageColor(theme)}>
@@ -54,7 +53,7 @@ function CoverPhoto({ theme, sections }: RepeatProps) {
   if (!profile?.cover) return null;
   const { image, text, linkId } = profile.cover;
   // Not there while the link is outside its period.
-  const link = linksOf(sections).find(({ id }) => id === linkId);
+  const link = pageLinks(sections).find(({ id }) => id === linkId);
   return (
     <div className="sk-cover">
       <BlockImg id={COVER_ID} image={image} shape="cover" alt={profile.displayName} eager />

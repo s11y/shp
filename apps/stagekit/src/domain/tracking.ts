@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { appendQuery, isWebUrl } from "./link-url";
-import type { Block, Section } from "./section";
+import { mapLinks, type Section } from "./section";
 
 const utmValue = (name: string) => z.string().trim().max(100, `${name}は 100 文字以内で入力してください`);
 
@@ -38,28 +38,11 @@ export function tagUrl(url: string, { source, medium, campaign }: Utm): string {
   return appendQuery(url, Object.entries(tags).map(([key, value]) => `${key}=${encodeURIComponent(value)}`).join("&"));
 }
 
-// The sections with UTM parameters on the links of the blocks. SNS accounts stay as they are: the owner cannot
-// see the analytics of those sites.
+// The sections with UTM parameters on the links of the blocks. SNS accounts and maps stay as they
+// are: the owner cannot see the analytics of those sites. A feed's articles are not in the sections, and the page
+// tags them with tagUrl.
 export function withUtm(sections: Section[], utm: Utm | undefined): Section[] {
   if (!utm) return sections;
   const tag = <T extends { url?: string }>(link: T): T => (link.url ? { ...link, url: tagUrl(link.url, utm) } : link);
-  const tagBlock = (block: Block): Block => {
-    switch (block.kind) {
-      case "link":
-        return tag(block);
-      case "slides":
-      case "gallery":
-        return { ...block, slides: block.slides.map(tag) };
-      case "heading":
-      case "text":
-      case "embed":
-      case "faq":
-      // Google's analytics are not the owner's to see.
-      case "map":
-      // The articles are not in the sections. The page tags them with tagUrl.
-      case "feed":
-        return block;
-    }
-  };
-  return sections.map((section) => (section.type === "blocks" ? { ...section, blocks: section.blocks.map(tagBlock) } : section));
+  return sections.map((section) => (section.type === "blocks" ? { ...section, blocks: mapLinks(section.blocks, { link: tag, slide: tag }) } : section));
 }

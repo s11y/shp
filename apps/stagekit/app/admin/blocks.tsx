@@ -15,7 +15,9 @@ import {
   ImageLayout,
   LINK_ICONS,
   LinkBlock,
+  linksOf,
   MapBlock,
+  mapLinks,
   MAX_FAQ_ITEMS,
   MAX_GALLERY_PHOTOS,
   MAX_SLIDES,
@@ -652,11 +654,10 @@ export const storedBlock = (block: EditorBlock): EditorBlock => specOf(block.kin
 export const blockUploads = (block: EditorBlock) => specOf(block.kind).images(block);
 export const keyedBlock = (block: EditorBlock, keyOf: (id: string) => string | undefined): Block => specOf(block.kind).keyed(block, keyOf);
 export const isDrawable = (block: EditorBlock): boolean => specOf(block.kind).drawable(block);
-const isLink = (block: EditorBlock) => block.kind === "link";
 // Every link with the colors of this one, or nothing when they all have them.
 export function withSharedColors(blocks: EditorBlock[], { color, textColor }: EditorBlockOf<"link">): EditorBlock[] | undefined {
-  if (blocks.filter(isLink).every((link) => link.color === color && link.textColor === textColor)) return undefined;
-  return blocks.map((block) => (isLink(block) ? { ...block, color, textColor } : block));
+  if (linksOf(blocks).every((link) => link.color === color && link.textColor === textColor)) return undefined;
+  return mapLinks(blocks, { link: (link) => ({ ...link, color, textColor }) });
 }
 // The stored block as the editor takes it: the draft schema drops the image keys.
 export const editorBlock = (block: Block): EditorBlock => DraftBlock.parse(block);
