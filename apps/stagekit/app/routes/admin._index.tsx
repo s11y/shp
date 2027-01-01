@@ -1,14 +1,14 @@
 import { Button, Card, EmptyState, Icon, IconButton, ICONS, Rows, SelectField, TextArea, TextField } from "@shp/ui";
 import { eq } from "drizzle-orm";
-import { useEffect, useState, type KeyboardEvent } from "react";
-import { Form, useLocation, useNavigation } from "react-router";
+import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
+import { Form, useFetcher, useLocation, useNavigation } from "react-router";
 import { z } from "zod";
 import { requirePermission } from "../../src/auth/operator";
 import { purgePublicPage } from "../../src/cache/public-page";
-import { createDb, getHomePage, getThemeSettings, saveHome } from "../../src/db/repo";
+import { createDb, getHomePage, getThemeSettings, saveHome, savePageSections } from "../../src/db/repo";
 import { studios } from "../../src/db/schema";
 import { timeZoneName, wallClock } from "../../src/domain/schedule";
-import { COVER_ID, SNS_PLATFORMS, Sections, SnsPlatform, editorImages, pageImageKeys, type Section } from "../../src/domain/section";
+import { COVER_ID, Entry, SNS_PLATFORMS, Sections, SnsPlatform, editorImages, pageImageKeys, withoutEntry, type Section } from "../../src/domain/section";
 import { DEFAULT_THEME } from "../../src/domain/theme";
 import { checkImage, deleteImage, putImage, type CheckedImage, type ImageKind } from "../../src/storage/r2";
 import { ImagePicker, ImageUploads, useImagePick, useImagePicks, type ImageSlot } from "../admin/image-picker";
@@ -30,7 +30,7 @@ import { ColorField } from "@shp/ui/color-field";
 import { DesignTab, useDesign } from "../admin/design-tab";
 import { rejected, saved, useFlash, type FieldErrors } from "@shp/ui/flash";
 import { LeaveGuard } from "../admin/leave-guard";
-import { ListRow, useFocusAfterRender } from "../admin/list-row";
+import { ListRow, useFocusAfterRender, type Removal } from "../admin/list-row";
 import { OpenInBrowserField, rowSubtitle } from "../admin/open-in-browser";
 import { isDesignField, readThemeForm } from "../admin/theme-form";
 import { PageHeader } from "../admin/page-header";
@@ -126,10 +126,25 @@ export async function loader({ request, context }: Route.LoaderArgs) {
   };
 }
 
+// Takes one entry off the public page. What else is being edited is not sent, and stays unsaved.
+async function removeEntry(request: Request, env: Env, entry: Entry) {
+  const { studioId, db } = await loadStudio(request, env);
+  const page = await getHomePage(db, studioId);
+  if (!page) return rejected({ form: ["公開ページが見つかりません"] });
+  const sections = withoutEntry(page.sections, entry);
+  await savePageSections(db, studioId, "", sections);
+  await purgePublicPage(request.url);
+  const used = new Set(pageImageKeys(sections));
+  await Promise.all(pageImageKeys(page.sections).filter((key) => !used.has(key)).map((key) => deleteImage(env.MEDIA, key)));
+  return { ...saved(), flash: { kind: "success" as const, text: "削除しました" } };
+}
+
 export async function action({ request, context }: Route.ActionArgs) {
   const env = context.cloudflare.env;
   const { studioId, db } = await loadStudio(request, env);
   const form = await request.formData();
+  const entry = form.get("remove");
+  if (typeof entry === "string") return removeEntry(request, env, Entry.parse(JSON.parse(entry)));
 
   let payload: z.infer<typeof Payload>;
   try {
@@ -325,6 +340,14 @@ export default function AdminIndex({ loaderData, actionData }: Route.ComponentPr
   const navigation = useNavigation();
   const saving = navigation.state !== "idle";
   useFlash(actionData?.flash);
+  const remover = useFetcher<typeof action>();
+  useFlash(remover.data?.flash);
+  const removing = remover.state !== "idle";
+  // The row that leaves the editor once the server has removed what it shows.
+  const leaving = useRef<() => void>(null);
+  // The rows of `loaderData.initial.sns`, in its order.
+  const [storedSns, setStoredSns] = useState(() => state.sns.map(({ id }) => id));
+  const sentSns = useRef(storedSns);
 
   const patch = (next: Partial<Editing>) => setState((s) => ({ ...s, ...next }));
   const setRowOpen = (id: string, expanded: boolean) =>
@@ -342,6 +365,7 @@ export default function AdminIndex({ loaderData, actionData }: Route.ComponentPr
     setOpen((current) => (flagged.every((id) => current.has(id)) ? current : new Set([...current, ...flagged])));
     setTab((current) => tabToFix(errors, current));
     if (actionData.ok) {
+      setStoredSns(sentSns.current);
       avatar.clear();
       design.settle();
       Object.keys(images.picked).forEach(images.unpick);
@@ -369,11 +393,26 @@ export default function AdminIndex({ loaderData, actionData }: Route.ComponentPr
     const id = crypto.randomUUID();
     addRow(id, { sns: [...state.sns, { id, platform: SNS_PLATFORMS[0], url: "" }] });
   };
-  const removeRow = (id: string, section: "blocks" | "sns", next: Partial<Editing>) => {
+  const removeRow = (id: string, section: "blocks" | "sns") => {
     focusAfterRender([`[data-add="${section}"]`]);
     setRowOpen(id, false);
-    patch(next);
+    setState((s) => ({ ...s, [section]: s[section].filter((row) => row.id !== id) }));
   };
+  const removal = (entry: Entry | null, drop: () => void): Removal => ({
+    stored: entry !== null,
+    disabled: saving || removing,
+    onConfirm: () => {
+      if (!entry) return drop();
+      leaving.current = drop;
+      void remover.submit({ remove: JSON.stringify(entry) }, { method: "post" });
+    },
+  });
+  // Before the browser paints, as `loaderData` has lost the entry by now.
+  useLayoutEffect(() => {
+    if (removing) return;
+    if (remover.data?.ok) leaving.current?.();
+    leaving.current = null;
+  }, [removing]);
 
   const moveBlock = (from: number, to: number) => {
     focusAfterRender(moveSelectors(state.blocks[from]!.id, to < from ? "up" : "down"));
@@ -383,10 +422,18 @@ export default function AdminIndex({ loaderData, actionData }: Route.ComponentPr
     focusAfterRender(moveSelectors(state.sns[from]!.id, to < from ? "up" : "down"));
     patch({ sns: move(state.sns, from, to) });
   };
-  const removeBlock = (i: number) => {
-    const block = state.blocks[i]!;
-    blockUploads(block).forEach(({ id }) => images.unpick(id));
-    removeRow(block.id, "blocks", { blocks: state.blocks.filter((_, j) => j !== i) });
+  const blockRemoval = (block: EditorBlock) =>
+    removal(loaderData.initial.blocks.some(({ id }) => id === block.id) ? { block: block.id } : null, () => {
+      blockUploads(block).forEach(({ id }) => images.unpick(id));
+      removeRow(block.id, "blocks");
+    });
+  const snsRemoval = (id: string) => {
+    // As it is stored, whatever has been typed into the row since.
+    const account = loaderData.initial.sns[storedSns.indexOf(id)];
+    return removal(account ? { sns: { platform: account.platform, url: account.url } } : null, () => {
+      setStoredSns((ids) => ids.filter((stored) => stored !== id));
+      removeRow(id, "sns");
+    });
   };
   const setBlock = (i: number, block: EditorBlock) => patch({ blocks: state.blocks.map((b, j) => (j === i ? block : b)) });
   const setSns = (i: number, change: Partial<SnsRow>) =>
@@ -429,12 +476,12 @@ export default function AdminIndex({ loaderData, actionData }: Route.ComponentPr
   const previewSections = [previewProfile, previewBlocks, previewSns];
 
   return (
-    <Form method="post" encType="multipart/form-data" noValidate className="flex flex-col gap-6">
+    <Form method="post" encType="multipart/form-data" noValidate className="flex flex-col gap-6" onSubmit={() => { sentSns.current = state.sns.map(({ id }) => id); }}>
       <LeaveGuard dirty={dirty} />
       <input type="hidden" name="payload" value={JSON.stringify(draft)} />
       <ImageUploads picked={images.picked} field={imageField} />
 
-      <PageHeader dirty={dirty} saving={saving} disabled={avatar.resizing || images.resizing || design.resizing}>
+      <PageHeader dirty={dirty} saving={saving} disabled={removing || avatar.resizing || images.resizing || design.resizing}>
         <h1 className="sr-only">編集</h1>
         <Tabs current={tab} errors={errors} onChange={setTab} />
       </PageHeader>
@@ -538,7 +585,7 @@ export default function AdminIndex({ loaderData, actionData }: Route.ComponentPr
                       shareColors={shared && (() => patch({ blocks: shared }))}
                       onMove={(to) => moveBlock(i, to)}
                       onToggle={() => toggleRow(block.id)}
-                      onRemove={() => removeBlock(i)}
+                      removal={blockRemoval(block)}
                     />
                   );
                 })}
@@ -576,7 +623,7 @@ export default function AdminIndex({ loaderData, actionData }: Route.ComponentPr
                     count={state.sns.length}
                     onMove={(to) => moveSns(i, to)}
                     onToggle={() => toggleRow(account.id)}
-                    onRemove={() => removeRow(account.id, "sns", { sns: state.sns.filter((_, j) => j !== i) })}
+                    removal={snsRemoval(account.id)}
                   >
                     <SelectField name={`sns.${i}.platform`} label="サービス" value={account.platform} onChange={(e) => setSns(i, { platform: SnsPlatform.parse(e.target.value) })}>
                       {SNS_PLATFORMS.map((p) => (
