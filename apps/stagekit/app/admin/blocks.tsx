@@ -1,5 +1,5 @@
 import { Button, CheckField, FieldError, Icon, IconButton, ICONS, SelectField, TextArea, TextField, Tile, Tiles } from "@shp/ui";
-import { AddMenu } from "@shp/ui/add-menu";
+import { AddMenu, type AddMenuItem } from "@shp/ui/add-menu";
 import { useId, useRef, useState, type ComponentType, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 import { z } from "zod";
@@ -10,6 +10,8 @@ import {
   FaqItem,
   FeedBlock,
   GalleryBlock,
+  GROUP_LAYOUTS,
+  GroupBlock,
   HeadingBlock,
   IMAGE_LAYOUTS,
   ImageLayout,
@@ -27,6 +29,7 @@ import {
   type Block,
   type BlockKind,
   type BlockOf,
+  type GroupLayout,
 } from "../../src/domain/section";
 import { MAX_FEED_ITEMS } from "../../src/domain/feed";
 import { isWebUrl, toLinkUrl } from "../../src/domain/link-url";
@@ -60,7 +63,9 @@ export type EditorBlockOf<K extends BlockKind> = K extends "link"
   ? Omit<BlockOf<"link">, "image"> & { image?: DraftImage }
   : K extends SlideKind
     ? Omit<BlockOf<K>, "slides"> & { slides: DraftSlide[] }
-    : BlockOf<K>;
+    : K extends "group"
+      ? Omit<BlockOf<"group">, "links"> & { links: EditorBlockOf<"link">[] }
+      : BlockOf<K>;
 export type EditorBlock = EditorBlockOf<BlockKind>;
 
 // The form field that uploads the image of this id.
@@ -82,6 +87,8 @@ type BlockFieldsProps<K extends BlockKind> = {
   shareColors?: () => void;
   // The period's fields, over the button that adds them. A link has a menu of its own in that place.
   schedule: (menu?: ScheduleMenu) => ReactNode;
+  // Where a link's menu can move it.
+  moves?: AddMenuItem[];
 };
 
 type BlockSpec<K extends BlockKind> = {
@@ -150,7 +157,7 @@ const LINK_OPTIONS: { option: LinkOption; label: string; icon: string; fields: r
 // A phone call or a mail never opens in a browser. A URL not typed yet may still be a page.
 const opensInBrowser = (url: string) => !url.trim() || isWebUrl(toLinkUrl(url));
 
-function LinkFields({ block, path, name, errors, theme, linkLook, image, onChange, shareColors, schedule }: BlockFieldsProps<"link">) {
+function LinkFields({ block, path, name, errors, theme, linkLook, image, onChange, shareColors, schedule, moves = [] }: BlockFieldsProps<"link">) {
   const slot = image(block.id);
   const inUse = LINK_OPTIONS.filter(
     ({ option, fields }) =>
@@ -261,6 +268,7 @@ function LinkFields({ block, path, name, errors, theme, linkLook, image, onChang
       {schedule((addSchedule) => {
         const items = offered.filter(({ option }) => !shown(option)).map(({ option, label, icon }) => ({ id: option as string, label, icon, onSelect: () => add(option) }));
         if (addSchedule) items.push({ id: "schedule", label: "表示期間", icon: ICONS.calendar, onSelect: addSchedule });
+        items.push(...moves);
         if (items.length === 0) return null;
         return (
           <AddMenu
@@ -274,6 +282,23 @@ function LinkFields({ block, path, name, errors, theme, linkLook, image, onChang
           />
         );
       })}
+    </>
+  );
+}
+
+const GROUP_LAYOUT_LABELS: Record<GroupLayout, string> = { list: "1 列", grid: "2 列" };
+
+function GroupFields({ block, path, name, errors, onChange }: BlockFieldsProps<"group">) {
+  return (
+    <>
+      <TextField name={`${path}.title`} label="題名（任意）" value={block.title ?? ""} onChange={(e) => onChange({ title: e.target.value })} errors={errors[`${path}.title`]} />
+      <Tiles label="並べ方" name={`${name}の並べ方`}>
+        {GROUP_LAYOUTS.map((layout) => (
+          <Tile key={layout} label={GROUP_LAYOUT_LABELS[layout]} pressed={block.layout === layout} onClick={() => onChange({ layout })}>
+            {GROUP_LAYOUT_LABELS[layout]}
+          </Tile>
+        ))}
+      </Tiles>
     </>
   );
 }
@@ -497,13 +522,17 @@ const slideList = {
   Fields: SlidesFields,
 };
 
+const linkDraft = LinkBlock.extend({ label: z.string(), url: z.string(), color: z.string().optional(), textColor: z.string().optional(), image: z.object({ layout: ImageLayout }).optional(), ...draftPeriod });
+
+export const GROUP_ICON = "M4 4h16v16H4zM8 9h8M8 13h8M8 17h5";
+
 // Everything the editor knows about each kind of block. The add menu lists them in this order.
 const BLOCKS: { [K in BlockKind]: BlockSpec<K> } = {
   link: {
     label: "リンク",
     icon: "M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7",
     rowIcon: (block) => block.icon && <LinkMark icon={block.icon} />,
-    draft: LinkBlock.extend({ label: z.string(), url: z.string(), color: z.string().optional(), textColor: z.string().optional(), image: z.object({ layout: ImageLayout }).optional(), ...draftPeriod }),
+    draft: linkDraft,
     empty: (id) => ({ kind: "link", id, label: "", url: "" }),
     stored: (block) => ({
       ...block,
@@ -533,6 +562,21 @@ const BLOCKS: { [K in BlockKind]: BlockSpec<K> } = {
     color: (block, theme) => block.color ?? theme.linkDefault,
     textColor: (block) => block.textColor,
     Fields: LinkFields,
+  },
+  group: {
+    label: "グループ",
+    icon: GROUP_ICON,
+    draft: GroupBlock.extend({ title: z.string().optional(), links: z.array(linkDraft), ...draftPeriod }),
+    empty: (id) => ({ kind: "group", id, layout: "list", links: [] }),
+    stored: (block) => ({ ...block, title: block.title?.trim() || undefined, links: block.links.map(BLOCKS.link.stored) }),
+    images: (block) => block.links.flatMap((link, i) => BLOCKS.link.images(link).map((image) => ({ ...image, path: `links.${i}.${image.path}` }))),
+    keyed: (block, keyOf) => ({ ...block, links: block.links.map((link) => BLOCKS.link.keyed(link, keyOf)) }),
+    drawable: (block) => block.links.some(BLOCKS.link.drawable),
+    summary: (block) => block.title ?? "",
+    untitled: "（題名なし）",
+    name: (block) => block.title?.trim() ?? "",
+    subtitle: (block) => `リンク ${block.links.length} 件`,
+    Fields: GroupFields,
   },
   heading: {
     label: "見出し",
@@ -681,10 +725,13 @@ function BlockMark({ spec, icon = <Icon d={spec.icon} />, color, textColor, imag
   );
 }
 
+// What the row's buttons call a block. `number` is its place, for one without a name.
+export const blockName = (block: EditorBlock, number: string) => specOf(block.kind).name(block) || `${specOf(block.kind).label} ${number}`;
+
 export function BlockRow({
   block,
-  index,
-  count,
+  path,
+  number,
   expanded,
   errors,
   theme,
@@ -693,13 +740,15 @@ export function BlockRow({
   image,
   onChange,
   shareColors,
-  onMove,
+  moves,
+  onUp,
+  onDown,
   onToggle,
   removal,
 }: {
   block: EditorBlock;
-  index: number;
-  count: number;
+  path: string;
+  number: string;
   expanded: boolean;
   errors: FieldErrors;
   theme: ThemeDefinition;
@@ -708,20 +757,22 @@ export function BlockRow({
   image: (id: string) => ImageSlot;
   onChange: (block: EditorBlock) => void;
   shareColors?: () => void;
-  onMove: (to: number) => void;
+  moves?: AddMenuItem[];
+  onUp?: () => void;
+  onDown?: () => void;
   onToggle: () => void;
   removal: Removal;
 }) {
   const spec = specOf(block.kind);
-  const name = spec.name(block) || `${spec.label} ${index + 1}`;
-  // The row is marked with the first image it holds.
-  const [first] = spec.images(block);
+  const name = blockName(block, number);
+  // The row is marked with the first image it holds. The links of a group have rows of their own.
+  const [first] = block.kind === "group" ? [] : spec.images(block);
   const slot = first ? image(first.id) : undefined;
   const mark = slot?.picked?.url ?? (slot?.stored ? mediaPath(slot.stored.key) : undefined);
   const schedule = (menu?: ScheduleMenu) => (
     <ScheduleFields
       period={block}
-      path={`blocks.${index}`}
+      path={path}
       name={name}
       errors={errors}
       clock={clock}
@@ -738,15 +789,14 @@ export function BlockRow({
       title={spec.summary(block) || spec.untitled}
       subtitle={scheduleSubtitle(block, clock.now, spec.subtitle?.(block))}
       expanded={expanded}
-      index={index}
-      count={count}
-      onMove={onMove}
+      onUp={onUp}
+      onDown={onDown}
       onToggle={onToggle}
       removal={removal}
     >
       <spec.Fields
         block={block}
-        path={`blocks.${index}`}
+        path={path}
         name={name}
         errors={errors}
         theme={theme}
@@ -755,6 +805,7 @@ export function BlockRow({
         onChange={(change) => onChange({ ...block, ...change } as EditorBlock)}
         shareColors={shareColors}
         schedule={schedule}
+        moves={moves}
       />
       {block.kind === "link" ? null : schedule()}
     </ListRow>

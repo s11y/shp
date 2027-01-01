@@ -67,6 +67,44 @@
   flex: 0 0 22px;
 }
 
+/* A group's links in two columns, as far apart as the blocks of the theme. */
+.sk-group-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: inherit;
+}
+
+/* Half the width goes to the label: no arrow, no room that only keeps it centered. The doubled class outranks the
+   themes' rules. */
+.sk-group-grid.sk-group-grid > a:not([data-layout], .sk-ed-link) {
+  padding-inline: 12px;
+}
+
+.sk-group-grid > a > svg {
+  display: none;
+}
+
+.sk-group-grid.sk-group-grid > [data-layout="thumb"]:not(.sk-ed-link) {
+  grid-template-columns: auto minmax(0, 1fr);
+  padding-right: 12px;
+}
+
+.sk-group-grid.sk-group-grid > [data-layout="card"] > span:not(.sk-ed-index, .sk-ed-label) {
+  padding-inline: 12px;
+}
+
+.sk-group-grid.sk-group-grid > a > .sk-icon-label::after {
+  display: none;
+}
+
+.sk-group-grid > a > .sk-icon-label:not(.sk-pop-label, .sk-ed-label) {
+  justify-content: center;
+}
+
+.sk-group-grid > a > .sk-icon-label:not(.sk-pop-label, .sk-ed-label) > span {
+  flex: 0 1 auto;
+}
+
 /* The player of an embed block. Each theme rounds and frames the box, or rules off the row around it. */
 .sk-embed-box {
   box-sizing: border-box;

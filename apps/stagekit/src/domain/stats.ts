@@ -65,6 +65,8 @@ function clickLabels(block: Block): [id: string, label: string][] {
   switch (block.kind) {
     case "link":
       return [[block.id, block.label]];
+    case "group":
+      return block.links.flatMap(clickLabels);
     case "map":
       return [[block.id, `${block.label ?? block.query}（経路）`]];
     case "feed":

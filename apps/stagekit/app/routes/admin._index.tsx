@@ -1,4 +1,4 @@
-import { Button, Card, EmptyState, Icon, IconButton, ICONS, Rows, SelectField, TextArea, TextField } from "@shp/ui";
+import { Button, Card, EmptyState, FieldError, Icon, IconButton, ICONS, Rows, SelectField, TextArea, TextField } from "@shp/ui";
 import { eq } from "drizzle-orm";
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
 import { Form, useFetcher, useLocation, useNavigation } from "react-router";
@@ -9,23 +9,27 @@ import { createDb, getFeeds, getHomePage, getThemeSettings, saveHome, savePageSe
 import { studios } from "../../src/db/schema";
 import { feedArticle } from "../../src/domain/feed";
 import { timeZoneName, wallClock } from "../../src/domain/schedule";
-import { COVER_ID, Entry, SNS_PLATFORMS, Sections, SnsPlatform, editorImages, feedUrls, pageImageKeys, withoutEntry, type Section } from "../../src/domain/section";
+import { COVER_ID, Entry, SNS_PLATFORMS, Sections, SnsPlatform, editorImages, feedUrls, pageImageKeys, withoutBlock, withoutEntry, type Section } from "../../src/domain/section";
 import { DEFAULT_THEME } from "../../src/domain/theme";
 import { findFeed } from "../../src/feed/fetch";
 import { checkImage, deleteImage, putImage, type CheckedImage, type ImageKind } from "../../src/storage/r2";
 import { ImagePicker, ImageUploads, useImagePick, useImagePicks, type ImageSlot } from "../admin/image-picker";
+import { allRows, groupOf, moveIntoGroup, moveOutOfGroup, replaceBlock, stepBlock, swapped } from "../admin/block-moves";
 import {
   AddBlockMenu,
+  blockName,
   BlockRow,
   blockUploads,
   DraftBlock,
   editorBlock,
+  GROUP_ICON,
   imageField,
   isDrawable,
   keyedBlock,
   storedBlock,
   withSharedColors,
   type EditorBlock,
+  type EditorBlockOf,
 } from "../admin/blocks";
 import { CoverCard, DraftCover, storedCover } from "../admin/cover-card";
 import { ColorField } from "@shp/ui/color-field";
@@ -282,16 +286,15 @@ const hasErrorsFor = (errors: FieldErrors, prefix: string) => Object.keys(errors
 
 function erroredRows(state: Editing, errors: FieldErrors): string[] {
   return [
-    ...state.blocks.filter((_, i) => hasErrorsFor(errors, `blocks.${i}.`)).map((b) => b.id),
+    ...state.blocks.flatMap((block, i) => {
+      const flagged = (path: string) => hasErrorsFor(errors, `${path}.`);
+      if (block.kind !== "group") return flagged(`blocks.${i}`) ? [block.id] : [];
+      // An error of a link is in the link's own row, and one of the links as a whole is always in sight.
+      const own = Object.keys(errors).some((key) => key.startsWith(`blocks.${i}.`) && !key.startsWith(`blocks.${i}.links`));
+      return [...(own ? [block.id] : []), ...block.links.filter((_, j) => flagged(`blocks.${i}.links.${j}`)).map(({ id }) => id)];
+    }),
     ...state.sns.filter((_, i) => hasErrorsFor(errors, `sns.${i}.`)).map((a) => a.id),
   ];
-}
-
-function move<T>(list: T[], from: number, to: number): T[] {
-  const next = list.slice();
-  const [item] = next.splice(from, 1);
-  next.splice(to, 0, item!);
-  return next;
 }
 
 const rowSelector = (id: string, inner: string) => `[data-row="${CSS.escape(id)}"] ${inner}`;
@@ -414,14 +417,13 @@ export default function AdminIndex({ loaderData, actionData }: Route.ComponentPr
     patch(next);
   };
   const addBlock = (block: EditorBlock) => addRow(block.id, { blocks: [...state.blocks, block] });
+  const addLink = (group: EditorBlockOf<"group">) => {
+    const id = crypto.randomUUID();
+    addRow(id, { blocks: replaceBlock(state.blocks, { ...group, links: [...group.links, { kind: "link", id, label: "", url: "" }] }) });
+  };
   const addSns = () => {
     const id = crypto.randomUUID();
     addRow(id, { sns: [...state.sns, { id, platform: SNS_PLATFORMS[0], url: "" }] });
-  };
-  const removeRow = (id: string, section: "blocks" | "sns") => {
-    focusAfterRender([`[data-add="${section}"]`]);
-    setRowOpen(id, false);
-    setState((s) => ({ ...s, [section]: s[section].filter((row) => row.id !== id) }));
   };
   const removal = (entry: Entry | null, drop: () => void): Removal => ({
     stored: entry !== null,
@@ -439,28 +441,58 @@ export default function AdminIndex({ loaderData, actionData }: Route.ComponentPr
     leaving.current = null;
   }, [removing]);
 
-  const moveBlock = (from: number, to: number) => {
-    focusAfterRender(moveSelectors(state.blocks[from]!.id, to < from ? "up" : "down"));
-    patch({ blocks: move(state.blocks, from, to) });
+  // Absent where there is no way further.
+  const stepTo = (id: string, dir: "up" | "down") => {
+    const blocks = stepBlock(state.blocks, id, dir);
+    return blocks && (() => {
+      focusAfterRender(moveSelectors(id, dir));
+      patch({ blocks });
+    });
+  };
+  // The ways into and out of a group from a link's menu, however far it is.
+  const linkMoves = (id: string) => {
+    const from = groupOf(state.blocks, id);
+    const moveTo = (blocks: EditorBlock[]) => () => {
+      focusAfterRender([rowSelector(id, "[data-edit]")]);
+      setRowOpen(id, false);
+      patch({ blocks });
+    };
+    return [
+      ...state.blocks.flatMap((block, i) =>
+        block.kind === "group" && block !== from
+          ? [{ id: `into-${block.id}`, label: `${blockName(block, `${i + 1}`)}に入れる`, icon: GROUP_ICON, onSelect: moveTo(moveIntoGroup(state.blocks, id, block.id)) }]
+          : [],
+      ),
+      ...(from ? [{ id: "out", label: "グループから出す", icon: "M13 4H4v16h9M10 12h11M17 8l4 4-4 4", onSelect: moveTo(moveOutOfGroup(state.blocks, id)) }] : []),
+    ];
   };
   const moveSns = (from: number, to: number) => {
     focusAfterRender(moveSelectors(state.sns[from]!.id, to < from ? "up" : "down"));
-    patch({ sns: move(state.sns, from, to) });
+    patch({ sns: swapped(state.sns, from, to) });
   };
-  const blockRemoval = (block: EditorBlock) =>
-    removal(loaderData.initial.blocks.some(({ id }) => id === block.id) ? { block: block.id } : null, () => {
-      blockUploads(block).forEach(({ id }) => images.unpick(id));
-      removeRow(block.id, "blocks");
-    });
+  const blockRemoval = (block: EditorBlock): Removal => {
+    const group = groupOf(state.blocks, block.id);
+    const kept = block.kind === "group" ? block.links : [];
+    return {
+      ...removal(allRows(loaderData.initial.blocks).some(({ id }) => id === block.id) ? { block: block.id } : null, () => {
+        if (block.kind !== "group") blockUploads(block).forEach(({ id }) => images.unpick(id));
+        focusAfterRender([...kept.slice(0, 1).map(({ id }) => rowSelector(id, "[data-edit]")), ...(group ? [`[data-add-link="${CSS.escape(group.id)}"]`] : []), '[data-add="blocks"]']);
+        setRowOpen(block.id, false);
+        setState((s) => ({ ...s, blocks: withoutBlock(s.blocks, block.id) }));
+      }),
+      note: kept.length > 0 ? "中のリンクは消えずに、一覧に戻ります。" : undefined,
+    };
+  };
   const snsRemoval = (id: string) => {
     // As it is stored, whatever has been typed into the row since.
     const account = loaderData.initial.sns[storedSns.indexOf(id)];
     return removal(account ? { sns: { platform: account.platform, url: account.url } } : null, () => {
       setStoredSns((ids) => ids.filter((stored) => stored !== id));
-      removeRow(id, "sns");
+      focusAfterRender(['[data-add="sns"]']);
+      setRowOpen(id, false);
+      setState((s) => ({ ...s, sns: s.sns.filter((row) => row.id !== id) }));
     });
   };
-  const setBlock = (i: number, block: EditorBlock) => patch({ blocks: state.blocks.map((b, j) => (j === i ? block : b)) });
   const setSns = (i: number, change: Partial<SnsRow>) =>
     patch({ sns: state.sns.map((a, j) => (j === i ? { ...a, ...change } : a)) });
 
@@ -499,6 +531,31 @@ export default function AdminIndex({ loaderData, actionData }: Route.ComponentPr
     accounts: state.sns.filter((a) => a.url),
   };
   const previewSections = [previewProfile, previewBlocks, previewSns];
+
+  const blockRow = (block: EditorBlock, path: string, number: string) => {
+    const shared = block.kind === "link" ? withSharedColors(state.blocks, block) : undefined;
+    return (
+      <BlockRow
+        key={block.id}
+        block={block}
+        path={path}
+        number={number}
+        expanded={open.has(block.id)}
+        errors={errors}
+        theme={theme}
+        clock={loaderData.clock}
+        linkLook={(color) => linkLook(color, design.theme.themeKey, design.theme.settings.buttonFill)}
+        image={imageSlot}
+        onChange={(next) => patch({ blocks: replaceBlock(state.blocks, next) })}
+        shareColors={shared && (() => patch({ blocks: shared }))}
+        moves={block.kind === "link" ? linkMoves(block.id) : undefined}
+        onUp={stepTo(block.id, "up")}
+        onDown={stepTo(block.id, "down")}
+        onToggle={() => toggleRow(block.id)}
+        removal={blockRemoval(block)}
+      />
+    );
+  };
 
   return (
     <Form method="post" encType="multipart/form-data" noValidate className="flex flex-col gap-6" onSubmit={() => { sentSns.current = state.sns.map(({ id }) => id); }}>
@@ -595,28 +652,19 @@ export default function AdminIndex({ loaderData, actionData }: Route.ComponentPr
               <EmptyState icon={ICONS.blocks} title="コンテンツはまだありません" action={<AddBlockMenu first onAdd={addBlock} />} />
             ) : (
               <Rows ordered>
-                {state.blocks.map((block, i) => {
-                  const shared = block.kind === "link" ? withSharedColors(state.blocks, block) : undefined;
-                  return (
-                    <BlockRow
-                      key={block.id}
-                      block={block}
-                      index={i}
-                      count={state.blocks.length}
-                      expanded={open.has(block.id)}
-                      errors={errors}
-                      theme={theme}
-                      clock={loaderData.clock}
-                      linkLook={(color) => linkLook(color, design.theme.themeKey, design.theme.settings.buttonFill)}
-                      image={imageSlot}
-                      onChange={(next) => setBlock(i, next)}
-                      shareColors={shared && (() => patch({ blocks: shared }))}
-                      onMove={(to) => moveBlock(i, to)}
-                      onToggle={() => toggleRow(block.id)}
-                      removal={blockRemoval(block)}
-                    />
-                  );
-                })}
+                {state.blocks.flatMap((block, i) => [
+                  blockRow(block, `blocks.${i}`, `${i + 1}`),
+                  block.kind === "group" ? (
+                    <li key={`${block.id}-links`} className="ml-5 flex list-none flex-col items-start gap-2 border-l-2 border-line pl-3 *:self-stretch">
+                      {block.links.length > 0 ? <Rows ordered>{block.links.map((link, j) => blockRow(link, `blocks.${i}.links.${j}`, `${i + 1}-${j + 1}`))}</Rows> : null}
+                      <Button data-add-link={block.id} className="self-start!" aria-label={`${blockName(block, `${i + 1}`)}にリンクを追加`} onClick={() => addLink(block)}>
+                        <Icon d={ICONS.plus} />
+                        リンクを追加
+                      </Button>
+                      <FieldError errors={errors[`blocks.${i}.links`]} />
+                    </li>
+                  ) : null,
+                ])}
               </Rows>
             )}
           </Card>
@@ -647,9 +695,8 @@ export default function AdminIndex({ loaderData, actionData }: Route.ComponentPr
                     title={snsLabel(account.platform)}
                     subtitle={rowSubtitle(account.url, account.openInBrowser)}
                     expanded={open.has(account.id)}
-                    index={i}
-                    count={state.sns.length}
-                    onMove={(to) => moveSns(i, to)}
+                    onUp={i > 0 ? () => moveSns(i, i - 1) : undefined}
+                    onDown={i < state.sns.length - 1 ? () => moveSns(i, i + 1) : undefined}
                     onToggle={() => toggleRow(account.id)}
                     removal={snsRemoval(account.id)}
                   >

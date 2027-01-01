@@ -8,6 +8,7 @@ import { EmbedFrame } from "./embed-frame";
 import { Faq } from "./faq";
 import { FeedView } from "./feed";
 import { Gallery } from "./gallery";
+import { GroupView } from "./group";
 import { LinkLabel } from "./link-label";
 import { MapView } from "./map";
 import { linkColorProps, textColorStyle } from "./page-vars";
@@ -39,6 +40,7 @@ export function stackSections(key: ThemeKey, { avatarSize, linkTrailing }: { ava
         {linkTrailing}
       </a>
     ),
+    group: ({ block }) => <GroupView block={block} heading={blocks.heading} link={blocks.link} />,
     heading: ({ block }) => <h2 className={name("heading")}>{block.text}</h2>,
     text: ({ block }) => <TextBlockView block={block} className={name("text")} />,
     embed: ({ block }) => <EmbedFrame url={block.url} className={name("embed")} />,

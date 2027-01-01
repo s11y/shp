@@ -6,6 +6,7 @@ import { EmbedFrame } from "../embed-frame";
 import { Faq } from "../faq";
 import { FeedView } from "../feed";
 import { Gallery } from "../gallery";
+import { GroupView } from "../group";
 import { LinkLabel } from "../link-label";
 import { MapView } from "../map";
 import { linkColorProps, textColorStyle } from "../page-vars";
@@ -25,6 +26,7 @@ const editorialBlocks: BlockComponents = {
       </svg>
     </a>
   ),
+  group: ({ block }) => <GroupView block={block} heading={editorialBlocks.heading} link={editorialBlocks.link} />,
   heading: ({ block }) => <h2 className="sk-ed-heading">{block.text}</h2>,
   text: ({ block }) => <TextBlockView block={block} className="sk-ed-text" />,
   embed: ({ block }) => <EmbedFrame url={block.url} className="sk-ed-embed" />,

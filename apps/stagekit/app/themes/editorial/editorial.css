@@ -214,6 +214,15 @@
   --sk-link-pad: 12px;
 }
 
+/* The rows of the two columns are ruled apart. */
+.sk-ed-blocks > .sk-group-grid {
+  column-gap: 20px;
+}
+
+.sk-group-grid > .sk-ed-link {
+  column-gap: 10px;
+}
+
 .sk-ed-link > svg {
   flex: none;
   transition: transform 0.12s ease;
