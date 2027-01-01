@@ -53,6 +53,7 @@
   .ui-bare { padding: 0; border: 0; background: none; cursor: pointer; }
   .ui-button:disabled, .ui-bare:disabled { cursor: not-allowed; }
   .ui-button:disabled { opacity: 0.6; }
+  .ui-button-primary:disabled { background: var(--ui-line); color: var(--ui-muted); opacity: 1; }
   .ui-button-text:disabled { background: none; color: var(--ui-faint); opacity: 1; }
   :is(.ui-button, .ui-bare, .ui-nav-item, .ui-focus):focus-visible { outline: 2px solid var(--ui-ink); outline-offset: 2px; }
 

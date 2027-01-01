@@ -4,6 +4,8 @@ import { CopyIconButton } from "@shp/ui/copy";
 import { DailyChart, shortDate } from "@shp/ui/line-chart";
 import { QrCode } from "@shp/ui/qr-code";
 import { rejected, saved, useFlash } from "@shp/ui/flash";
+import { useUnsaved } from "@shp/ui/unsaved";
+import { useState } from "react";
 import { data, Form, Link, redirect, useNavigation } from "react-router";
 import { z } from "zod";
 import { notFound, parseForm } from "../../src/form";
@@ -38,6 +40,8 @@ export async function action({ request, params, context: { env } }: Route.Action
 export default function AdminLink({ loaderData: { link, days, address, href, qr }, actionData }: Route.ComponentProps) {
   const sending = useNavigation().state !== "idle";
   useFlash(actionData?.flash);
+  const [form, setForm] = useState<HTMLFormElement | null>(null);
+  const unsaved = useUnsaved(form, actionData?.ok ? actionData : null);
   const name = link.title || link.slug;
   const values = actionData?.ok === false ? actionData.values : link;
   return (
@@ -63,10 +67,10 @@ export default function AdminLink({ loaderData: { link, days, address, href, qr 
       </Card>
       <QrCode {...qr} label={`${address} のQRコード`} fileName={link.slug} />
       {/* A new key shows the values as they were stored. Refused ones stay as typed. */}
-      <Form method="post" className="ui-card" key={JSON.stringify([link.slug, link.url, link.title])} noValidate>
+      <Form method="post" className="ui-card" key={JSON.stringify([link.slug, link.url, link.title])} ref={setForm} noValidate>
         <TextField name="url" label="リンク元" inputMode="url" autoCapitalize="none" defaultValue={values.url} errors={actionData?.errors.url} />
         <TextField name="title" label="タイトル（任意）" maxLength={80} defaultValue={values.title} errors={actionData?.errors.title} />
-        <div className="actions"><Button type="submit" variant="primary" disabled={sending}>保存する</Button></div>
+        <div className="actions"><Button type="submit" variant="primary" disabled={sending || !unsaved}>保存する</Button></div>
       </Form>
       <Card title="クリック数" hint={`全部で ${link.clicks}回・過去30日は ${days.reduce((sum, day) => sum + day.count, 0)}回`}>
         <DailyChart days={days} />

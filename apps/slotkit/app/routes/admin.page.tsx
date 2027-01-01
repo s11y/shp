@@ -1,7 +1,8 @@
 import { Breadcrumb, Button, Card, CheckField, ErrorNote, ICONS, IconButton, PageHead, SelectField, TextArea, TextField } from "@shp/ui";
 import { ConfirmDialog } from "@shp/ui/confirm";
 import { DateRangeField, type DateRange } from "@shp/ui/date-time";
-import { useEffect, useRef, useState } from "react";
+import { useUnsaved } from "@shp/ui/unsaved";
+import { useEffect, useState } from "react";
 import { data, Form, Link, redirect, useNavigation } from "react-router";
 import { z } from "zod";
 import { json, notFound, parseForm, required, text, type FieldErrors } from "../../src/form";
@@ -74,16 +75,17 @@ export default function EditPage({ loaderData: { page, share, today }, actionDat
   const isNew = params.id === "new";
   const title = isNew ? "予約ページ作成" : page.title;
   const [period, setPeriod] = useState<DateRange>({ start: page.rules.firstDay ?? undefined, end: page.rules.lastDay ?? undefined });
-  const formRef = useRef<HTMLFormElement>(null);
+  const [form, setForm] = useState<HTMLFormElement | null>(null);
+  const unsaved = useUnsaved(form);
   useEffect(() => {
-    if (actionData) formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
+    if (actionData) form?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
   }, [actionData]);
   // The other rules are picked from lists, so their errors have no field to stand under.
   const { title: titleErrors, slug: slugErrors, location: locationErrors, description: descriptionErrors, firstDay: firstDayErrors, lastDay: lastDayErrors, ...others } = actionData?.errors ?? {};
   return (
     <>
       <Breadcrumb current={title}><Link to="/admin">予定</Link></Breadcrumb>
-      <Form method="post" className="stack" key={params.id} ref={formRef} noValidate>
+      <Form method="post" className="stack" key={params.id} ref={setForm} noValidate>
         <PageHead title={title}>
           <div className="actions">
             {!isNew && (
@@ -95,7 +97,7 @@ export default function EditPage({ loaderData: { page, share, today }, actionDat
                 決まった予定は残ります。
               </ConfirmDialog>
             )}
-            <Button type="submit" variant="primary" disabled={sending}>{sending ? "保存しています…" : isNew ? "作成する" : "保存する"}</Button>
+            <Button type="submit" variant="primary" disabled={sending || (!isNew && !unsaved)}>{sending ? "保存しています…" : isNew ? "作成する" : "保存する"}</Button>
           </div>
         </PageHead>
         <ErrorNote>{Object.values(others)[0]?.[0]}</ErrorNote>

@@ -215,6 +215,9 @@ describe("アカウント", () => {
     await signedIn("m@example.com", "member");
     const res = await post("/_gateway/account/profile", { name: "Owner", email: "m@example.com" }, owner);
     expect(res.status).toBe(422);
+    // What was typed is drawn again but not stored, so the save button must not wait for a change.
+    expect(await res.text()).not.toContain("data-save=");
+    expect(await (await get("/_gateway/account", owner)).text()).toMatch(/<form[^>]*data-save=/);
     expect(await login(OWNER.email, OWNER.password)).not.toBeNull();
   });
 

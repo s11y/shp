@@ -187,7 +187,8 @@ export function MembersPage(props: {
                       {about}
                       <Toggle icon={ICONS.pencil} label="編集" />
                     </summary>
-                    <form className="stack" method="post" action={`${base}/update`} noValidate>
+                    {/* A refused draft is drawn as it was typed, and is not stored. */}
+                    <form className="stack" method="post" action={`${base}/update`} noValidate data-save={draft?.target === member.id ? undefined : ""}>
                       <MemberFields prefix={`edit-${member.id}`} choices={choices} apps={apps} member={member} draft={draft?.target === member.id ? draft : undefined} />
                       <div>
                         <Button type="submit" variant="primary">保存する</Button>
@@ -240,7 +241,7 @@ export function AccountPage(props: { operator: Operator; state: AccountState }) 
     <AdminLayout title="アカウント" section="account" operator={props.operator}>
       <Card id="profile-heading" title="名前とメールアドレス">
         <ErrorNote>{profile.error}</ErrorNote>
-        <form className="stack" method="post" action="/_gateway/account/profile" noValidate>
+        <form className="stack" method="post" action="/_gateway/account/profile" noValidate data-save={profile.error ? undefined : ""}>
           <TextField name="name" label="名前" defaultValue={profile.name} autoComplete="name" required />
           <TextField name="email" label="メールアドレス" type="email" defaultValue={profile.email} autoComplete="email" required />
           <div className="actions">

@@ -99,7 +99,7 @@ function ChoiceForm({ choices, calendarId }: { choices: NonNullable<Connected["c
         <option value="" disabled>選んでください</option>
         {choices.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
       </SelectField>
-      <div><Button type="submit" variant="primary" name="intent" value="choose" disabled={sending}>保存する</Button></div>
+      <div><Button type="submit" variant="primary" name="intent" value="choose" disabled={sending || chosen === current}>保存する</Button></div>
     </Form>
   );
 }
