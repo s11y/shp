@@ -17,10 +17,10 @@ const textOf = (node: Xml): string => {
   return typeof first === "string" ? first : String(child(first, "#text") ?? "");
 };
 
-const ENTITIES: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " ", hellip: "…", mdash: "—", ndash: "–", lsquo: "‘", rsquo: "’", ldquo: "“", rdquo: "”" };
+const ENTITIES = new Map(Object.entries({ amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " ", hellip: "…", mdash: "—", ndash: "–", lsquo: "‘", rsquo: "’", ldquo: "“", rdquo: "”" }));
 function decode(text: string): string {
   return text.replace(/&(?:#(\d{1,7})|#x([\da-f]{1,6})|([a-z]+));/gi, (entity, decimal, hex, name) => {
-    if (name) return ENTITIES[name] ?? entity;
+    if (name) return ENTITIES.get(name) ?? entity;
     const code = decimal ? Number(decimal) : parseInt(hex, 16);
     return code <= 0x10ffff ? String.fromCodePoint(code) : entity;
   });
@@ -71,8 +71,12 @@ function itemOf(item: Xml, base: string): FeedItem[] {
   return [{ title, url, publishedAt: Number.isNaN(published) ? undefined : published, image: imageOf(item, base) }];
 }
 
+const FEED_ROOT = /<(?:rss|feed|rdf:RDF)[\s>]/;
+
 // The newest articles of an RSS or Atom feed, or null for anything else. `text` may stop anywhere.
 export function parseFeed(text: string, url: string): FeedItem[] | null {
+  // Parsing a whole web page as XML would only waste time.
+  if (!FEED_ROOT.test(text.slice(0, 5000))) return null;
   const ends = [...text.matchAll(ITEM_END)].slice(0, MAX_FEED_ITEMS);
   const last = ends.at(-1);
   let xml: Xml;

@@ -24,6 +24,10 @@ describe("フィードの読み取り", () => {
     expect(parseFeed(xml, FEED)).toEqual(expected);
   });
 
+  it("知らない実体参照は、書かれたまま出す", () => {
+    expect(parseFeed(rss(`<item><title>&constructor; &foo;</title><link>${SITE}1</link></item>`), FEED)![0]!.title).toBe("&constructor; &foo;");
+  });
+
   it("日付のない記事も読む", () => {
     expect(parseFeed(rss(item("a")), FEED)).toEqual([{ title: "a", url: `${SITE}a` }]);
   });
