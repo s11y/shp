@@ -1,0 +1,14 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "mailkit",
+  "main": "./workers/app.ts",
+  "compatibility_date": "2026-11-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "observability": { "enabled": true },
+  // The only thing that sends campaigns and copies subscribers to Resend.
+  "triggers": { "crons": ["* * * * *"] },
+  // Sign-ups from one address: each one sends an email.
+  "ratelimits": [{ "name": "SIGNUPS", "namespace_id": "7301", "simple": { "limit": 5, "period": 60 } }],
+  // `pnpm shp deploy apps/mailkit` creates the database and fills in its id.
+  "d1_databases": [{ "binding": "DB", "database_name": "mailkit", "database_id": "00000000-0000-0000-0000-000000000000", "migrations_dir": "migrations" }]
+}

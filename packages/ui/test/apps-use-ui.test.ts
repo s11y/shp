@@ -46,7 +46,7 @@ const rule = (name: string) => RULES.find((r) => r.name === name)!;
 
 describe("the apps use @shp/ui", () => {
   it("looks at every app", () => {
-    expect(new Set(files.map((file) => file.split(path.sep)[1]))).toEqual(new Set(["gateway", "shortkit", "slotkit", "stagekit"]));
+    expect(new Set(files.map((file) => file.split(path.sep)[1]))).toEqual(new Set(["gateway", "mailkit", "shortkit", "slotkit", "stagekit"]));
   });
 
   it.each(RULES)("$name", (r) => {

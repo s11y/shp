@@ -1,0 +1,14 @@
+// Local dev: the built mailkit Worker (run `pnpm build` first), as the app behind the gateway.
+// The template for dev/web.local.jsonc, which `pnpm local:setup` writes with your own key pair.
+{
+  "name": "shp-mailkit",
+  "main": "../build/server/index.js",
+  "compatibility_date": "2026-11-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "assets": { "directory": "../build/client" },
+  // Nothing is mailed: dev/resend.ts stands in for Resend and prints what it is sent.
+  "vars": { "SHP_IDENTITY_PUBLIC_KEYS": "[]", "RESEND_API_KEY": "re_local", "RESEND_API_URL": "http://localhost:8789" },
+  "ratelimits": [{ "name": "SIGNUPS", "namespace_id": "7301", "simple": { "limit": 5, "period": 60 } }],
+  // Local only: the id is a placeholder, nothing here reaches Cloudflare.
+  "d1_databases": [{ "binding": "DB", "database_name": "shp-mailkit--db", "database_id": "00000000-0000-0000-0000-000000000001", "migrations_dir": "../migrations" }]
+}

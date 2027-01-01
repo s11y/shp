@@ -1,0 +1,14 @@
+/* What only mailkit has. The rest is @shp/ui. */
+@import "@shp/ui/ui.css";
+
+.actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.row-link { flex: 1; min-width: 0; text-decoration: none; }
+.row-link:hover .ui-row-title { text-decoration: underline; }
+.search { display: flex; gap: 8px; }
+
+.guest { display: grid; gap: 16px; margin: 0 auto; padding: 40px 16px 64px; }
+.narrow { max-width: 560px; }
+.intro { white-space: pre-wrap; overflow-wrap: anywhere; }
+
+/* Out of sight for people. A bot that fills in every field gives itself away. */
+.trap { position: absolute; left: -9999px; }
