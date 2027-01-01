@@ -697,7 +697,10 @@ export const DraftBlock = z.union(Object.values(BLOCKS).map((spec) => spec.draft
 export const storedBlock = (block: EditorBlock): EditorBlock => specOf(block.kind).stored(block);
 export const blockUploads = (block: EditorBlock) => specOf(block.kind).images(block);
 export const keyedBlock = (block: EditorBlock, keyOf: (id: string) => string | undefined): Block => specOf(block.kind).keyed(block, keyOf);
-export const isDrawable = (block: EditorBlock): boolean => specOf(block.kind).drawable(block);
+const isDrawable = (block: EditorBlock): boolean => specOf(block.kind).drawable(block);
+// What the preview can show: a link just added has no label or URL yet.
+export const drawableBlocks = (blocks: EditorBlock[]): EditorBlock[] =>
+  blocks.filter(isDrawable).map((block) => (block.kind === "group" ? { ...block, links: block.links.filter(isDrawable) } : block));
 // Every link with the colors of this one, or nothing when they all have them.
 export function withSharedColors(blocks: EditorBlock[], { color, textColor }: EditorBlockOf<"link">): EditorBlock[] | undefined {
   if (linksOf(blocks).every((link) => link.color === color && link.textColor === textColor)) return undefined;

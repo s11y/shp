@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { FlashProvider, rejected, saved } from "@shp/ui/flash";
 import AdminPage from "../../app/routes/admin._index";
 import { DEFAULT_THEME } from "../../src/domain/theme";
-import { withoutBlock } from "../../src/domain/section";
+import { withoutEntry } from "../../src/domain/section";
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 
@@ -23,7 +23,7 @@ const Stub = createRoutesStub([
     action: async ({ request }) => {
       const form = await request.formData();
       if (form.has("remove")) {
-        blocks = withoutBlock(blocks, JSON.parse(String(form.get("remove"))).block);
+        blocks = (withoutEntry([{ type: "blocks", blocks }], JSON.parse(String(form.get("remove")))) as any)[0].blocks;
         return saved();
       }
       const payload = JSON.parse(String(form.get("payload")));
@@ -102,6 +102,25 @@ describe("グループの編集", () => {
     expect(rows()).toEqual(["a", "h", "b", "c", "d"]);
     expect(focused()).toBe("b");
     expect($<HTMLButtonElement>('header button[type="submit"]').disabled).toBe(true);
+  });
+
+  it("保存済みの最後のリンクを消すと、グループも一緒に消え、未保存の変更は残らない", async () => {
+    for (const id of ["b", "c"]) {
+      await click(row(id, "[data-edit]"));
+      await click(row(id, ".ui-button-danger"));
+      await click("dialog[open] .ui-button-destroy");
+    }
+    expect(rows()).toEqual(["a", "h", "d"]);
+    expect($<HTMLButtonElement>('header button[type="submit"]').disabled).toBe(true);
+  });
+
+  it("入力前のリンクを固定しても、プレビューに空のボタンは出ない", async () => {
+    await click('[data-add-link="g"]');
+    const added = focused()!;
+    await click(row(added, '[data-add="options"]'));
+    await click('[data-add-item="pinned"]');
+    expect(document.querySelectorAll('a[href=""]')).toHaveLength(0);
+    expect(document.querySelectorAll(".sk-pinned")).toHaveLength(0);
   });
 
   it("中のリンクのエラーは、そのリンクの行だけを開く", async () => {

@@ -351,15 +351,23 @@ export const feedUrls = (sections: Section[]): string[] =>
 export const Entry = z.union([z.object({ block: z.string() }), z.object({ sns: z.object({ platform: SnsPlatform, url: z.string() }) })]);
 export type Entry = z.infer<typeof Entry>;
 
+type Period = { showFrom?: string; showUntil?: string };
+
+// When both periods show. Two that never meet become one long over, as a period has to start before it ends.
+function sharedPeriod(a: Period, b: Period): Period {
+  const showFrom = [a.showFrom, b.showFrom].filter(Boolean).sort().at(-1);
+  const showUntil = [a.showUntil, b.showUntil].filter(Boolean).sort()[0];
+  return showFrom && showUntil && showFrom >= showUntil ? { showFrom: undefined, showUntil: "2000-01-01T00:00" } : { showFrom, showUntil };
+}
+
 // The blocks without one of them, which may be a link of a group. The links of a group that goes stay in its
-// place, and keep its period unless they have their own.
+// place, and show only when they did inside it.
 export function withoutBlock<B extends AnyBlock>(blocks: B[], id: string): B[] {
   return blocks.flatMap((block): B[] => {
     if (block.kind !== "group") return block.id === id ? [] : [block];
     const links = block.links as LinkOf<B>[];
     if (block.id !== id) return [{ ...block, links: links.filter((link) => link.id !== id) }];
-    const { showFrom, showUntil } = block;
-    return links.map((link) => (link.showFrom || link.showUntil ? link : { ...link, showFrom, showUntil }));
+    return links.map((link) => ({ ...link, ...sharedPeriod(block, link) }));
   });
 }
 

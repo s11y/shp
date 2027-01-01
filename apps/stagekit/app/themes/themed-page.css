@@ -85,8 +85,16 @@
   padding-inline: 12px;
 }
 
-.sk-group-grid > a > svg {
+/* A small image already takes the icon's room. */
+.sk-group-grid > a > svg,
+.sk-group-grid > [data-layout="thumb"] > .sk-icon-label > svg {
   display: none;
+}
+
+/* The images of a row line up, however long the labels are. */
+.sk-group-grid.sk-group-grid > [data-layout="card"] {
+  justify-content: flex-start;
+  align-content: flex-start;
 }
 
 .sk-group-grid.sk-group-grid > [data-layout="thumb"]:not(.sk-ed-link) {

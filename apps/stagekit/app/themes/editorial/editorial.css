@@ -233,8 +233,19 @@
   padding-inline: 12px;
 }
 
+/* Bordered buttons are apart already, and have less room inside. */
+.sk-ed:is([data-button-shape], [data-button-fill]) .sk-group-grid {
+  column-gap: 10px;
+}
+
 .sk-ed:is([data-button-shape], [data-button-fill]) .sk-group-grid > .sk-ed-link[data-layout="thumb"] {
-  padding-right: 8px;
+  column-gap: 8px;
+  padding-inline: 6px;
+}
+
+.sk-ed:is([data-button-shape], [data-button-fill]) .sk-group-grid > [data-layout="thumb"] > .sk-ed-link-image {
+  width: 40px;
+  height: 40px;
 }
 
 .sk-ed-link > svg {

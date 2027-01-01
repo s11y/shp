@@ -24,7 +24,7 @@ import {
   editorBlock,
   GROUP_ICON,
   imageField,
-  isDrawable,
+  drawableBlocks,
   keyedBlock,
   storedBlock,
   withSharedColors,
@@ -473,12 +473,15 @@ export default function AdminIndex({ loaderData, actionData }: Route.ComponentPr
   const blockRemoval = (block: EditorBlock): Removal => {
     const group = groupOf(state.blocks, block.id);
     const kept = block.kind === "group" ? block.links : [];
+    const stored = allRows(loaderData.initial.blocks).some(({ id }) => id === block.id);
     return {
-      ...removal(allRows(loaderData.initial.blocks).some(({ id }) => id === block.id) ? { block: block.id } : null, () => {
+      ...removal(stored ? { block: block.id } : null, () => {
         if (block.kind !== "group") blockUploads(block).forEach(({ id }) => images.unpick(id));
         focusAfterRender([...kept.slice(0, 1).map(({ id }) => rowSelector(id, "[data-edit]")), ...(group ? [`[data-add-link="${CSS.escape(group.id)}"]`] : []), '[data-add="blocks"]']);
         setRowOpen(block.id, false);
-        setState((s) => ({ ...s, blocks: withoutBlock(s.blocks, block.id) }));
+        // The server drops a group with its last link.
+        const emptied = (b: EditorBlock) => stored && b.id === group?.id && b.kind === "group" && b.links.length === 0;
+        setState((s) => ({ ...s, blocks: withoutBlock(s.blocks, block.id).filter((b) => !emptied(b)) }));
       }),
       note: kept.length > 0 ? "中のリンクは消えずに、一覧に戻ります。" : undefined,
     };
@@ -519,7 +522,7 @@ export default function AdminIndex({ loaderData, actionData }: Route.ComponentPr
   };
   const previewBlocks = {
     type: "blocks" as const,
-    blocks: state.blocks.filter(isDrawable).map((block) => keyedBlock(storedBlock(block), previewKeyOf)),
+    blocks: drawableBlocks(state.blocks).map((block) => keyedBlock(storedBlock(block), previewKeyOf)),
   };
   const imageSrcs = Object.fromEntries(Object.entries(images.picked).map(([id, { url }]) => [id, url]));
   const theme = THEMES[design.theme.themeKey];

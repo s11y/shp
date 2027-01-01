@@ -1,7 +1,7 @@
 import { env, exports } from "cloudflare:workers";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { secondsUntilChange, shownSections } from "../src/domain/schedule";
-import { Sections, withoutBlock, type Block, type Section } from "../src/domain/section";
+import { Sections, linksOf, withoutBlock, type Block, type Section } from "../src/domain/section";
 import { THEME_KEYS } from "../src/domain/theme";
 import { base, get, identityHeaders, resetDb } from "./helpers";
 import { THEME_CLASSES } from "./theme-classes";
@@ -134,9 +134,18 @@ describe("グループの削除", () => {
     expect((await storedBlocks()).map(({ id }) => id)).toEqual(["y"]);
   });
 
-  it("期間中でないグループを消しても、中のリンクが急に公開されない", () => {
-    const period = { showFrom: "2030-01-01T00:00" };
-    const own = { showUntil: "2028-01-01T00:00" };
-    expect(withoutBlock([group([link("a"), link("b", own)], period) as Block], "g")).toEqual([link("a", period), link("b", own)]);
+  it("グループを消しても、中のリンクが見える時刻は変わらない", () => {
+    const times = ["2026", "2027", "2028", "2029"].map((year) => `${year}-01-01T00:00`);
+    const periods = [undefined, ...times].flatMap((showFrom) =>
+      [undefined, ...times].filter((showUntil) => !showFrom || !showUntil || showFrom < showUntil).map((showUntil) => ({ showFrom, showUntil })),
+    );
+    const shownIds = (blocks: Block[], now: string) => linksOf(shownSections([{ type: "blocks", blocks }], now).flatMap((s) => (s.type === "blocks" ? s.blocks : []))).map(({ id }) => id);
+    for (const outer of periods)
+      for (const inner of periods) {
+        const before = [group([link("a", inner)], outer) as Block];
+        const after = withoutBlock(before, "g");
+        expect(Sections.safeParse([{ type: "blocks", blocks: after }]).success).toBe(true);
+        for (const now of ["2025-06-01T00:00", ...times]) expect(shownIds(after, now), JSON.stringify({ outer, inner, now })).toEqual(shownIds(before, now));
+      }
   });
 });
