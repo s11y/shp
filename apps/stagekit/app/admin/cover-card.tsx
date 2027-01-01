@@ -1,14 +1,13 @@
 import { Card, SelectField, TextArea } from "@shp/ui";
 import type { FieldErrors } from "@shp/ui/flash";
 import { z } from "zod";
+import { linksOf } from "../../src/domain/section";
 import type { EditorBlock } from "./blocks";
 import { BlockImagePicker, type ImageSlot } from "./image-picker";
 
 // The cover while it is edited. It is there while the page has a photo; the photo's key stays with the server.
 export const DraftCover = z.object({ text: z.string(), linkId: z.string().optional() });
 export type DraftCover = z.infer<typeof DraftCover>;
-
-const linksOf = (blocks: EditorBlock[]) => blocks.filter((block) => block.kind === "link");
 
 // The cover as the server stores it, its image aside. A link that was deleted is no longer its button.
 export const storedCover = ({ text, linkId }: DraftCover, blocks: EditorBlock[]) => ({

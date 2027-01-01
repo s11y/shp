@@ -220,16 +220,46 @@ export type BlockOf<K extends BlockKind> = Extract<Block, { kind: K }>;
 
 export const MAX_PINNED = 3;
 
-export const isPinned = (block: { kind: BlockKind; pinned?: boolean }) => block.kind === "link" && block.pinned === true;
+// A stored block, or one the editor holds, whose images have no keys.
+type AnyBlock = { [K in BlockKind]: { kind: K } & (K extends "slides" | "gallery" ? { slides: object[] } : unknown) }[BlockKind];
+type LinkOf<B> = Extract<B, { kind: "link" }>;
+type SlideOf<B> = Extract<B, { kind: "slides" | "gallery" }> extends { slides: (infer S)[] } ? S : never;
+
+// Every link button among the blocks, in the order it is shown.
+export const linksOf = <B extends AnyBlock>(blocks: B[]): LinkOf<B>[] => blocks.filter((block): block is LinkOf<B> => block.kind === "link");
+
+// The blocks with each link button changed, and each slide, which may be a link too.
+export function mapLinks<B extends AnyBlock>(
+  blocks: B[],
+  { link, slide }: { link: (link: LinkOf<B>) => LinkOf<B>; slide?: (slide: SlideOf<B>) => SlideOf<B> },
+): B[] {
+  return blocks.map((block): B => {
+    switch (block.kind) {
+      case "link":
+        return link(block as LinkOf<B>);
+      case "slides":
+      case "gallery":
+        return slide ? { ...block, slides: (block.slides as SlideOf<B>[]).map(slide) } : block;
+      case "heading":
+      case "text":
+      case "embed":
+      case "faq":
+      case "map":
+      case "feed":
+        return block;
+    }
+  });
+}
 
 // The page's own content, in the order it is shown.
 export const BlocksSection = z.object({
   type: z.literal("blocks"),
   blocks: z.array(Block).superRefine((blocks, ctx) => {
     // Every one over the limit is named, so that the editor marks its row.
-    blocks.flatMap((block, i) => (isPinned(block) ? [i] : [])).slice(MAX_PINNED).forEach((i) =>
-      ctx.addIssue({ code: "custom", path: [i, "pinned"], message: `画面下に固定できるリンクは ${MAX_PINNED} つまでです` }),
-    );
+    const pinned = linksOf(blocks).filter((link) => link.pinned);
+    for (const link of pinned.slice(MAX_PINNED)) {
+      ctx.addIssue({ code: "custom", path: [blocks.indexOf(link), "pinned"], message: `画面下に固定できるリンクは ${MAX_PINNED} つまでです` });
+    }
   }),
 });
 
@@ -315,28 +345,12 @@ export function withoutEntry(sections: Section[], entry: Entry): Section[] {
 export function withExternalLinks(sections: Section[], open: ((url: string) => string) | null): Section[] {
   const resolve = <T extends { url?: string; openInBrowser?: boolean }>({ openInBrowser, ...link }: T) =>
     openInBrowser && open && link.url ? { ...link, url: open(link.url) } : link;
-  const resolveBlock = (block: Block): Block => {
-    switch (block.kind) {
-      case "link":
-        return resolve(block);
-      case "heading":
-      case "text":
-      case "embed":
-      case "faq":
-      case "map":
-      case "feed":
-        return block;
-      case "slides":
-      case "gallery":
-        return { ...block, slides: block.slides.map(resolve) };
-    }
-  };
   return sections.map((section) => {
     switch (section.type) {
       case "profile":
         return section;
       case "blocks":
-        return { ...section, blocks: section.blocks.map(resolveBlock) };
+        return { ...section, blocks: mapLinks(section.blocks, { link: resolve, slide: resolve }) };
       case "sns":
         return { ...section, accounts: section.accounts.map(resolve) };
     }
