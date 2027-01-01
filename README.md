@@ -76,7 +76,7 @@ pnpm --filter @stagekit/web local
 | [`packages/cli`](packages/cli/README.md) | `pnpm shp` コマンド（説明は英語） |
 | [`packages/ui`](packages/ui/README.md) | 管理画面で共通の見た目と部品 |
 | `packages/app-sdk` | アプリの定義と、ゲートウェイから渡されるログイン情報の確認 |
-| `site` | [shp-app.com](https://shp-app.com/) の紹介ページ。`pnpm site:deploy` で公開します |
+| `site` | [shp-app.com](https://shp-app.com/) の紹介ページと問い合わせフォーム。`pnpm site:deploy` で公開します。問い合わせの宛先は secret の `CONTACT_TO` です |
 
 ## ライセンス
 

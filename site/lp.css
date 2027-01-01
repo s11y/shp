@@ -76,6 +76,16 @@ summary{cursor:pointer;font-weight:700;font-size:17px;padding:12px 0}
 details p{padding:0 0 14px;color:var(--soft)}
 .faq{margin-top:28px}
 
+.contact{min-height:80vh;padding-top:16px}
+.contact form{display:grid;max-width:640px;margin-top:32px}
+.contact label{margin-top:20px;font-weight:700}
+.contact input,.contact textarea{width:100%;min-height:52px;margin-top:6px;padding:12px 14px;border:1px solid #767676;border-radius:12px;background:#fff;color:inherit;font:inherit}
+.contact textarea{resize:vertical}
+.contact button{justify-self:start;min-height:52px;margin-top:20px;padding:0 26px;border:0;border-radius:12px;background:var(--ink);color:#fff;font:inherit;font-weight:900;cursor:pointer}
+.contact button:hover{background:#333}
+.contact button:disabled{opacity:.5;cursor:default}
+.contact .result{min-height:1.8em;margin-top:16px;font-weight:700}
+
 footer{background:var(--ink);color:#fff;padding:32px max(5vw,20px)}
 footer .in{display:flex;flex-wrap:wrap;gap:4px 24px;align-items:center}
 footer a{display:inline-flex;align-items:center;min-height:44px}

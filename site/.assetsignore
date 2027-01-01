@@ -1,3 +1,11 @@
 wrangler.jsonc
 .wrangler
 .DS_Store
+.dev.vars*
+.env*
+node_modules
+package.json
+tsconfig.json
+worker-configuration.d.ts
+worker
+test

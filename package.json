@@ -12,6 +12,6 @@
     "test": "pnpm -r test",
     "build": "pnpm -r build",
     "shp": "node packages/cli/src/cli.ts",
-    "site:deploy": "pnpm -C apps/gateway exec wrangler deploy --config ../../site/wrangler.jsonc"
+    "site:deploy": "pnpm -C site run deploy"
   }
 }

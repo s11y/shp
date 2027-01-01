@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>お問い合わせ | shp</title>
+<meta name="description" content="shp と、そのアプリの stagekit、slotkit、shortkit についてのお問い合わせ。">
+<link rel="canonical" href="https://shp-app.com/contact/">
+<link rel="icon" type="image/svg+xml" href="../img/logo.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@500;700;900&display=swap">
+<link rel="stylesheet" href="../lp.css">
+</head>
+<body>
+<main class="band contact">
+ <div class="in">
+  <div class="top"><b><img src="../img/logo.svg" width="36" height="36" alt="">shp</b><nav aria-label="サイト内"><a href="../">トップ</a><a href="https://github.com/s11y/shp">GitHub</a></nav></div>
+  <h1>お問い合わせ</h1>
+  <p class="lead">個人で作っているため、返事に時間がかかることがあります。不具合の報告は <a href="https://github.com/s11y/shp/issues">GitHub の Issues</a> でも受け付けています。</p>
+  <form action="/api/contact" method="post">
+   <label for="name">お名前</label>
+   <input id="name" name="name" autocomplete="name" maxlength="80" required>
+   <label for="email">メールアドレス</label>
+   <input id="email" name="email" type="email" autocomplete="email" maxlength="200" required>
+   <label for="message">お問い合わせ内容</label>
+   <textarea id="message" name="message" rows="8" maxlength="5000" required></textarea>
+   <div hidden><label for="website">ここには入力しないでください</label><input id="website" name="website" tabindex="-1" autocomplete="off"></div>
+   <p class="note">お名前とメールアドレスは、返事をするために使います。</p>
+   <button>送信する</button>
+   <p class="result" role="status"></p>
+  </form>
+ </div>
+</main>
+
+<footer><div class="in"><span>shp（MIT ライセンス）</span><a href="../">shp のアプリ一覧</a><a href="https://github.com/s11y/shp">GitHub</a></div></footer>
+
+<script src="contact.js"></script>
+</body>
+</html>
