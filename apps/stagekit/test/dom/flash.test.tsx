@@ -36,7 +36,10 @@ const click = async (selector: string) => {
   await act(async () => document.querySelector<HTMLElement>(selector)!.click());
   await tick();
 };
-const save = () => click('main button[type="submit"]');
+const save = async () => {
+  await click('input[name="themeKey"][value="pop"]');
+  await click('main button[type="submit"]');
+};
 const toast = () => document.querySelector("[data-flash]");
 const live = (role: "status" | "alert") => document.querySelector(`main > p[role="${role}"]`)!.textContent;
 
@@ -90,17 +93,20 @@ describe("フラッシュの表示", () => {
     results = [rejected({})];
     await save();
     await click('a[href="/admin/stats"]');
+    await click("dialog[open] .ui-button-primary, dialog[open] .ui-button-destroy");
+    expect(document.body.textContent).toContain("stats");
     expect(toast()).toBeNull();
   });
 });
 
 describe("デザインの未保存の表示", () => {
-  it("変更すると出て、元に戻すと消える", async () => {
+  it("変更すると出て保存でき、元に戻すと消えて保存できなくなる", async () => {
+    const button = document.querySelector<HTMLButtonElement>('main button[type="submit"]')!;
     const hint = () => document.querySelector("main header")!.textContent!.includes("未保存の変更があります");
-    expect(hint()).toBe(false);
+    expect([hint(), button.disabled]).toEqual([false, true]);
     await click('input[name="themeKey"]:not(:checked)');
-    expect(hint()).toBe(true);
+    expect([hint(), button.disabled]).toEqual([true, false]);
     await click(`input[name="themeKey"][value="${DEFAULT_THEME.themeKey}"]`);
-    expect(hint()).toBe(false);
+    expect([hint(), button.disabled]).toEqual([false, true]);
   });
 });

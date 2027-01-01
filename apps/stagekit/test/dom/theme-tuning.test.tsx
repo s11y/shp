@@ -80,6 +80,7 @@ describe("テーマの細かい設定", () => {
 
   it("エラーのある設定は開いて示す", async () => {
     await open(DEFAULT_THEME);
+    await click(radio("themeKey", "pop"));
     await click(document.querySelector('button[type="submit"]')!);
     expect(row("背景画像").open).toBe(true);
     expect(row("背景画像").textContent).toContain("画像が大きすぎます");

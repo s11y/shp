@@ -16,7 +16,7 @@ export function PageHeader({ children, dirty, saving, disabled }: { children: Re
             </span>
           ) : null}
         </div>
-        <Button type="submit" variant="primary" disabled={saving || disabled}>
+        <Button type="submit" variant="primary" disabled={saving || disabled || !dirty}>
           {saving ? "保存しています…" : "保存する"}
         </Button>
       </div>

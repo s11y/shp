@@ -14,6 +14,7 @@
     "./qr-code": "./src/qr-code.tsx",
     "./flash": "./src/flash.tsx",
     "./date-time": "./src/date-time.tsx",
+    "./unsaved": "./src/unsaved.ts",
     "./ui.css": "./src/ui.css"
   },
   "scripts": {

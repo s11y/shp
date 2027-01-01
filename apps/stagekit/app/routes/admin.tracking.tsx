@@ -1,6 +1,7 @@
 import { Card, CheckField, Page, TextField } from "@shp/ui";
 import { rejected, saved, useFlash, type FieldErrors } from "@shp/ui/flash";
-import { useEffect, useState } from "react";
+import { useUnsaved } from "@shp/ui/unsaved";
+import { useState } from "react";
 import { Form, useNavigation } from "react-router";
 import { requirePermission } from "../../src/auth/operator";
 import { purgePublicPage } from "../../src/cache/public-page";
@@ -40,17 +41,15 @@ export async function action({ request, context }: Route.ActionArgs) {
 export default function AdminTracking({ loaderData, actionData }: Route.ComponentProps) {
   const { googleAnalyticsId, metaPixelId, utm } = loaderData;
   const [tagsLinks, setTagsLinks] = useState(utm !== undefined);
-  const [dirty, setDirty] = useState(false);
+  const [form, setForm] = useState<HTMLFormElement | null>(null);
+  const dirty = useUnsaved(form, actionData?.ok ? actionData : null);
   const saving = useNavigation().formMethod === "POST";
   const errors: FieldErrors = actionData?.errors ?? {};
   useFlash(actionData?.flash);
-  useEffect(() => {
-    if (actionData?.ok) setDirty(false);
-  }, [actionData]);
 
   const { source, medium, campaign } = utm ?? DEFAULT_UTM;
   return (
-    <Form method="post" noValidate onChange={() => setDirty(true)}>
+    <Form method="post" noValidate ref={setForm}>
       <LeaveGuard dirty={dirty && !saving} />
       <Page>
         <PageHeader dirty={dirty} saving={saving} disabled={false}>

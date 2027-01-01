@@ -6,6 +6,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import type { RouteEnv } from "./env.ts";
 import gatewayCss from "./gateway.css";
 import { passwordScript } from "./password-input.tsx";
+import { saveScript } from "./save-button.ts";
 
 const TabTitle = createContext("shp");
 
@@ -23,7 +24,7 @@ export function Document(props: { children: ReactNode }) {
       </head>
       <body className="ui-root">
         {props.children}
-        <script dangerouslySetInnerHTML={{ __html: passwordScript }} />
+        <script dangerouslySetInnerHTML={{ __html: passwordScript + saveScript }} />
       </body>
     </html>
   );

@@ -82,6 +82,7 @@ describe("編集画面のタブ", () => {
   });
 
   it("保存できないと、エラーのあるタブを開く", async () => {
+    await typeName("New");
     result = rejected({ background: ["画像が大きすぎます"] });
     await click('button[type="submit"]');
     expect(openTab()).toBe("tab-design");
@@ -92,6 +93,7 @@ describe("編集画面のタブ", () => {
   });
 
   it("両方にエラーがあれば、いまのタブに留まる", async () => {
+    await typeName("New");
     await click("#tab-design");
     result = rejected({ displayName: ["長すぎます"], background: ["画像が大きすぎます"] });
     await click('button[type="submit"]');
