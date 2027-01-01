@@ -185,6 +185,15 @@ describe("新着記事の保存", () => {
     expect(await publicPage()).toContain(`${SITE}one?utm_source=s&utm_medium=m`);
   });
 
+  it("ブロックを 1 つだけ削除したときも、そのフィードを消す", async () => {
+    web["https://other.example/feed"] = feedOf("other");
+    await save([{ url: FEED }, { url: "https://other.example/feed" }]);
+    const form = new FormData();
+    form.set("remove", JSON.stringify({ block: "f0" }));
+    await exports.default.fetch(`${base}/admin?index`, { method: "POST", headers: auth, body: form });
+    expect((await getFeeds(createDb(env.DB))).map(({ url }) => url)).toEqual(["https://other.example/feed"]);
+  });
+
   it("使わなくなったフィードを消す", async () => {
     await save([{ url: FEED }]);
     await save([]);

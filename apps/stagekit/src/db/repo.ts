@@ -97,7 +97,9 @@ export async function savePageSections(
   sections: Section[],
 ): Promise<Page | null> {
   const [row] = await updateSections(db, studioId, slug, sections);
-  return row ? toPage(row) : null;
+  if (!row) return null;
+  await deleteUnusedFeeds(db, sections);
+  return toPage(row);
 }
 
 const updateSections = (db: Db, studioId: string, slug: string, sections: Section[]) =>
@@ -138,6 +140,9 @@ function upsertTheme(db: Db, studioId: string, input: ThemeChoice) {
 
 export type FeedRecord = { url: string; feedUrl: string; items: FeedItem[]; checkedAt: number };
 
+const deleteUnusedFeeds = (db: Db, sections: Section[]) =>
+  db.delete(schema.feeds).where(sql`${schema.feeds.url} NOT IN (SELECT value FROM json_each(${JSON.stringify(feedUrls(sections))}))`);
+
 // What one save of the editor stores. D1 runs a batch as one transaction, so it is all or nothing.
 // `feeds` are those of the sections, the stored ones too: another save may have deleted them since they were read.
 export async function saveHome(
@@ -149,7 +154,7 @@ export async function saveHome(
   await db.batch([
     updateSections(db, studioId, "", sections),
     upsertTheme(db, studioId, theme),
-    db.delete(feeds).where(sql`${feeds.url} NOT IN (SELECT value FROM json_each(${JSON.stringify(feedUrls(sections))}))`),
+    deleteUnusedFeeds(db, sections),
     ...used.map((feed) => db.insert(feeds).values({ ...feed, items: FeedItem.array().parse(feed.items) }).onConflictDoNothing()),
   ]);
 }

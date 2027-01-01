@@ -2,6 +2,7 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { createRoutesStub } from "react-router";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { saved } from "@shp/ui/flash";
 import AdminPage from "../../app/routes/admin._index";
 import { DEFAULT_THEME } from "../../src/domain/theme";
 
@@ -23,6 +24,7 @@ const Stub = createRoutesStub([
     Component: (props) => <AdminPage {...(props as any)} />,
     HydrateFallback: () => null,
     loader: () => ({ clock: { now: "2027-01-01T00:00", zoneName: "日本標準時" }, avatarKey: null, images: { cover: { key } }, initial, theme: DEFAULT_THEME }),
+    action: () => saved(),
   },
 ]);
 
@@ -73,6 +75,7 @@ describe("トップ写真の編集", () => {
   it("ボタンにしたリンクを消すと、写真からもなくなる", async () => {
     await click('[data-row="l"] [data-edit]');
     await click('[aria-label="予約するを削除"]');
+    await click("dialog[open] .ui-button-destroy");
     expect(cover().querySelector("a")).toBeNull();
     expect($<HTMLInputElement>('[name="cover.linkId"]').value).toBe("");
   });

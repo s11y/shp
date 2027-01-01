@@ -291,6 +291,25 @@ export function pageImageKeys(sections: Section[]): string[] {
 export const feedUrls = (sections: Section[]): string[] =>
   sections.flatMap((section) => (section.type === "blocks" ? section.blocks.flatMap((block) => (block.kind === "feed" ? [block.url] : [])) : []));
 
+// One entry of a list on the page. An SNS account has no id, and is known by what it holds.
+export const Entry = z.union([z.object({ block: z.string() }), z.object({ sns: z.object({ platform: SnsPlatform, url: z.string() }) })]);
+export type Entry = z.infer<typeof Entry>;
+
+// The stored sections without one entry. Unchanged when it is already gone.
+export function withoutEntry(sections: Section[], entry: Entry): Section[] {
+  return sections.map((section) => {
+    if ("sns" in entry) {
+      if (section.type !== "sns") return section;
+      const at = section.accounts.findIndex(({ platform, url }) => platform === entry.sns.platform && url === entry.sns.url);
+      return { ...section, accounts: section.accounts.filter((_, i) => i !== at) };
+    }
+    if (section.type === "blocks") return { ...section, blocks: section.blocks.filter(({ id }) => id !== entry.block) };
+    // A link that is gone is no longer the cover's button.
+    if (section.type === "profile" && section.cover?.linkId === entry.block) return { ...section, cover: { ...section.cover, linkId: undefined } };
+    return section;
+  });
+}
+
 // The sections as one visitor's browser gets them: flagged links go through `open`, and the flag
 // itself stays on the server. The URLs stored and edited stay as they are.
 export function withExternalLinks(sections: Section[], open: ((url: string) => string) | null): Section[] {

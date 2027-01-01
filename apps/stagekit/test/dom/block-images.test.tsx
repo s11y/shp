@@ -2,6 +2,7 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { createRoutesStub } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { saved } from "@shp/ui/flash";
 import AdminPage from "../../app/routes/admin._index";
 import Index from "../../app/routes/_index";
 import { DEFAULT_THEME } from "../../src/domain/theme";
@@ -28,6 +29,7 @@ const Stub = createRoutesStub([
     Component: (props) => <AdminPage {...(props as any)} />,
     HydrateFallback: () => null,
     loader: () => ({ clock: { now: "2027-01-01T00:00", zoneName: "日本標準時" }, avatarKey: null, images: { shop: { key: KEY, layout: "card" } }, initial, theme: DEFAULT_THEME }),
+    action: () => saved(),
   },
 ]);
 
@@ -135,6 +137,7 @@ describe("画像付きボタンの編集", () => {
     await click(`${row("blog")} [data-add-item="image"]`);
     await choose("blog", "photo.png");
     await click('[aria-label="ブログを削除"]');
+    await click("dialog[open] .ui-button-destroy");
     expect(uploads()).toEqual([]);
     expect(revoke).toHaveBeenCalledTimes(1);
   });
