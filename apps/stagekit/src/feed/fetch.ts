@@ -33,7 +33,8 @@ async function readStart(response: Response): Promise<string> {
     text += chunk;
     bytes += value.byteLength;
   }
-  await reader.cancel();
+  // What was read is good, whatever becomes of the rest.
+  await reader.cancel().catch(() => {});
   return text;
 }
 

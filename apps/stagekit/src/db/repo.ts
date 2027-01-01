@@ -136,25 +136,23 @@ function upsertTheme(db: Db, studioId: string, input: ThemeChoice) {
     });
 }
 
-export type NewFeed = { url: string; feedUrl: string; items: FeedItem[] };
+export type FeedRecord = { url: string; feedUrl: string; items: FeedItem[]; checkedAt: number };
 
 // What one save of the editor stores. D1 runs a batch as one transaction, so it is all or nothing.
-// Feeds that no block uses any more go.
+// `feeds` are those of the sections, the stored ones too: another save may have deleted them since they were read.
 export async function saveHome(
   db: Db,
   studioId: string,
-  { sections, theme, newFeeds = [] }: { sections: Section[]; theme: ThemeChoice; newFeeds?: NewFeed[] },
+  { sections, theme, feeds: used = [] }: { sections: Section[]; theme: ThemeChoice; feeds?: FeedRecord[] },
 ): Promise<void> {
   const { feeds } = schema;
   await db.batch([
     updateSections(db, studioId, "", sections),
     upsertTheme(db, studioId, theme),
     db.delete(feeds).where(sql`${feeds.url} NOT IN (SELECT value FROM json_each(${JSON.stringify(feedUrls(sections))}))`),
-    ...newFeeds.map((feed) => db.insert(feeds).values({ ...feed, items: FeedItem.array().parse(feed.items), checkedAt: Date.now() }).onConflictDoNothing()),
+    ...used.map((feed) => db.insert(feeds).values({ ...feed, items: FeedItem.array().parse(feed.items) }).onConflictDoNothing()),
   ]);
 }
-
-export type FeedRecord = NewFeed & { checkedAt: number };
 
 export async function getFeeds(db: Db): Promise<FeedRecord[]> {
   const rows = await db.select().from(schema.feeds);
@@ -168,8 +166,8 @@ export async function claimFeedCheck(db: Db, { url, checkedAt }: FeedRecord): Pr
   return claimed.length > 0;
 }
 
-export async function saveFeedItems(db: Db, url: string, items: FeedItem[]): Promise<void> {
-  await db.update(schema.feeds).set({ items: FeedItem.array().parse(items) }).where(eq(schema.feeds.url, url));
+export async function updateFeed(db: Db, url: string, { feedUrl, items }: Pick<FeedRecord, "feedUrl" | "items">): Promise<void> {
+  await db.update(schema.feeds).set({ feedUrl, items: FeedItem.array().parse(items) }).where(eq(schema.feeds.url, url));
 }
 
 export async function getTracking(db: Db, studioId: string): Promise<Tracking> {

@@ -1,5 +1,6 @@
 import { env, exports } from "cloudflare:workers";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { claimFeedCheck, createDb, getFeeds } from "../src/db/repo";
 import { THEME_KEYS } from "../src/domain/theme";
 import { findFeedUrl, parseFeed } from "../src/feed/parse";
 import { base, get, identityHeaders, resetDb } from "./helpers";
@@ -26,6 +27,27 @@ describe("フィードの読み取り", () => {
 
   it("知らない実体参照は、書かれたまま出す", () => {
     expect(parseFeed(rss(`<item><title>&constructor; &foo;</title><link>${SITE}1</link></item>`), FEED)![0]!.title).toBe("&constructor; &foo;");
+  });
+
+  it("読む件数は、終了タグの書き方によらない", () => {
+    const xml = rss(...Array.from({ length: 30 }, (_, i) => item(`n${i}`))).replaceAll("</item>", "</item\n>");
+    expect(parseFeed(xml, FEED)).toHaveLength(10);
+  });
+
+  it.each(["0001-01-01T00:00:00Z", "9999-12-31T00:00:00Z", "きのう"])("あり得ない日付（%s）は、日付なしにする", (date) => {
+    expect(parseFeed(rss(item("a", `<pubDate>${date}</pubDate>`)), FEED)![0]!.publishedAt).toBeUndefined();
+  });
+
+  it("URL でない guid や、長すぎるリンクはリンクにしない", () => {
+    expect(parseFeed(rss(`<item><title>a</title><guid isPermaLink="false">tag-1</guid></item>`, `<item><title>b</title><link>${SITE}${"x".repeat(3000)}</link></item>`), FEED)).toEqual([]);
+    expect(parseFeed(rss(`<item><title>a</title><guid>${SITE}1</guid></item>`), FEED)![0]!.url).toBe(`${SITE}1`);
+  });
+
+  it("閉じないタグを並べた文字列でも、時間がかからない", () => {
+    const start = Date.now();
+    parseFeed(rss(`<item><title>${"&lt;a ".repeat(160_000)}</title><link>${SITE}1</link></item>`, `<item><link>${SITE}2</link><description>${"&lt;".repeat(160_000)}</description></item>`), FEED);
+    findFeedUrl("<link ".repeat(80_000), SITE);
+    expect(Date.now() - start).toBeLessThan(1000);
   });
 
   it("日付のない記事も読む", () => {
@@ -128,6 +150,41 @@ describe("新着記事の保存", () => {
     expect(await (await get("/")).text()).not.toContain(`href="${SITE}two"`);
   });
 
+  it("読んでいる間に別の保存がフィードを消しても、両方の記事が残る", async () => {
+    await save([{ url: FEED }]);
+    const slow = "https://slow.example/feed";
+    web[slow] = async () => {
+      await new Promise((resolve) => setTimeout(resolve, 500));
+      return feedOf("slow")();
+    };
+    const saving = save([{ url: FEED }, { url: slow }]);
+    await vi.waitFor(() => expect(asked).toContain(slow));
+    await save([]);
+    await saving;
+    expect((await getFeeds(createDb(env.DB))).map(({ url }) => url).sort()).toEqual([FEED, slow]);
+  });
+
+  it("読む量に上限がある", async () => {
+    let sent = 0;
+    web["https://endless.example/"] = () =>
+      new Response(new ReadableStream({ pull: (controller) => (++sent > 1000 ? controller.close() : controller.enqueue(new Uint8Array(64 * 1024).fill(32))) }));
+    expect(await (await save([{ url: "https://endless.example/" }])).text()).toContain("このページからは新着記事");
+    expect(sent).toBeLessThan(50);
+  });
+
+  it("保存された記事がないブロックは、公開ページに何も出さない", async () => {
+    await save([{ url: FEED }]);
+    await env.DB.prepare("DELETE FROM feeds").run();
+    expect(await publicPage()).not.toContain("保存すると");
+    expect(await (await get("/")).text()).not.toContain("sk-feed");
+  });
+
+  it("記事のリンクにも UTM を付ける", async () => {
+    await save([{ url: FEED }]);
+    await env.DB.prepare("UPDATE studios SET tracking = ?").bind(JSON.stringify({ utm: { source: "s", medium: "m" } })).run();
+    expect(await publicPage()).toContain(`${SITE}one?utm_source=s&utm_medium=m`);
+  });
+
   it("使わなくなったフィードを消す", async () => {
     await save([{ url: FEED }]);
     await save([]);
@@ -202,6 +259,21 @@ describe("新着記事の更新", () => {
     expect(await publicPage()).toContain(`${SITE}new`);
   });
 
+  it("同じ確認時刻を見た呼び出しのうち、1 つだけが読みに行ける", async () => {
+    const db = createDb(env.DB);
+    await age(31);
+    const [feed] = await getFeeds(db);
+    expect([await claimFeedCheck(db, feed!), await claimFeedCheck(db, feed!)]).toEqual([true, false]);
+  });
+
+  it("ブログの RSS の場所が変わったら、ページから探し直す", async () => {
+    await save([{ url: SITE }]);
+    web = { [SITE]: () => html(`<link rel="alternate" type="application/rss+xml" href="/new">`), [`${SITE}new`]: feedOf("moved") };
+    await age(31);
+    await publicPage();
+    await vi.waitFor(async () => expect(await row()).toMatchObject({ feed_url: `${SITE}new`, items: expect.stringContaining("moved") }));
+  });
+
   it("同時に開かれても 1 度だけ読む", async () => {
     await age(31);
     await Promise.all(Array.from({ length: 5 }, publicPage));
@@ -214,14 +286,18 @@ describe("新着記事の更新", () => {
     ["つながらない", () => Promise.reject(new TypeError("down"))],
     ["エラーを返す", () => new Response("oops", { status: 500 })],
     ["フィードでないものを返す", () => html("")],
+    ["記事のないフィードを返す", () => new Response(rss())],
+    ["途中で切れたものを返す", () => new Response("<rss><channel><title>Mai")],
   ])("サイトが%sときは、前の記事を残し、すぐには読み直さない", async (_name, answer) => {
     web[FEED] = answer;
     await age(31);
     await publicPage();
     await vi.waitFor(async () => expect((await row())!.checked_at).toBeGreaterThan(Date.now() - 60_000));
     await new Promise((resolve) => setTimeout(resolve, 100));
+    const before = asked.length;
     expect(await publicPage()).toContain(`${SITE}one`);
-    expect(asked).toEqual([FEED]);
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect(asked).toHaveLength(before);
   });
 
   it("大きなフィードは、10 件を過ぎたところで読むのをやめる", async () => {

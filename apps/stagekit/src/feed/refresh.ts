@@ -1,5 +1,5 @@
-import { claimFeedCheck, saveFeedItems, type Db, type FeedRecord } from "../db/repo";
-import { fetchFeed } from "./fetch";
+import { claimFeedCheck, updateFeed, type Db, type FeedRecord } from "../db/repo";
+import { fetchFeed, findFeed } from "./fetch";
 
 const MAX_AGE_MS = 30 * 60_000;
 
@@ -10,8 +10,12 @@ export async function refreshFeeds(db: Db, feeds: FeedRecord[]): Promise<void> {
     old.map(async (feed) => {
       try {
         if (!(await claimFeedCheck(db, feed))) return;
-        const items = await fetchFeed(feed.feedUrl);
-        if (items) await saveFeedItems(db, feed.url, items);
+        const items = await fetchFeed(feed.feedUrl).catch(() => null);
+        if (items?.length) return await updateFeed(db, feed.url, { feedUrl: feed.feedUrl, items });
+        // The blog may have moved its feed. An empty answer is more often a fault than a blog without articles.
+        if (feed.feedUrl === feed.url) return;
+        const found = await findFeed(feed.url);
+        if (typeof found === "object" && found.items.length > 0) await updateFeed(db, feed.url, found);
       } catch (error) {
         console.warn("failed to refresh a feed", feed.feedUrl, String(error));
       }

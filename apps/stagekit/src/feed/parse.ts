@@ -3,7 +3,7 @@ import { MAX_FEED_ITEMS, type FeedItem } from "../domain/feed";
 import { isWebUrl } from "../domain/link-url";
 
 // The end of each item, in RSS and in Atom.
-export const ITEM_END = /<\/(?:item|entry)>/g;
+export const ITEM_END = /<\/(?:item|entry)\s*>/g;
 
 // Entities are left alone here, and decoded in the few fields that are read: a whole article may come along.
 const parser = new XMLParser({ ignoreAttributes: false, parseTagValue: false, processEntities: false });
@@ -27,15 +27,19 @@ function decode(text: string): string {
 }
 
 // Only tags that style text: a title may be about "Vec<T>".
-const STYLING_TAG = /<\/?(?:a|b|br|code|em|font|i|mark|s|small|span|strong|sub|sup|u|wbr)(?:\s[^>]*)?\/?>/gi;
-const ANY_TAG = /<[^>]*>/g;
+const STYLING_TAG = /<\/?(?:a|b|br|code|em|font|i|mark|s|small|span|strong|sub|sup|u|wbr)(?:\s[^<>]*)?\/?>/gi;
+const ANY_TAG = /<[^<>]*>/g;
+// Enough for the start of a text, whatever a site sends.
+const MAX_HTML = 5000;
 // A title may be HTML inside the XML, and is then escaped twice.
 function plain(node: Xml, tag: RegExp, max: number): string {
-  const text = decode(decode(textOf(node)).replace(tag, " ")).replace(/\s+/g, " ").trim();
+  const text = decode(decode(textOf(node).slice(0, MAX_HTML)).replace(tag, " ")).replace(/\s+/g, " ").trim();
   return Array.from(text).slice(0, max).join("");
 }
 
+const MAX_URL = 2000;
 function webUrl(text: string, base: string): string | undefined {
+  if (text.length > MAX_URL) return undefined;
   const typed = decode(text).trim();
   const url = typed && URL.canParse(typed, base) ? new URL(typed, base).href : "";
   return isWebUrl(url) ? url : undefined;
@@ -44,7 +48,10 @@ function webUrl(text: string, base: string): string | undefined {
 function linkOf(item: Xml, base: string): string | undefined {
   const links = list(child(item, "link"));
   const page = links.find((link) => ["alternate", undefined].includes(child(link, "@_rel") as string | undefined));
-  return webUrl(textOf(child(page, "@_href")) || textOf(page) || textOf(child(item, "guid")), base);
+  const typed = textOf(child(page, "@_href")) || textOf(page);
+  // Without a link, the id of the article may be its URL. Resolved against the site, any other id would look like one.
+  const id = textOf(child(item, "guid"));
+  return webUrl(typed || (isWebUrl(id) ? id : ""), base);
 }
 
 function imageOf(item: Xml, base: string): string | undefined {
@@ -62,13 +69,16 @@ function imageOf(item: Xml, base: string): string | undefined {
     .find((url) => url?.startsWith("https://"));
 }
 
+// Some sites write year 1 or 9999 for no date.
+const LATEST = Date.UTC(2100, 0);
+
 function itemOf(item: Xml, base: string): FeedItem[] {
   const url = linkOf(item, base);
   // Posts of a social network have no title.
   const title = plain(child(item, "title"), STYLING_TAG, 200) || plain(child(item, "description") ?? child(item, "summary") ?? child(item, "content"), ANY_TAG, 100);
   if (!url || !title) return [];
   const published = Date.parse(["pubDate", "published", "dc:date", "updated"].map((name) => textOf(child(item, name))).find(Boolean) ?? "");
-  return [{ title, url, publishedAt: Number.isNaN(published) ? undefined : published, image: imageOf(item, base) }];
+  return [{ title, url, publishedAt: published > 0 && published < LATEST ? published : undefined, image: imageOf(item, base) }];
 }
 
 const FEED_ROOT = /<(?:rss|feed|rdf:RDF)[\s>]/;
@@ -92,12 +102,12 @@ export function parseFeed(text: string, url: string): FeedItem[] | null {
   const channel = child(child(xml, "rss") ?? rdf, "channel");
   if (atom === undefined && channel === undefined) return null;
   const items = list(atom ? child(atom, "entry") : child(rdf ?? channel, "item"));
-  return items.flatMap((item) => itemOf(item, url));
+  return items.slice(0, MAX_FEED_ITEMS).flatMap((item) => itemOf(item, url));
 }
 
 // The feed a web page names in its <link rel="alternate">. The first one is the site's own; comments come later.
 export function findFeedUrl(html: string, pageUrl: string): string | null {
-  for (const [tag] of html.matchAll(/<link\s[^>]*>/gi)) {
+  for (const [tag] of html.matchAll(/<link\s[^<>]*>/gi)) {
     const attribute = (name: string) => {
       const match = new RegExp(`\\s${name}\\s*=\\s*(?:"([^"]*)"|'([^']*)'|([^\\s>]+))`, "i").exec(tag);
       return match?.[1] ?? match?.[2] ?? match?.[3] ?? "";

@@ -5,7 +5,7 @@ import { Form, useLocation, useNavigation } from "react-router";
 import { z } from "zod";
 import { requirePermission } from "../../src/auth/operator";
 import { purgePublicPage } from "../../src/cache/public-page";
-import { createDb, getFeeds, getHomePage, getThemeSettings, saveHome, type NewFeed } from "../../src/db/repo";
+import { createDb, getFeeds, getHomePage, getThemeSettings, saveHome, type FeedRecord } from "../../src/db/repo";
 import { studios } from "../../src/db/schema";
 import { feedArticle } from "../../src/domain/feed";
 import { timeZoneName, wallClock } from "../../src/domain/schedule";
@@ -188,12 +188,12 @@ export async function action({ request, context }: Route.ActionArgs) {
   if (!parsed.success || !theme || Object.keys(errors).length > 0) return { ...rejected(errors), values: payload };
 
   // Only what is new is read, so that a site that is down does not hold up any other change.
-  const known = new Set((await getFeeds(db)).map(({ url }) => url));
-  const newUrls = [...new Set(feedUrls(parsed.data))].filter((url) => !known.has(url));
+  const usedUrls = new Set(feedUrls(parsed.data));
+  const feeds: FeedRecord[] = (await getFeeds(db)).filter(({ url }) => usedUrls.has(url));
+  const newUrls = [...usedUrls].filter((url) => !feeds.some((feed) => feed.url === url));
   const found = new Map(await Promise.all(newUrls.map(async (url) => [url, await findFeed(url)] as const)));
-  const newFeeds: NewFeed[] = [];
   for (const [url, feed] of found) {
-    if (typeof feed === "object") newFeeds.push({ url, ...feed });
+    if (typeof feed === "object") feeds.push({ url, ...feed, checkedAt: Date.now() });
     else
       pick(parsed.data, "blocks")!.blocks.forEach((block, i) => {
         if (block.kind === "feed" && block.url === url) errors[`blocks.${i}.url`] = [FEED_ERRORS[feed]];
@@ -219,7 +219,7 @@ export async function action({ request, context }: Route.ActionArgs) {
     const { themeKey, dim, ...choices } = theme;
     await saveHome(db, studioId, {
       sections,
-      newFeeds,
+      feeds,
       theme: { themeKey, settings: { background: backgroundKey ? { key: backgroundKey, dim } : undefined, ...choices } },
     });
   } catch (error) {
