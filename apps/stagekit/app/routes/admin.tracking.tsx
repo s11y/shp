@@ -34,7 +34,7 @@ export async function action({ request, context }: Route.ActionArgs) {
     return rejected(errors);
   }
   await saveTracking(createDb(env.DB), studioId, parsed.data);
-  await purgePublicPage(request.url);
+  await purgePublicPage(new URL("/", request.url));
   return saved();
 }
 

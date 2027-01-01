@@ -110,6 +110,8 @@ function save(feeds: Draft[], fields: Record<string, string> = {}) {
 }
 // Past the edge cache, which the page would otherwise come from.
 const publicPage = async () => (await get("/_root.data")).text();
+const studioId = async () => (await env.DB.prepare("SELECT id FROM studios").first<{ id: string }>())!.id;
+const storedFeeds = async () => getFeeds(createDb(env.DB), await studioId());
 const row = () => env.DB.prepare("SELECT * FROM feeds").first<{ url: string; feed_url: string; items: string; checked_at: number }>();
 const age = (minutes: number) => env.DB.prepare("UPDATE feeds SET checked_at = ?").bind(Date.now() - minutes * 60_000).run();
 
@@ -161,7 +163,7 @@ describe("新着記事の保存", () => {
     await vi.waitFor(() => expect(asked).toContain(slow));
     await save([]);
     await saving;
-    expect((await getFeeds(createDb(env.DB))).map(({ url }) => url).sort()).toEqual([FEED, slow]);
+    expect((await storedFeeds()).map(({ url }) => url).sort()).toEqual([FEED, slow]);
   });
 
   it("読む量に上限がある", async () => {
@@ -191,7 +193,7 @@ describe("新着記事の保存", () => {
     const form = new FormData();
     form.set("remove", JSON.stringify({ block: "f0" }));
     await exports.default.fetch(`${base}/admin?index`, { method: "POST", headers: auth, body: form });
-    expect((await getFeeds(createDb(env.DB))).map(({ url }) => url)).toEqual(["https://other.example/feed"]);
+    expect((await storedFeeds()).map(({ url }) => url)).toEqual(["https://other.example/feed"]);
   });
 
   it("使わなくなったフィードを消す", async () => {
@@ -271,8 +273,9 @@ describe("新着記事の更新", () => {
   it("同じ確認時刻を見た呼び出しのうち、1 つだけが読みに行ける", async () => {
     const db = createDb(env.DB);
     await age(31);
-    const [feed] = await getFeeds(db);
-    expect([await claimFeedCheck(db, feed!), await claimFeedCheck(db, feed!)]).toEqual([true, false]);
+    const id = await studioId();
+    const [feed] = await getFeeds(db, id);
+    expect([await claimFeedCheck(db, id, feed!), await claimFeedCheck(db, id, feed!)]).toEqual([true, false]);
   });
 
   it("ブログの RSS の場所が変わったら、ページから探し直す", async () => {

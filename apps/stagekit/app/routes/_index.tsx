@@ -23,7 +23,7 @@ export async function loader({ request, context }: Route.LoaderArgs) {
   const [studio] = await db.select().from(studios).limit(1);
   // No studio yet: the first operator to open /admin creates it. Until then the page is empty.
   const [page, theme, tracking, allFeeds] = studio
-    ? await Promise.all([getHomePage(db, studio.id), getThemeSettings(db, studio.id), getTracking(db, studio.id), getFeeds(db)])
+    ? await Promise.all([getHomePage(db, studio.id), getThemeSettings(db, studio.id), getTracking(db, studio.id), getFeeds(db, studio.id)])
     : [null, null, null, []];
   const sections = page?.sections ?? [];
   // Without a studio there are no blocks, so no time zone matters.
@@ -33,7 +33,7 @@ export async function loader({ request, context }: Route.LoaderArgs) {
   const shownUrls = new Set(feedUrls(shown));
   const feeds = allFeeds.filter(({ url }) => shownUrls.has(url));
   // The page never waits for another site: it shows what is stored, and the next one shows what this brings.
-  context.cloudflare.ctx.waitUntil(refreshFeeds(db, feeds));
+  if (studio) context.cloudflare.ctx.waitUntil(refreshFeeds(db, studio.id, feeds));
   const utm = tracking?.utm;
   const maxAge = secondsUntilChange(sections, now, timeZone, PUBLIC_PAGE_TTL_SECONDS);
   const loaded = {

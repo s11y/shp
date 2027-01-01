@@ -113,7 +113,7 @@ export async function loader({ request, context }: Route.LoaderArgs) {
     db.select({ timeZone: studios.timezone }).from(studios).where(eq(studios.id, studioId)),
     getHomePage(db, studioId),
     getThemeSettings(db, studioId),
-    getFeeds(db),
+    getFeeds(db, studioId),
   ]);
   const sections = page?.sections ?? [];
   const profile = pick(sections, "profile");
@@ -147,7 +147,7 @@ async function removeEntry(request: Request, env: Env, entry: Entry) {
   if (!page) return rejected({ form: ["公開ページが見つかりません"] });
   const sections = withoutEntry(page.sections, entry);
   await savePageSections(db, studioId, "", sections);
-  await purgePublicPage(request.url);
+  await purgePublicPage(new URL("/", request.url));
   const used = new Set(pageImageKeys(sections));
   await Promise.all(pageImageKeys(page.sections).filter((key) => !used.has(key)).map((key) => deleteImage(env.MEDIA, key)));
   return { ...saved(), flash: { kind: "success" as const, text: "削除しました" } };
@@ -208,7 +208,7 @@ export async function action({ request, context }: Route.ActionArgs) {
 
   // Only what is new is read, so that a site that is down does not hold up any other change.
   const usedUrls = new Set(feedUrls(parsed.data));
-  const feeds: FeedRecord[] = (await getFeeds(db)).filter(({ url }) => usedUrls.has(url));
+  const feeds: FeedRecord[] = (await getFeeds(db, studioId)).filter(({ url }) => usedUrls.has(url));
   const newUrls = [...usedUrls].filter((url) => !feeds.some((feed) => feed.url === url));
   const found = new Map(await Promise.all(newUrls.map(async (url) => [url, await findFeed(url)] as const)));
   for (const [url, feed] of found) {
@@ -248,7 +248,7 @@ export async function action({ request, context }: Route.ActionArgs) {
 
   // Purges the cache of this request's origin only. If the public page is also served from
   // another origin (custom domain plus workers.dev), that copy stays until its 60 s TTL ends.
-  await purgePublicPage(request.url);
+  await purgePublicPage(new URL("/", request.url));
   // Replaced, removed, or gone with their block. Last, so that neither the saved page nor the cached one
   // points at a deleted object.
   const used = new Set([...pageImageKeys(sections), backgroundKey]);

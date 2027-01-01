@@ -50,22 +50,32 @@ export const themesSettings = sqliteTable("themes_settings", {
   ...timestamps,
 });
 
-// The latest articles of each feed on the page, by the URL the owner typed. Kept apart from the sections, so that
-// a refresh and a save of the editor never overwrite each other.
-export const feeds = sqliteTable("feeds", {
-  url: text("url").primaryKey(),
-  // Where the feed itself is: the URL, or what its page names.
-  feedUrl: text("feed_url").notNull(),
-  // JSON array of FeedItem. Read and written only through src/db/repo.ts, which validates it.
-  items: text("items", { mode: "json" }).notNull(),
-  // When a refresh last started, whether or not it worked.
-  checkedAt: integer("checked_at").notNull(),
-});
+// The latest articles of each feed on a studio's page, by the URL the owner typed. Kept apart from the sections, so
+// that a refresh and a save of the editor never overwrite each other.
+export const feeds = sqliteTable(
+  "feeds",
+  {
+    studioId: text("studio_id")
+      .notNull()
+      .references(() => studios.id, { onDelete: "cascade" }),
+    url: text("url").notNull(),
+    // Where the feed itself is: the URL, or what its page names.
+    feedUrl: text("feed_url").notNull(),
+    // JSON array of FeedItem. Read and written only through src/db/repo.ts, which validates it.
+    items: text("items", { mode: "json" }).notNull(),
+    // When a refresh last started, whether or not it worked.
+    checkedAt: integer("checked_at").notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.studioId, t.url] })],
+);
 
 // Page views and link clicks, counted per UTC hour. Nothing about the visitor is stored.
 export const pageStats = sqliteTable(
   "page_stats",
   {
+    studioId: text("studio_id")
+      .notNull()
+      .references(() => studios.id, { onDelete: "cascade" }),
     // Unix epoch hours.
     hour: integer("hour").notNull(),
     kind: text("kind", { enum: ["view", "click"] }).notNull(),
@@ -76,5 +86,5 @@ export const pageStats = sqliteTable(
     device: text("device", { enum: ["", ...DEVICES] }).notNull().default(""),
     count: integer("count").notNull().default(0),
   },
-  (t) => [primaryKey({ columns: [t.hour, t.kind, t.target, t.source, t.device] })],
+  (t) => [primaryKey({ columns: [t.studioId, t.hour, t.kind, t.target, t.source, t.device] })],
 );

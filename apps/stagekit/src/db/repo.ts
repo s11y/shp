@@ -98,7 +98,7 @@ export async function savePageSections(
 ): Promise<Page | null> {
   const [row] = await updateSections(db, studioId, slug, sections);
   if (!row) return null;
-  await deleteUnusedFeeds(db, sections);
+  await deleteUnusedFeeds(db, studioId, sections);
   return toPage(row);
 }
 
@@ -140,8 +140,10 @@ function upsertTheme(db: Db, studioId: string, input: ThemeChoice) {
 
 export type FeedRecord = { url: string; feedUrl: string; items: FeedItem[]; checkedAt: number };
 
-const deleteUnusedFeeds = (db: Db, sections: Section[]) =>
-  db.delete(schema.feeds).where(sql`${schema.feeds.url} NOT IN (SELECT value FROM json_each(${JSON.stringify(feedUrls(sections))}))`);
+const deleteUnusedFeeds = (db: Db, studioId: string, sections: Section[]) =>
+  db
+    .delete(schema.feeds)
+    .where(and(eq(schema.feeds.studioId, studioId), sql`${schema.feeds.url} NOT IN (SELECT value FROM json_each(${JSON.stringify(feedUrls(sections))}))`));
 
 // What one save of the editor stores. D1 runs a batch as one transaction, so it is all or nothing.
 // `feeds` are those of the sections, the stored ones too: another save may have deleted them since they were read.
@@ -154,25 +156,30 @@ export async function saveHome(
   await db.batch([
     updateSections(db, studioId, "", sections),
     upsertTheme(db, studioId, theme),
-    deleteUnusedFeeds(db, sections),
-    ...used.map((feed) => db.insert(feeds).values({ ...feed, items: FeedItem.array().parse(feed.items) }).onConflictDoNothing()),
+    deleteUnusedFeeds(db, studioId, sections),
+    ...used.map((feed) => db.insert(feeds).values({ studioId, ...feed, items: FeedItem.array().parse(feed.items) }).onConflictDoNothing()),
   ]);
 }
 
-export async function getFeeds(db: Db): Promise<FeedRecord[]> {
-  const rows = await db.select().from(schema.feeds);
-  return rows.map((row) => ({ ...row, items: FeedItem.array().parse(row.items) }));
+export async function getFeeds(db: Db, studioId: string): Promise<FeedRecord[]> {
+  const rows = await db.select().from(schema.feeds).where(eq(schema.feeds.studioId, studioId));
+  return rows.map(({ url, feedUrl, items, checkedAt }) => ({ url, feedUrl, items: FeedItem.array().parse(items), checkedAt }));
 }
 
 // True for one caller only, however many saw the same checkedAt.
-export async function claimFeedCheck(db: Db, { url, checkedAt }: FeedRecord): Promise<boolean> {
+export async function claimFeedCheck(db: Db, studioId: string, { url, checkedAt }: FeedRecord): Promise<boolean> {
   const { feeds } = schema;
-  const claimed = await db.update(feeds).set({ checkedAt: Date.now() }).where(and(eq(feeds.url, url), eq(feeds.checkedAt, checkedAt))).returning({ url: feeds.url });
+  const claimed = await db
+    .update(feeds)
+    .set({ checkedAt: Date.now() })
+    .where(and(eq(feeds.studioId, studioId), eq(feeds.url, url), eq(feeds.checkedAt, checkedAt)))
+    .returning({ url: feeds.url });
   return claimed.length > 0;
 }
 
-export async function updateFeed(db: Db, url: string, { feedUrl, items }: Pick<FeedRecord, "feedUrl" | "items">): Promise<void> {
-  await db.update(schema.feeds).set({ feedUrl, items: FeedItem.array().parse(items) }).where(eq(schema.feeds.url, url));
+export async function updateFeed(db: Db, studioId: string, url: string, { feedUrl, items }: Pick<FeedRecord, "feedUrl" | "items">): Promise<void> {
+  const { feeds } = schema;
+  await db.update(feeds).set({ feedUrl, items: FeedItem.array().parse(items) }).where(and(eq(feeds.studioId, studioId), eq(feeds.url, url)));
 }
 
 export async function getTracking(db: Db, studioId: string): Promise<Tracking> {
@@ -218,16 +225,13 @@ export async function ensureStudio(d1: D1Database, name: string): Promise<string
   return (await d1.prepare("SELECT id FROM studios LIMIT 1").first<{ id: string }>())!.id;
 }
 
+// Finds the studio in the same statement, so that a hit costs one query, and none is stored while there is no studio.
 export async function recordHit(db: Db, hit: Hit): Promise<void> {
-  const { pageStats } = schema;
   const { kind, target, source, device } = { target: "", source: "", device: "", ...hit } as const;
-  await db
-    .insert(pageStats)
-    .values({ hour: epochHour(Date.now()), kind, target, source, device, count: 1 })
-    .onConflictDoUpdate({
-      target: [pageStats.hour, pageStats.kind, pageStats.target, pageStats.source, pageStats.device],
-      set: { count: sql`${pageStats.count} + 1` },
-    });
+  await db.run(sql`
+    INSERT INTO page_stats (studio_id, hour, kind, target, source, device, count)
+    SELECT id, ${epochHour(Date.now())}, ${kind}, ${target}, ${source}, ${device}, 1 FROM studios WHERE true LIMIT 1
+    ON CONFLICT (studio_id, hour, kind, target, source, device) DO UPDATE SET count = count + 1`);
 }
 
 // The counts of the period by local day, oldest first, and the days themselves, which include those with no count.
@@ -235,7 +239,7 @@ export async function getDailyCounts(db: Db, studioId: string, period: Period): 
   const { pageStats, studios } = schema;
   const [[studio], [oldest]] = await db.batch([
     db.select({ timeZone: studios.timezone }).from(studios).where(eq(studios.id, studioId)),
-    db.select({ hour: min(pageStats.hour) }).from(pageStats),
+    db.select({ hour: min(pageStats.hour) }).from(pageStats).where(eq(pageStats.studioId, studioId)),
   ]);
   const days = localDays(period, { now: Date.now(), timeZone: studio!.timeZone, oldestHour: oldest!.hour });
   // Added up in the database, so that a year of hourly counters does not travel to the Worker.
@@ -243,7 +247,7 @@ export async function getDailyCounts(db: Db, studioId: string, period: Period): 
   const rows = await db.all<DailyCount>(sql`
     SELECT day.value ->> 'date' AS date, kind, target, source, device, SUM(count) AS count
     FROM json_each(${JSON.stringify(days)}) AS day
-    CROSS JOIN page_stats ON hour >= day.value ->> 'start' AND hour < day.value ->> 'end'
+    CROSS JOIN page_stats ON studio_id = ${studioId} AND hour >= day.value ->> 'start' AND hour < day.value ->> 'end'
     GROUP BY 1, 2, 3, 4, 5
     ORDER BY 1, 2 DESC, 6 DESC`);
   return { days, rows };

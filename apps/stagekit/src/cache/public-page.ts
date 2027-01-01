@@ -5,10 +5,12 @@ export const PUBLIC_PAGE_TTL_SECONDS = 60;
 
 const edgeCache = () => (caches as CacheStorage & { default: Cache }).default;
 
-// The public page has one URL, so the key ignores the query string (no cache busting by `?x=`).
+// A public page has one URL, so the key ignores the query string (no cache busting by `?x=`).
 // `variant` is one of CACHE_VARIANTS: in-app browsers can get different HTML from normal ones.
-function cacheKey(url: string, variant: string): Request {
-  return new Request(new URL(variant ? `/?inapp=${variant}` : "/", url).href);
+function cacheKey(pageUrl: string | URL, variant: string): Request {
+  const key = new URL(pageUrl);
+  key.search = variant && `?inapp=${variant}`;
+  return new Request(key);
 }
 
 // Names the build that rendered a copy. The files its HTML points to are gone once another build is deployed.
@@ -44,8 +46,7 @@ export function browserRevalidates(response: Response): Response {
   return out;
 }
 
-// PR-5 calls this after saving. Pass the request URL of the admin save.
-export async function purgePublicPage(requestUrl: string): Promise<boolean> {
-  const deleted = await Promise.all(CACHE_VARIANTS.map((v) => edgeCache().delete(cacheKey(requestUrl, v))));
+export async function purgePublicPage(pageUrl: string | URL): Promise<boolean> {
+  const deleted = await Promise.all(CACHE_VARIANTS.map((v) => edgeCache().delete(cacheKey(pageUrl, v))));
   return deleted.includes(true);
 }
