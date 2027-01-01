@@ -76,6 +76,7 @@ describe("ページタイトル", () => {
     expect(html).toMatch(/<h1[^>]*>Hana<\/h1>/);
     const admin = await (await get("/admin", auth)).text();
     expect(admin).toMatch(/<input[^>]*name="pageTitle"[^>]*value="Hana のリンク集"/);
+    for (const page of [html, admin]) expect(page).toContain('<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,');
     // The admin's own tab does not take the public page's name.
     expect(admin.match(/<title>.*?<\/title>/g)).toEqual(["<title>stagekit</title>"]);
   });

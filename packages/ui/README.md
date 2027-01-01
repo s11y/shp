@@ -12,6 +12,7 @@
 - [src/qr-code.tsx](src/qr-code.tsx)：QRコードのカード。色を変えたり、中央にSNSのロゴ、文字、画像を、下にキャプションを入れたりして、画像としてダウンロードやコピーができます。`initialBrand` を渡すと、SNSのロゴを最初から選んでおけます
 - [src/brand-logos.ts](src/brand-logos.ts)：QRコードの中央に入れられるSNSのロゴ
 - [src/flash.tsx](src/flash.tsx)：「保存しました」のような、画面の下に出る通知
+- [src/unsaved.ts](src/unsaved.ts)：フォームに未保存の変更があるかを返す `useUnsaved`。変更がない間、保存ボタンを `disabled` にします
 - [src/ui.css](src/ui.css)：色、文字、余白。色は `--ui-ink` のような変数で使います
 
 ## 使い方

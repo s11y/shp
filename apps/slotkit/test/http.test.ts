@@ -256,3 +256,9 @@ it("says what goes in each list while it is empty, and offers to make the first 
   await post("/b/soudan", guest(TEN));
   expect(await see("/admin")).not.toContain("今後の予定はまだありません");
 });
+
+it("has the shp logo as the tab icon, in the admin and on a page for guests", async () => {
+  for (const page of [await get("/admin", await as("alice")), await get("/b/soudan")]) {
+    expect(await page.text()).toContain('<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,');
+  }
+});

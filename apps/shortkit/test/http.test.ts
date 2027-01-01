@@ -164,6 +164,12 @@ it("says a link is not found when there is none, whatever was asked for", async 
   expect(await (await get("/nothing")).text()).toContain("ページが見つかりません");
 });
 
+it("has the shp logo as the tab icon, in the admin and on a page for visitors", async () => {
+  for (const page of [await get("/admin", await as("alice")), await get("/nothing")]) {
+    expect(await page.text()).toContain('<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,');
+  }
+});
+
 it("shows short links on the public host when the gateway names one", async () => {
   await createLink("https://example.org/", "split");
   const admin = { ...(await as("alice")), [PUBLIC_HOST_HEADER]: "s.example" };
