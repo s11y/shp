@@ -1,5 +1,5 @@
 import uiCss from "@shp/ui/ui.css";
-import { fontLinks } from "@shp/ui";
+import { faviconLink, fontLinks } from "@shp/ui";
 import type { Context } from "hono";
 import { createContext, useContext, type ReactElement, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -17,6 +17,7 @@ export function Document(props: { children: ReactNode }) {
         <meta name="viewport" content="width=device-width,initial-scale=1" />
         <meta name="robots" content="noindex" />
         <title>{useContext(TabTitle)}</title>
+        <link {...faviconLink} />
         {fontLinks.map((link) => <link key={link.href} {...link} />)}
         <style dangerouslySetInnerHTML={{ __html: uiCss + gatewayCss }} />
       </head>

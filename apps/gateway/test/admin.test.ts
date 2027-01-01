@@ -37,6 +37,7 @@ describe("ダッシュボード", () => {
 
   it("入っているアプリの名前・バージョン・ホスト名を一覧にする", async () => {
     const html = await (await get("/_gateway/", owner)).text();
+    expect(html).toContain('<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,');
     expect(html).toContain("ダッシュボード");
     expect(html).toContain("alpha");
     expect(html).toContain("v1.0.0");
