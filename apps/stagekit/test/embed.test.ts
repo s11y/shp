@@ -1,7 +1,7 @@
 import { env, exports } from "cloudflare:workers";
 import { beforeEach, describe, expect, it } from "vitest";
 import { createDb, saveThemeSettings } from "../src/db/repo";
-import { parseEmbed } from "../src/domain/embed";
+import { measuredHeight, parseEmbed } from "../src/domain/embed";
 import { Block } from "../src/domain/section";
 import { purgePublicPage } from "../src/cache/public-page";
 import { base, get, identityHeaders, resetDb } from "./helpers";
@@ -28,6 +28,18 @@ describe("parseEmbed", () => {
     ["https://music.youtube.com/watch?v=dQw4w9WgXcQ&si=x", YT],
   ])("YouTube %s", (url, src) => {
     expect(parseEmbed(url)).toMatchObject({ provider: "youtube", name: "YouTube", src, size: WIDE });
+  });
+
+  it.each([
+    ["https://www.instagram.com/instagram/", "instagram"],
+    ["https://instagram.com/some.one_1?igsh=abc&utm_source=qr", "some.one_1"],
+    ["https://www.instagram.com/p/fA9uwTtkSN/?igsh=abc", "p/fA9uwTtkSN"],
+    ["https://www.instagram.com/p/fA9uwTtkSN/?img_index=2", "p/fA9uwTtkSN"],
+    ["https://www.instagram.com/reel/DhnuzjmBavF/", "reel/DhnuzjmBavF"],
+    ["https://www.instagram.com/some.one/p/fA9uwTtkSN/", "p/fA9uwTtkSN"],
+    ["https://www.instagram.com/some.one/reel/DhnuzjmBavF/", "reel/DhnuzjmBavF"],
+  ])("Instagram %s", (url, page) => {
+    expect(parseEmbed(url)).toMatchObject({ provider: "instagram", name: "Instagram", src: `https://www.instagram.com/${page}/embed/` });
   });
 
   it("ショート動画は縦長にする", () => {
@@ -110,8 +122,36 @@ describe("parseEmbed", () => {
     "https://soundcloud.com/forss/likes",
     "https://soundcloud.com/discover/sets/charts-top",
     "https://on.soundcloud.com/abc123",
+    "https://instagram.com.evil.example/someone",
+    "https://www.instagram.com/",
+    "https://www.instagram.com/explore/",
+    "https://www.instagram.com/Accounts/",
+    "https://www.instagram.com/explore/p/fA9uwTtkSN/",
+    "https://www.instagram.com/stories/someone/123456789/",
+    "https://www.instagram.com/share/p/abcdefgh",
+    "https://www.instagram.com/p/",
+    "https://www.instagram.com/p/fA9uwTtkSN/extra",
+    "https://www.instagram.com/someone/tagged/",
+    "https://www.instagram.com/some%22one/",
   ])("%j は埋め込まない", (url) => {
     expect(parseEmbed(url)).toBeNull();
+  });
+});
+
+describe("Instagram が伝える高さ", () => {
+  const message = (type: string, details: unknown) => JSON.stringify({ type, details });
+  it.each([
+    [message("MEASURE", { height: 428.5 }), 429],
+    [message("MEASURE", { height: 1e9 }), 3000],
+    [message("MEASURE", { height: 0 }), null],
+    [message("MEASURE", { height: "500" }), null],
+    [message("MEASURE", null), null],
+    [message("LOADING", { height: 500 }), null],
+    ["null", null],
+    ["not json", null],
+    [{ type: "MEASURE", details: { height: 500 } }, null],
+  ])("%j は %s", (data, height) => {
+    expect(measuredHeight(data)).toBe(height);
   });
 });
 
@@ -123,7 +163,7 @@ describe("埋め込みブロックの検証", () => {
   });
 
   it("対応していない URL には対応サービスを伝える", () => {
-    expect(errorsOf("https://example.com/video")).toEqual(["YouTube、Spotify、Apple Music、SoundCloud の URL を入力してください"]);
+    expect(errorsOf("https://example.com/video")).toEqual(["YouTube、Spotify、Apple Music、SoundCloud、Instagram の URL を入力してください"]);
   });
 
   it.each([
@@ -170,7 +210,7 @@ describe("埋め込みの保存と公開ページ", () => {
     await save(blocks);
     const before = await storedBlocks();
     const res = await save([blocks[0], { kind: "embed", id: "bad", url: "https://vimeo.com/1" }]);
-    expect(await res.text()).toContain("YouTube、Spotify、Apple Music、SoundCloud の URL を入力してください");
+    expect(await res.text()).toContain("YouTube、Spotify、Apple Music、SoundCloud、Instagram の URL を入力してください");
     expect(await storedBlocks()).toEqual(before);
   });
 
