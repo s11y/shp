@@ -36,6 +36,7 @@ describe("parseEmbed", () => {
     ["https://www.instagram.com/p/fA9uwTtkSN/?igsh=abc", "p/fA9uwTtkSN"],
     ["https://www.instagram.com/p/fA9uwTtkSN/?img_index=2", "p/fA9uwTtkSN"],
     ["https://www.instagram.com/reel/DhnuzjmBavF/", "reel/DhnuzjmBavF"],
+    ["https://www.instagram.com/reels/DhnuzjmBavF/", "reel/DhnuzjmBavF"],
     ["https://www.instagram.com/some.one/p/fA9uwTtkSN/", "p/fA9uwTtkSN"],
     ["https://www.instagram.com/some.one/reel/DhnuzjmBavF/", "reel/DhnuzjmBavF"],
   ])("Instagram %s", (url, page) => {
@@ -126,6 +127,8 @@ describe("parseEmbed", () => {
     "https://www.instagram.com/",
     "https://www.instagram.com/explore/",
     "https://www.instagram.com/Accounts/",
+    "https://www.instagram.com/developer/",
+    "https://www.instagram.com/reels/",
     "https://www.instagram.com/explore/p/fA9uwTtkSN/",
     "https://www.instagram.com/stories/someone/123456789/",
     "https://www.instagram.com/share/p/abcdefgh",

@@ -88,7 +88,7 @@ function soundcloud(_url: URL, path: string[]): Player | null {
 }
 
 // First path segments that are Instagram's own pages, which a profile's name cannot be.
-const INSTAGRAM_PAGES = new Set(["about", "accounts", "api", "archive", "challenge", "direct", "directory", "emails", "explore", "legal", "p", "popular", "reel", "reels", "share", "stories", "tv", "web"]);
+const INSTAGRAM_PAGES = new Set(["about", "accounts", "api", "archive", "challenge", "developer", "direct", "directory", "download", "emails", "explore", "legal", "p", "popular", "reel", "reels", "s", "share", "stories", "tv", "web"]);
 
 function instagram(_url: URL, path: string[]): Player | null {
   const isName = (name = "") => /^[A-Za-z0-9_.]{1,30}$/.test(name) && !INSTAGRAM_PAGES.has(name.toLowerCase());
@@ -96,8 +96,8 @@ function instagram(_url: URL, path: string[]): Player | null {
   if (path.length === 1 && isName(first)) return { src: `https://www.instagram.com/${first}/embed/`, size: { untilMeasured: 430 } };
   // A post is also at /<name>/p/<id>.
   const [type, id, ...rest] = isName(first) ? path.slice(1) : path;
-  if ((type !== "p" && type !== "reel") || !id || !/^[A-Za-z0-9_-]{5,64}$/.test(id) || rest.length > 0) return null;
-  return { src: `https://www.instagram.com/${type}/${id}/embed/`, size: { untilMeasured: 560 } };
+  if ((type !== "p" && type !== "reel" && type !== "reels") || !id || !/^[A-Za-z0-9_-]{5,64}$/.test(id) || rest.length > 0) return null;
+  return { src: `https://www.instagram.com/${type === "p" ? "p" : "reel"}/${id}/embed/`, size: { untilMeasured: 560 } };
 }
 
 // The height an Instagram embed posts to the page around it, or null for its other messages.
