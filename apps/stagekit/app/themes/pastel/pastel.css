@@ -149,7 +149,7 @@
   box-shadow: 0 6px 18px rgb(122 90 170 / 0.16);
 }
 
-.sk-pastel-faq > details {
+:is(.sk-pastel-faq > details, .sk-pastel-map) {
   border: 1px solid #ffffff;
   border-radius: var(--sk-card-radius, 22px);
   background: rgb(255 255 255 / 0.72);
@@ -322,7 +322,7 @@
   background: var(--sk-link-bg, rgb(255 255 255 / 0.9));
 }
 
-.sk-photo :is(.sk-pastel-sns-link, .sk-pastel-faq > details) {
+.sk-photo :is(.sk-pastel-sns-link, .sk-pastel-faq > details, .sk-pastel-map) {
   background: rgb(255 255 255 / 0.92);
 }
 
