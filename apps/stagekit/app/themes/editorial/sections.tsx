@@ -4,6 +4,7 @@ import { BlockImg } from "../block-img";
 import { BlockList } from "../block-list";
 import { EmbedFrame } from "../embed-frame";
 import { Faq } from "../faq";
+import { FeedView } from "../feed";
 import { Gallery } from "../gallery";
 import { LinkLabel } from "../link-label";
 import { MapView } from "../map";
@@ -31,6 +32,7 @@ const editorialBlocks: BlockComponents = {
   gallery: ({ block }) => <Gallery block={block} className="sk-ed-slides" />,
   faq: ({ block }) => <Faq block={block} className="sk-ed-faq" />,
   map: ({ block }) => <MapView block={block} className="sk-ed-map" />,
+  feed: ({ block }) => <FeedView block={block} className="sk-ed-feed" />,
 };
 
 export const editorialSections: SectionComponents = {

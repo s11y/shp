@@ -58,6 +58,8 @@ export function monthly(daily: StatsSummary["daily"]): { month: string; views: n
 
 export type ClickRow = { target: string; label: string; clicks: number };
 
+const shortUrl = (url: string) => url.replace(/^https?:\/\//i, "").replace(/\/$/, "");
+
 // The links a block holds, by the id their clicks count against, and what the stats screen calls each.
 function clickLabels(block: Block): [id: string, label: string][] {
   switch (block.kind) {
@@ -65,11 +67,13 @@ function clickLabels(block: Block): [id: string, label: string][] {
       return [[block.id, block.label]];
     case "map":
       return [[block.id, `${block.label ?? block.query}（経路）`]];
+    case "feed":
+      return [[block.id, `記事（${shortUrl(block.url)}）`]];
     // A slide has no name of its own: its place in the block and where it leads tell it apart.
     case "slides":
     case "gallery":
       return block.slides.flatMap((slide, i): [string, string][] =>
-        slide.url ? [[slide.id, `${block.kind === "slides" ? "スライド" : "写真"} ${i + 1}（${slide.url.replace(/^https?:\/\//i, "").replace(/\/$/, "")}）`]] : [],
+        slide.url ? [[slide.id, `${block.kind === "slides" ? "スライド" : "写真"} ${i + 1}（${shortUrl(slide.url)}）`]] : [],
       );
     case "heading":
     case "text":

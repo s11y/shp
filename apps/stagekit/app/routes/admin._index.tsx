@@ -5,11 +5,13 @@ import { Form, useLocation, useNavigation } from "react-router";
 import { z } from "zod";
 import { requirePermission } from "../../src/auth/operator";
 import { purgePublicPage } from "../../src/cache/public-page";
-import { createDb, getHomePage, getThemeSettings, saveHome } from "../../src/db/repo";
+import { createDb, getFeeds, getHomePage, getThemeSettings, saveHome, type NewFeed } from "../../src/db/repo";
 import { studios } from "../../src/db/schema";
+import { feedArticle } from "../../src/domain/feed";
 import { timeZoneName, wallClock } from "../../src/domain/schedule";
-import { COVER_ID, SNS_PLATFORMS, Sections, SnsPlatform, editorImages, pageImageKeys, type Section } from "../../src/domain/section";
+import { COVER_ID, SNS_PLATFORMS, Sections, SnsPlatform, editorImages, feedUrls, pageImageKeys, type Section } from "../../src/domain/section";
 import { DEFAULT_THEME } from "../../src/domain/theme";
+import { findFeed } from "../../src/feed/fetch";
 import { checkImage, deleteImage, putImage, type CheckedImage, type ImageKind } from "../../src/storage/r2";
 import { ImagePicker, ImageUploads, useImagePick, useImagePicks, type ImageSlot } from "../admin/image-picker";
 import {
@@ -39,6 +41,7 @@ import { resizeAvatar, resizeBlockImage, resizeCover } from "../lib/resize-image
 import { SnsIcon, snsLabel } from "../storefront/icons";
 import { mediaPath } from "../storefront/media";
 import { PickedImageSrcs } from "../themes/block-img";
+import { FeedArticles } from "../themes/feed";
 import { THEMES } from "../themes";
 import { contrast } from "../themes/color";
 import { linkLook } from "../themes/page-vars";
@@ -65,6 +68,11 @@ function fieldName(path: PropertyKey[]): string {
   if (section === 0 || section === 1) return rest.join(".");
   return `sns.${rest[1]}.${rest[2]}`;
 }
+
+const FEED_ERRORS = {
+  unreachable: "ページを開けませんでした。URL を確かめるか、時間をおいて保存してください",
+  none: "このページからは新着記事（RSS）を読み取れません",
+};
 
 // Stands in for the key of an image that is not uploaded yet, while the rest is validated.
 const PENDING_KEY = "blocks/00000000-0000-0000-0000-000000000000.png";
@@ -97,10 +105,11 @@ async function loadStudio(request: Request, env: Env) {
 
 export async function loader({ request, context }: Route.LoaderArgs) {
   const { studioId, db } = await loadStudio(request, context.cloudflare.env);
-  const [[studio], page, theme] = await Promise.all([
+  const [[studio], page, theme, feeds] = await Promise.all([
     db.select({ timeZone: studios.timezone }).from(studios).where(eq(studios.id, studioId)),
     getHomePage(db, studioId),
     getThemeSettings(db, studioId),
+    getFeeds(db),
   ]);
   const sections = page?.sections ?? [];
   const profile = pick(sections, "profile");
@@ -119,6 +128,7 @@ export async function loader({ request, context }: Route.LoaderArgs) {
       sns: pick(sections, "sns")?.accounts ?? [],
       removeAvatar: false,
     } satisfies EditorState,
+    feeds: Object.fromEntries(feeds.map(({ url, items }) => [url, items.map((item) => feedArticle(item, studio!.timeZone))])),
     host: new URL(request.url).host,
     // Read here: the browser's clock and names may differ from what the server drew.
     clock: { now: wallClock(Date.now(), studio!.timeZone), zoneName: timeZoneName(studio!.timeZone) },
@@ -177,6 +187,20 @@ export async function action({ request, context }: Route.ActionArgs) {
   }
   if (!parsed.success || !theme || Object.keys(errors).length > 0) return { ...rejected(errors), values: payload };
 
+  // Only what is new is read, so that a site that is down does not hold up any other change.
+  const known = new Set((await getFeeds(db)).map(({ url }) => url));
+  const newUrls = [...new Set(feedUrls(parsed.data))].filter((url) => !known.has(url));
+  const found = new Map(await Promise.all(newUrls.map(async (url) => [url, await findFeed(url)] as const)));
+  const newFeeds: NewFeed[] = [];
+  for (const [url, feed] of found) {
+    if (typeof feed === "object") newFeeds.push({ url, ...feed });
+    else
+      pick(parsed.data, "blocks")!.blocks.forEach((block, i) => {
+        if (block.kind === "feed" && block.url === url) errors[`blocks.${i}.url`] = [FEED_ERRORS[feed]];
+      });
+  }
+  if (Object.keys(errors).length > 0) return { ...rejected(errors), values: payload };
+
   const bucket = env.MEDIA;
   const added: string[] = [];
   const upload = async (kind: ImageKind, image: CheckedImage) => {
@@ -195,6 +219,7 @@ export async function action({ request, context }: Route.ActionArgs) {
     const { themeKey, dim, ...choices } = theme;
     await saveHome(db, studioId, {
       sections,
+      newFeeds,
       theme: { themeKey, settings: { background: backgroundKey ? { key: backgroundKey, dim } : undefined, ...choices } },
     });
   } catch (error) {
@@ -447,12 +472,15 @@ export default function AdminIndex({ loaderData, actionData }: Route.ComponentPr
             sections={previewSections}
             avatarSrc={avatarSrc}
             imageSrcs={imageSrcs}
+            feeds={loaderData.feeds}
           />
         }
       >
         <div role="tabpanel" id="panel-design" aria-labelledby="tab-design" hidden={tab !== "design"}>
           <PickedImageSrcs value={imageSrcs}>
-            <DesignTab design={design} sections={previewSections} avatarSrc={avatarSrc} visible={tab === "design"} errors={errors} />
+            <FeedArticles value={loaderData.feeds}>
+              <DesignTab design={design} sections={previewSections} avatarSrc={avatarSrc} visible={tab === "design"} errors={errors} />
+            </FeedArticles>
           </PickedImageSrcs>
         </div>
         <div role="tabpanel" id="panel-content" aria-labelledby="tab-content" hidden={tab !== "content"} className="flex flex-col gap-4">

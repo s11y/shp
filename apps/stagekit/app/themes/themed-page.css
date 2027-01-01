@@ -313,6 +313,76 @@
   outline-offset: 3px;
 }
 
+/* A feed block: a list of articles in one box, which each theme draws. */
+:where(.sk-feed) {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  list-style: none;
+}
+
+:where(.sk-feed > li + li) {
+  border-top: 1px solid rgb(128 128 128 / 0.3);
+}
+
+:where(.sk-feed a) {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 44px;
+  padding: 12px 18px;
+  color: inherit;
+  text-align: left;
+  text-decoration: none;
+}
+
+/* Inside the box, which clips what is outside it. */
+:where(.sk-feed a):focus-visible {
+  border-radius: 18px;
+  outline: 3px solid currentColor;
+  outline-offset: -6px;
+}
+
+/* The shape most sites draw their articles' images in. */
+:where(.sk-feed img) {
+  flex: none;
+  width: 96px;
+  height: 54px;
+  border-radius: 6px;
+  object-fit: cover;
+}
+
+:where(.sk-feed-text) {
+  flex: 1;
+  min-width: 0;
+}
+
+:where(.sk-feed-title) {
+  display: -webkit-box;
+  overflow: hidden;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+
+:where(.sk-feed time) {
+  display: block;
+  margin-top: 2px;
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+:where(.sk-feed-unsaved) {
+  padding: 16px 18px;
+  font-size: 13px;
+  line-height: 1.6;
+  text-align: center;
+}
+
 /*
  * The cover: a photo from edge to edge of the column, which is the whole width of a phone. The doubled
  * class outranks the themes' own rules.

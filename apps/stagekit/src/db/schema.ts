@@ -50,6 +50,18 @@ export const themesSettings = sqliteTable("themes_settings", {
   ...timestamps,
 });
 
+// The latest articles of each feed on the page, by the URL the owner typed. Kept apart from the sections, so that
+// a refresh and a save of the editor never overwrite each other.
+export const feeds = sqliteTable("feeds", {
+  url: text("url").primaryKey(),
+  // Where the feed itself is: the URL, or what its page names.
+  feedUrl: text("feed_url").notNull(),
+  // JSON array of FeedItem. Read and written only through src/db/repo.ts, which validates it.
+  items: text("items", { mode: "json" }).notNull(),
+  // When a refresh last started, whether or not it worked.
+  checkedAt: integer("checked_at").notNull(),
+});
+
 // Page views and link clicks, counted per UTC hour. Nothing about the visitor is stored.
 export const pageStats = sqliteTable(
   "page_stats",

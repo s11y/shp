@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { EMBED_SERVICE_NAMES, parseEmbed } from "./embed";
+import { MAX_FEED_ITEMS } from "./feed";
 import { isLinkUrl, isWebUrl } from "./link-url";
 import { HexColor } from "./theme";
 
@@ -195,9 +196,20 @@ export const MapBlock = z.object({
   ...period,
 });
 
+export const FeedBlock = z.object({
+  kind: z.literal("feed"),
+  id: BlockId,
+  // What the owner typed: a feed, or a page that names its feed. The articles are in the feeds table.
+  url: HttpUrl,
+  count: z.int().min(1).max(MAX_FEED_ITEMS),
+  // The articles' images. Absent is off.
+  thumbnails: z.boolean().optional(),
+  ...period,
+});
+
 // Checked here and not on each block: the editor extends those.
 export const Block = z
-  .discriminatedUnion("kind", [LinkBlock, HeadingBlock, TextBlock, EmbedBlock, SlidesBlock, GalleryBlock, FaqBlock, MapBlock])
+  .discriminatedUnion("kind", [LinkBlock, HeadingBlock, TextBlock, EmbedBlock, SlidesBlock, GalleryBlock, FaqBlock, MapBlock, FeedBlock])
   .refine(({ showFrom, showUntil }) => !showFrom || !showUntil || showFrom < showUntil, {
     error: "表示終了は表示開始より後にしてください",
     path: ["showUntil"],
@@ -243,6 +255,7 @@ function blockImages(blocks: Block[]): [id: string, image: StoredImage][] {
       case "embed":
       case "faq":
       case "map":
+      case "feed":
         return [];
       case "slides":
       case "gallery":
@@ -274,6 +287,10 @@ export function pageImageKeys(sections: Section[]): string[] {
   return [...avatars, ...editorImages(sections).map(([, image]) => image.key)];
 }
 
+// The URL of every feed block.
+export const feedUrls = (sections: Section[]): string[] =>
+  sections.flatMap((section) => (section.type === "blocks" ? section.blocks.flatMap((block) => (block.kind === "feed" ? [block.url] : [])) : []));
+
 // The sections as one visitor's browser gets them: flagged links go through `open`, and the flag
 // itself stays on the server. The URLs stored and edited stay as they are.
 export function withExternalLinks(sections: Section[], open: ((url: string) => string) | null): Section[] {
@@ -288,6 +305,7 @@ export function withExternalLinks(sections: Section[], open: ((url: string) => s
       case "embed":
       case "faq":
       case "map":
+      case "feed":
         return block;
       case "slides":
       case "gallery":

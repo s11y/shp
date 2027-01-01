@@ -32,7 +32,7 @@ export const Tracking = z.object({
 export type Tracking = z.infer<typeof Tracking>;
 
 // A link the owner already tagged keeps its own tags, all of them: mixing two campaigns would describe neither.
-function tagUrl(url: string, { source, medium, campaign }: Utm): string {
+export function tagUrl(url: string, { source, medium, campaign }: Utm): string {
   if (!isWebUrl(url) || [...new URL(url).searchParams.keys()].some((key) => key.toLowerCase().startsWith("utm_"))) return url;
   const tags = { utm_source: source, utm_medium: medium, ...(campaign ? { utm_campaign: campaign } : {}) };
   return appendQuery(url, Object.entries(tags).map(([key, value]) => `${key}=${encodeURIComponent(value)}`).join("&"));
@@ -56,6 +56,8 @@ export function withUtm(sections: Section[], utm: Utm | undefined): Section[] {
       case "faq":
       // Google's analytics are not the owner's to see.
       case "map":
+      // The articles are not in the sections. The page tags them with tagUrl.
+      case "feed":
         return block;
     }
   };

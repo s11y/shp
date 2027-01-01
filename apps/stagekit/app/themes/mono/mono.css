@@ -137,7 +137,7 @@
   background: #ffffff;
 }
 
-:is(.sk-mono-faq > details, .sk-mono-map) {
+:is(.sk-mono-faq > details, .sk-mono-map, .sk-mono-feed) {
   border: 1px solid #111111;
   border-radius: var(--sk-card-radius, 0px);
   background: #ffffff;
