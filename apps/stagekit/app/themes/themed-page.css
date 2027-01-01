@@ -126,10 +126,18 @@
   overflow: hidden;
 }
 
-.sk-embed-box > iframe {
+.sk-embed-box iframe {
   display: block;
   width: 100%;
   border: 0;
+}
+
+.sk-embed-measured {
+  background: #fff;
+}
+
+.sk-embed-measured > iframe {
+  height: 100%;
 }
 
 /* An image slide block: a sideways track that snaps, with the next slide showing at the edge. */
