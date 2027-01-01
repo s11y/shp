@@ -1,4 +1,4 @@
-// Local dev: the gateway with mailkit bound as APP_MAILKIT. Seed with dev/seed.sql.
+// Local dev: the gateway with sendkit bound as APP_SENDKIT. Seed with dev/seed.sql.
 {
   "name": "shp-gateway",
   "main": "../../gateway/src/index.ts",
@@ -7,5 +7,5 @@
   "rules": [{ "type": "Text", "globs": ["**/*.css"], "fallthrough": true }],
   "d1_databases": [{ "binding": "DB", "database_name": "shp-gateway", "database_id": "00000000-0000-0000-0000-000000000000", "migrations_dir": "../../gateway/migrations" }],
   "vars": { "GATEWAY_HOST": "gateway.apps.localhost" },
-  "services": [{ "binding": "APP_MAILKIT", "service": "shp-mailkit" }]
+  "services": [{ "binding": "APP_SENDKIT", "service": "shp-sendkit" }]
 }

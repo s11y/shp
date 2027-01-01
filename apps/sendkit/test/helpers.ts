@@ -5,7 +5,7 @@ import { fakeResend, type FakeResend } from "../dev/fake-resend";
 
 export const base = "https://mail.example.com";
 
-export async function operator(aud = "mailkit") {
+export async function operator(aud = "sendkit") {
   const claims = { sub: "alice", email: "alice@example.com", name: "alice", role: "admin", aud } as Parameters<typeof signIdentity>[1];
   return { [IDENTITY_HEADER]: await signIdentity(JSON.parse(env.TEST_IDENTITY_PRIVATE_KEY), claims) };
 }

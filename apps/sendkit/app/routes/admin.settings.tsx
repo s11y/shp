@@ -64,7 +64,7 @@ export default function AdminSettings({ loaderData: { sender, hasKey }, actionDa
       <PageHead title="設定" />
       {!hasKey && (
         <Notice>
-          メールは Resend から送ります。Resend でフルアクセスの API キーを作り、リポジトリの一番上で <code>pnpm exec wrangler secret put RESEND_API_KEY --name shp-mailkit</code> を実行して登録してください。
+          メールは Resend から送ります。Resend でフルアクセスの API キーを作り、リポジトリの一番上で <code>pnpm exec wrangler secret put RESEND_API_KEY --name shp-sendkit</code> を実行して登録してください。
         </Notice>
       )}
       <Form method="post" className="ui-card" ref={setForm} noValidate>

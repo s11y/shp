@@ -1,8 +1,8 @@
 import { defineApp } from "@shp/app-sdk";
 
 export default defineApp({
-  id: "mailkit",
-  name: "mailkit",
+  id: "sendkit",
+  name: "sendkit",
   resources: { d1: ["DB"] },
   secrets: ["RESEND_API_KEY"],
   // React Router fetches the /admin index route as /admin.data, so the gateway must see it too.

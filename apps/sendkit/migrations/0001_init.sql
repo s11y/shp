@@ -1,4 +1,4 @@
--- One row. The last four columns are what mailkit made in Resend when the settings were saved.
+-- One row. The last four columns are what sendkit made in Resend when the settings were saved.
 CREATE TABLE settings (
   id INTEGER PRIMARY KEY CHECK (id = 1),
   sender_name TEXT NOT NULL,

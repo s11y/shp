@@ -1,4 +1,4 @@
-/* What only mailkit has. The rest is @shp/ui. */
+/* What only sendkit has. The rest is @shp/ui. */
 @import "@shp/ui/ui.css";
 
 .actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }

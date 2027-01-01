@@ -1,7 +1,7 @@
 import { PUBLIC_HOST_HEADER, verifyIdentity } from "@shp/app-sdk";
 import manifest from "../shp.app";
 
-// The gateway signs the operator's identity for this app. Anything else is a 401: mailkit has no login of its own.
+// The gateway signs the operator's identity for this app. Anything else is a 401: sendkit has no login of its own.
 export async function requireOperator(request: Request, env: Env): Promise<{ email: string }> {
   const result = await verifyIdentity(request, { publicKeys: JSON.parse(env.SHP_IDENTITY_PUBLIC_KEYS), audience: manifest.id });
   if (!result.ok) throw new Response("Unauthorized", { status: 401 });

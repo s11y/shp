@@ -1,4 +1,4 @@
-// The parts of Resend's API that mailkit uses. https://resend.com/docs/api-reference
+// The parts of Resend's API that sendkit uses. https://resend.com/docs/api-reference
 import { z } from "zod";
 
 export class ResendError extends Error {
@@ -34,7 +34,7 @@ export function resend(env: Env) {
     try {
       res = await fetch(`${env.RESEND_API_URL ?? "https://api.resend.com"}${path}`, {
         method,
-        headers: { authorization: `Bearer ${key}`, "user-agent": "mailkit", "content-type": "application/json", ...headers },
+        headers: { authorization: `Bearer ${key}`, "user-agent": "sendkit", "content-type": "application/json", ...headers },
         body: body === undefined ? undefined : JSON.stringify(body),
         signal: AbortSignal.timeout(10_000),
       });

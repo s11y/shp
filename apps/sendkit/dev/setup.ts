@@ -23,8 +23,8 @@ if (!existsSync(vars) || !existsSync(local)) {
 
 const wrangler = (...args: string[]) => execFileSync("wrangler", [...args, "--local", "--persist-to", state], { stdio: "inherit" });
 wrangler("d1", "migrations", "apply", "shp-gateway", "-c", "dev/gateway.jsonc");
-wrangler("d1", "migrations", "apply", "shp-mailkit--db", "-c", "dev/web.local.jsonc");
+wrangler("d1", "migrations", "apply", "shp-sendkit--db", "-c", "dev/web.local.jsonc");
 wrangler("d1", "execute", "shp-gateway", "-c", "dev/gateway.jsonc", "--file", "dev/seed.sql");
 
 const token = /^SETUP_TOKEN=(.*)$/m.exec(readFileSync(vars, "utf8"))![1];
-console.log(`\nStart with \`pnpm --filter @mailkit/web local\`, then create the owner at:\nhttp://mailkit.apps.localhost:8787/_gateway/setup?token=${token}`);
+console.log(`\nStart with \`pnpm --filter @sendkit/web local\`, then create the owner at:\nhttp://sendkit.apps.localhost:8787/_gateway/setup?token=${token}`);

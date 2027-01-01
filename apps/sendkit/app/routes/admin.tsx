@@ -14,7 +14,7 @@ export default function Admin({ loaderData }: Route.ComponentProps) {
   );
   return (
     <AdminShell
-      brand={<Link to="/admin" className={BRAND_LINK}><Brand name="mailkit" /></Link>}
+      brand={<Link to="/admin" className={BRAND_LINK}><Brand name="sendkit" /></Link>}
       operator={loaderData}
       nav={
         <>
@@ -25,7 +25,7 @@ export default function Admin({ loaderData }: Route.ComponentProps) {
       }
       end={<a href="/_gateway/account" className={NAV_ITEM}>アカウント</a>}
     >
-      <title>mailkit</title>
+      <title>sendkit</title>
       <FlashProvider>
         <Page>
           <Outlet />

@@ -20,7 +20,7 @@ createServer(async (req, res) => {
   res.writeHead(answer.status, { "content-type": "application/json" }).end(await answer.text());
 }).listen(PORT, () => console.log(`Resend stand-in on http://localhost:${PORT}. Verified domain: example.com`));
 
-// A second copy of mailkit on the same local database, only for its cron.
+// A second copy of sendkit on the same local database, only for its cron.
 const cron = spawn("wrangler", ["dev", "-c", "dev/web.local.jsonc", "--persist-to", ".wrangler/dev", "--port", String(CRON_PORT), "--inspector-port", "0"], { stdio: ["ignore", "ignore", "inherit"] });
 process.on("exit", () => cron.kill());
 for (const signal of ["SIGINT", "SIGTERM"] as const) process.on(signal, () => process.exit());
