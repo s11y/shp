@@ -1,9 +1,9 @@
-import { fontLinks } from "@shp/ui";
+import { faviconLink, fontLinks } from "@shp/ui";
 import { isRouteErrorResponse, Links, Meta, Outlet, Scripts, ScrollRestoration } from "react-router";
 import type { Route } from "./+types/root";
 import "./app.css";
 
-export const links: Route.LinksFunction = () => fontLinks;
+export const links: Route.LinksFunction = () => [faviconLink, ...fontLinks];
 
 export function Layout({ children }: { children: React.ReactNode }) {
   return (
