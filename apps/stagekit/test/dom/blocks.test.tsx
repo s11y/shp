@@ -131,6 +131,44 @@ describe("コンテンツの編集", () => {
   });
 });
 
+describe("空のとき", () => {
+  const card = (id: string) => $(`section[aria-labelledby="${id}"]`);
+  const addButtons = (section: string) => document.querySelectorAll(`[data-add="${section}"]`);
+
+  it("コンテンツは空の表示から種類を選んで追加でき、最後の 1 件を消すと空の表示に戻る", async () => {
+    unmount();
+    blocks = [];
+    await mount();
+    expect(card("h-blocks").textContent).toContain("コンテンツはまだありません");
+    expect(addButtons("blocks")).toHaveLength(1);
+
+    await add("heading");
+    expect(card("h-blocks").textContent).not.toContain("コンテンツはまだありません");
+    expect(document.activeElement!.id).toBe("blocks.0.text");
+    expect(addButtons("blocks")).toHaveLength(1);
+
+    await click('[aria-label="見出し 1を削除"]');
+    expect(card("h-blocks").textContent).toContain("コンテンツはまだありません");
+    expect(document.activeElement).toBe($('[data-add="blocks"]'));
+    expect(dirty()).toBe(false);
+  });
+
+  it("SNS は空の表示から追加でき、最後の 1 件を消すと空の表示に戻る", async () => {
+    expect(card("h-sns").textContent).toContain("SNS アカウントはまだありません");
+    expect(addButtons("sns")).toHaveLength(1);
+
+    await click('[data-add="sns"]');
+    expect(card("h-sns").textContent).not.toContain("SNS アカウントはまだありません");
+    expect(document.activeElement!.id).toBe("sns.0.url");
+    expect(addButtons("sns")).toHaveLength(1);
+
+    await click('section[aria-labelledby="h-sns"] [title="削除"]');
+    expect(card("h-sns").textContent).toContain("SNS アカウントはまだありません");
+    expect(document.activeElement).toBe($('[data-add="sns"]'));
+    expect(dirty()).toBe(false);
+  });
+});
+
 describe("リンクの文字の色", () => {
   const choice = (group: "ボタンの色" | "文字の色") => $(`[role="group"][aria-label="ブログの${group}"]`);
   // Opens the panel from the color's circle, unless it is open, and types the code.

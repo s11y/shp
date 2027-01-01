@@ -1,4 +1,4 @@
-import { Button, Card, Empty, IconButton, ICONS, Rows, SelectField, TextArea, TextField } from "@shp/ui";
+import { Button, Card, EmptyState, Icon, IconButton, ICONS, Rows, SelectField, TextArea, TextField } from "@shp/ui";
 import { eq } from "drizzle-orm";
 import { useEffect, useState, type KeyboardEvent } from "react";
 import { Form, useLocation, useNavigation } from "react-router";
@@ -364,6 +364,11 @@ export default function AdminIndex({ loaderData, actionData }: Route.ComponentPr
     setRowOpen(id, true);
     patch(next);
   };
+  const addBlock = (block: EditorBlock) => addRow(block.id, { blocks: [...state.blocks, block] });
+  const addSns = () => {
+    const id = crypto.randomUUID();
+    addRow(id, { sns: [...state.sns, { id, platform: SNS_PLATFORMS[0], url: "" }] });
+  };
   const removeRow = (id: string, section: "blocks" | "sns", next: Partial<Editing>) => {
     focusAfterRender([`[data-add="${section}"]`]);
     setRowOpen(id, false);
@@ -509,84 +514,83 @@ export default function AdminIndex({ loaderData, actionData }: Route.ComponentPr
           <Card
             id="h-blocks"
             title="コンテンツ"
-            action={<AddBlockMenu onAdd={(block) => addRow(block.id, { blocks: [...state.blocks, block] })} />}
+            action={state.blocks.length > 0 && <AddBlockMenu onAdd={addBlock} />}
           >
-            {state.blocks.length === 0 ? <Empty>コンテンツはまだありません。</Empty> : null}
-            <Rows ordered>
-              {state.blocks.map((block, i) => {
-                const shared = block.kind === "link" ? withSharedColors(state.blocks, block) : undefined;
-                return (
-                  <BlockRow
-                    key={block.id}
-                    block={block}
-                    index={i}
-                    count={state.blocks.length}
-                    expanded={open.has(block.id)}
-                    errors={errors}
-                    theme={theme}
-                    clock={loaderData.clock}
-                    linkLook={(color) => linkLook(color, design.theme.themeKey, design.theme.settings.buttonFill)}
-                    image={imageSlot}
-                    onChange={(next) => setBlock(i, next)}
-                    shareColors={shared && (() => patch({ blocks: shared }))}
-                    onMove={(to) => moveBlock(i, to)}
-                    onToggle={() => toggleRow(block.id)}
-                    onRemove={() => removeBlock(i)}
-                  />
-                );
-              })}
-            </Rows>
+            {state.blocks.length === 0 ? (
+              <EmptyState icon={ICONS.blocks} title="コンテンツはまだありません" action={<AddBlockMenu first onAdd={addBlock} />} />
+            ) : (
+              <Rows ordered>
+                {state.blocks.map((block, i) => {
+                  const shared = block.kind === "link" ? withSharedColors(state.blocks, block) : undefined;
+                  return (
+                    <BlockRow
+                      key={block.id}
+                      block={block}
+                      index={i}
+                      count={state.blocks.length}
+                      expanded={open.has(block.id)}
+                      errors={errors}
+                      theme={theme}
+                      clock={loaderData.clock}
+                      linkLook={(color) => linkLook(color, design.theme.themeKey, design.theme.settings.buttonFill)}
+                      image={imageSlot}
+                      onChange={(next) => setBlock(i, next)}
+                      shareColors={shared && (() => patch({ blocks: shared }))}
+                      onMove={(to) => moveBlock(i, to)}
+                      onToggle={() => toggleRow(block.id)}
+                      onRemove={() => removeBlock(i)}
+                    />
+                  );
+                })}
+              </Rows>
+            )}
           </Card>
 
           <Card
             id="h-sns"
             title="SNS"
-            action={
-              <IconButton
-                icon={ICONS.plus}
-                data-add="sns"
-                label="SNS を追加"
-                title="追加"
-                onClick={() => {
-                  const id = crypto.randomUUID();
-                  addRow(id, { sns: [...state.sns, { id, platform: SNS_PLATFORMS[0], url: "" }] });
-                }}
-              />
-            }
+            action={state.sns.length > 0 && <IconButton icon={ICONS.plus} data-add="sns" label="SNS を追加" title="追加" onClick={addSns} />}
           >
-            {state.sns.length === 0 ? <Empty>SNS アカウントはまだありません。</Empty> : null}
-            <Rows ordered>
-              {state.sns.map((account, i) => (
-                <ListRow
-                  key={account.id}
-                  id={account.id}
-                  name={`${snsLabel(account.platform)}（SNS ${i + 1}）`}
-                  leading={
-                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-fill [&_svg]:h-4 [&_svg]:w-4">
-                      <SnsIcon platform={account.platform} />
-                    </span>
-                  }
-                  title={snsLabel(account.platform)}
-                  subtitle={rowSubtitle(account.url, account.openInBrowser)}
-                  expanded={open.has(account.id)}
-                  index={i}
-                  count={state.sns.length}
-                  onMove={(to) => moveSns(i, to)}
-                  onToggle={() => toggleRow(account.id)}
-                  onRemove={() => removeRow(account.id, "sns", { sns: state.sns.filter((_, j) => j !== i) })}
-                >
-                  <SelectField name={`sns.${i}.platform`} label="サービス" value={account.platform} onChange={(e) => setSns(i, { platform: SnsPlatform.parse(e.target.value) })}>
-                    {SNS_PLATFORMS.map((p) => (
-                      <option key={p} value={p}>
-                        {snsLabel(p)}
-                      </option>
-                    ))}
-                  </SelectField>
-                  <TextField name={`sns.${i}.url`} label="URL" type="url" placeholder="https://" value={account.url} onChange={(e) => setSns(i, { url: e.target.value })} errors={errors[`sns.${i}.url`]} />
-                  <OpenInBrowserField name={`sns.${i}.openInBrowser`} checked={account.openInBrowser} onChange={(openInBrowser) => setSns(i, { openInBrowser })} />
-                </ListRow>
-              ))}
-            </Rows>
+            {state.sns.length === 0 ? (
+              <EmptyState
+                icon={ICONS.people}
+                title="SNS アカウントはまだありません"
+                action={<Button data-add="sns" onClick={addSns}><Icon d={ICONS.plus} />SNS を追加</Button>}
+              />
+            ) : (
+              <Rows ordered>
+                {state.sns.map((account, i) => (
+                  <ListRow
+                    key={account.id}
+                    id={account.id}
+                    name={`${snsLabel(account.platform)}（SNS ${i + 1}）`}
+                    leading={
+                      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-fill [&_svg]:h-4 [&_svg]:w-4">
+                        <SnsIcon platform={account.platform} />
+                      </span>
+                    }
+                    title={snsLabel(account.platform)}
+                    subtitle={rowSubtitle(account.url, account.openInBrowser)}
+                    expanded={open.has(account.id)}
+                    index={i}
+                    count={state.sns.length}
+                    onMove={(to) => moveSns(i, to)}
+                    onToggle={() => toggleRow(account.id)}
+                    onRemove={() => removeRow(account.id, "sns", { sns: state.sns.filter((_, j) => j !== i) })}
+                  >
+                    <SelectField name={`sns.${i}.platform`} label="サービス" value={account.platform} onChange={(e) => setSns(i, { platform: SnsPlatform.parse(e.target.value) })}>
+                      {SNS_PLATFORMS.map((p) => (
+                        <option key={p} value={p}>
+                          {snsLabel(p)}
+                        </option>
+                      ))}
+                    </SelectField>
+                    <TextField name={`sns.${i}.url`} label="URL" type="url" placeholder="https://" value={account.url} onChange={(e) => setSns(i, { url: e.target.value })} errors={errors[`sns.${i}.url`]} />
+                    <OpenInBrowserField name={`sns.${i}.openInBrowser`} checked={account.openInBrowser} onChange={(openInBrowser) => setSns(i, { openInBrowser })} />
+                  </ListRow>
+                ))}
+              </Rows>
+            )}
           </Card>
         </div>
       </WithPreview>
