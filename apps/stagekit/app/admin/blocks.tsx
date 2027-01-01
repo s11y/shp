@@ -388,7 +388,7 @@ function SlidesFields({ block, path, errors, image, onChange }: SlidesFieldsProp
 function MapFields({ block, path, errors, onChange }: BlockFieldsProps<"map">) {
   return (
     <>
-      <TextField name={`${path}.query`} label="住所か店名" hint="住所で入れると、場所が確実に決まります。" value={block.query} onChange={(e) => onChange({ query: e.target.value })} errors={errors[`${path}.query`]} />
+      <TextField name={`${path}.query`} label="住所か店名" value={block.query} onChange={(e) => onChange({ query: e.target.value })} errors={errors[`${path}.query`]} />
       <TextField name={`${path}.label`} label="表示名（任意）" value={block.label ?? ""} onChange={(e) => onChange({ label: e.target.value })} errors={errors[`${path}.label`]} />
     </>
   );
