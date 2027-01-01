@@ -133,8 +133,8 @@ describe("クリックの記録", () => {
 describe("管理画面のアクセス", () => {
   const HOUR = 3_600_000;
   const store = (daysAgo: number, kind: "view" | "click", target: string, count: number, { source = "", device = "" } = {}) =>
-    env.DB.prepare("INSERT INTO page_stats (hour, kind, target, source, device, count) VALUES (?, ?, ?, ?, ?, ?)")
-      .bind(Math.floor((Date.now() - daysAgo * 24 * HOUR) / HOUR), kind, target, source, device, count)
+    env.DB.prepare("INSERT INTO page_stats (studio_id, hour, kind, target, source, device, count) VALUES (?, ?, ?, ?, ?, ?, ?)")
+      .bind(studioId, Math.floor((Date.now() - daysAgo * 24 * HOUR) / HOUR), kind, target, source, device, count)
       .run();
 
   const admin = async (query = "") => {
@@ -221,7 +221,7 @@ describe("管理画面のアクセス", () => {
     await env.DB.prepare("UPDATE studios SET timezone = 'Asia/Tokyo'").run();
     const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Tokyo" }).format(Date.now());
     const midnight = Date.parse(`${today}T00:00:00+09:00`);
-    const at = (ms: number, count: number) => env.DB.prepare("INSERT INTO page_stats (hour, kind, count) VALUES (?, 'view', ?)").bind(ms / HOUR, count).run();
+    const at = (ms: number, count: number) => env.DB.prepare("INSERT INTO page_stats (studio_id, hour, kind, count) VALUES (?, ?, 'view', ?)").bind(studioId, ms / HOUR, count).run();
     await at(midnight, 2);
     await at(midnight - HOUR, 3);
     await at(midnight - 6 * 24 * HOUR, 5);
