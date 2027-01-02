@@ -72,7 +72,7 @@ export default function AdminSettings({ loaderData: { sender, hasKey }, actionDa
         <TextField name="fromEmail" label="差出人のメールアドレス" type="email" placeholder="Resend で確認したドメインのアドレス（例：example@shp-app.com）" defaultValue={values?.fromEmail} errors={errors?.fromEmail} />
         <TextField name="replyTo" label="返信先のメールアドレス（任意）" type="email" placeholder="空なら、差出人のアドレスに届きます" defaultValue={values?.replyTo} errors={errors?.replyTo} />
         <TextField name="postalAddress" label="住所" maxLength={200} info="広告や宣伝のメールには、送る人の住所を書くことが法律で決められています。どのメールの最後にも表示されます。" defaultValue={values?.postalAddress} errors={errors?.postalAddress} />
-        <TextArea name="intro" label="登録ページの説明（任意）" maxLength={1000} placeholder="どんなメールが、どのくらい届くか" defaultValue={values?.intro} errors={errors?.intro} />
+        <TextArea name="intro" label="登録ページの説明（任意）" maxLength={1000} defaultValue={values?.intro} errors={errors?.intro} />
         <div className="actions"><Button type="submit" variant="primary" disabled={sending || !unsaved || !hasKey}>保存する</Button></div>
       </Form>
     </>
