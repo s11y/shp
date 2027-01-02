@@ -4,7 +4,7 @@ import type { Auth } from "./auth.ts";
 export type Operator = { id: string; email: string; name: string; membership: Membership };
 
 /** A person's `apps` as a JSON object, for a query whose members row is `m`. */
-export const APPS_JSON = "(SELECT json_group_object(app_id, role) FROM member_apps WHERE user_id = m.user_id)";
+export const APPS_JSON = "(SELECT json_group_object(app_id, json_object('role', role, 'space', space)) FROM member_apps WHERE user_id = m.user_id)";
 
 export async function loadMembership(db: D1Database, userId: string): Promise<Membership | null> {
   const row = await db.prepare(`SELECT m.role, ${APPS_JSON} AS apps FROM members m WHERE m.user_id = ?`).bind(userId).first<{ role: Membership["role"]; apps: string }>();

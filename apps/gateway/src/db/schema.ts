@@ -1,3 +1,4 @@
+import { SPACES } from "@shp/app-sdk";
 import { sql } from "drizzle-orm";
 import { index, integer, primaryKey, sqliteTable, text } from "drizzle-orm/sqlite-core";
 
@@ -111,6 +112,8 @@ export const memberApps = sqliteTable(
       .notNull()
       .references(() => apps.id, { onDelete: "cascade" }),
     role: text("role", { enum: ["member", "admin"] }).notNull(),
+    /** "own" keeps the person to their own data in the app. The members screen grants only "shared". */
+    space: text("space", { enum: SPACES }).notNull().default("shared"),
   },
   (t) => [primaryKey({ columns: [t.userId, t.appId] })],
 );
