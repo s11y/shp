@@ -13,12 +13,15 @@ const RESERVED: ReadonlySet<string> = new Set(
 // The name of a studio's page in its URL.
 export const Handle = z
   .string()
-  .regex(/^[a-z0-9][a-z0-9_-]{2,29}$/)
-  .refine((handle) => !RESERVED.has(handle))
+  .regex(/^[a-z0-9][a-z0-9_-]{2,29}$/, "英小文字、数字、-、_ の 3〜30 文字で入力してください。先頭は英小文字か数字です")
+  .refine((handle) => !RESERVED.has(handle), "この名前は使えません")
   .brand<"Handle">();
 export type Handle = z.infer<typeof Handle>;
 
 // Which public page: a studio's own at `/<handle>`, or null for the one at `/`.
 export type PageAddress = Handle | null;
+
+// What the shared studio has in place of a name. Never a Handle, so it takes no name from anyone, and there is one at most.
+export const SHARED_HANDLE = "/";
 
 export const pagePath = (address: PageAddress) => `/${address ?? ""}`;

@@ -2,7 +2,7 @@ import { and, eq, isNotNull, isNull, min, sql } from "drizzle-orm";
 import { drizzle, type DrizzleD1Database } from "drizzle-orm/d1";
 import { FeedItem } from "../domain/feed";
 import { feedUrls, Sections, type Section } from "../domain/section";
-import type { PageAddress } from "../domain/handle";
+import { Handle, SHARED_HANDLE, type PageAddress } from "../domain/handle";
 import { epochHour } from "../domain/hour";
 import { localDays, type LocalDay, type Period } from "../domain/period";
 import type { DailyCount, Hit } from "../domain/stats";
@@ -195,39 +195,42 @@ export async function saveTracking(db: Db, studioId: string, tracking: Tracking)
   await db.update(schema.studios).set({ tracking: Tracking.parse(tracking) }).where(eq(schema.studios.id, studioId));
 }
 
-export function deriveHandle(name: string): string {
-  const slug = name
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "")
-    .slice(0, 32)
-    .replace(/-+$/g, "");
-  return slug || "studio";
+// Adds a studio with an empty home page and the default theme, unless its handle or its owner already has one.
+// The unique columns decide that, and D1 runs a batch as one transaction, so of several calls at once one adds
+// everything and the others nothing: their later statements find no studio with their id.
+async function addStudio(d1: D1Database, { handle, ownerId, name }: { handle: string; ownerId: string | null; name: string }): Promise<void> {
+  const id = crypto.randomUUID();
+  const added = "WHERE EXISTS (SELECT 1 FROM studios WHERE id = ?)";
+  await d1.batch([
+    d1.prepare("INSERT INTO studios (id, handle, owner_id, name) VALUES (?, ?, ?, ?) ON CONFLICT DO NOTHING").bind(id, handle, ownerId, name),
+    d1
+      .prepare(`INSERT INTO pages (id, studio_id, slug, title, sections, published_at) SELECT ?, ?, '', ?, '[]', ? ${added}`)
+      .bind(crypto.randomUUID(), id, name, Date.now(), id),
+    d1
+      .prepare(`INSERT INTO themes_settings (studio_id, theme_key, settings) SELECT ?, ?, ? ${added}`)
+      .bind(id, DEFAULT_THEME.themeKey, JSON.stringify(DEFAULT_THEME.settings), id),
+  ]);
 }
 
-// The members share one studio. The first operator to open /admin creates it, with an empty home page
-// and the default theme. Every statement inserts only while there is no shared studio (the studio)
-// or while this call's studio row exists (the rest), and D1 runs a batch as one transaction, so
-// concurrent first visits create exactly one. Returns its id.
+// The id of the one studio the members share. The first operator to open /admin creates it.
 export async function ensureStudio(d1: D1Database, name: string): Promise<string> {
-  const shared = "SELECT id FROM studios WHERE owner_id IS NULL LIMIT 1";
-  const existing = await d1.prepare(shared).first<{ id: string }>();
+  const find = () => d1.prepare("SELECT id FROM studios WHERE owner_id IS NULL LIMIT 1").first<{ id: string }>();
+  const existing = await find();
   if (existing) return existing.id;
+  await addStudio(d1, { handle: SHARED_HANDLE, ownerId: null, name });
+  return (await find())!.id;
+}
 
-  const studioId = crypto.randomUUID();
-  const own = "WHERE EXISTS (SELECT 1 FROM studios WHERE id = ?)";
-  await d1.batch([
-    d1
-      .prepare(`INSERT INTO studios (id, handle, name) SELECT ?, ?, ? WHERE NOT EXISTS (${shared})`)
-      .bind(studioId, deriveHandle(name), name),
-    d1
-      .prepare(`INSERT INTO pages (id, studio_id, slug, title, sections, published_at) SELECT ?, ?, '', ?, '[]', ? ${own}`)
-      .bind(crypto.randomUUID(), studioId, name, Date.now(), studioId),
-    d1
-      .prepare(`INSERT INTO themes_settings (studio_id, theme_key, settings) SELECT ?, ?, ? ${own}`)
-      .bind(studioId, DEFAULT_THEME.themeKey, JSON.stringify(DEFAULT_THEME.settings), studioId),
-  ]);
-  return (await d1.prepare(shared).first<{ id: string }>())!.id;
+export async function getOwnStudio(d1: D1Database, ownerId: string): Promise<{ studioId: string; address: Handle } | null> {
+  const row = await d1.prepare("SELECT id, handle FROM studios WHERE owner_id = ?").bind(ownerId).first<{ id: string; handle: string }>();
+  return row && { studioId: row.id, address: Handle.parse(row.handle) };
+}
+
+// False when someone else has the name. An owner who has a studio keeps it, whatever its name.
+export async function createOwnStudio(d1: D1Database, ownerId: string, handle: Handle): Promise<boolean> {
+  // Named after the page, not the person: the name is the public title until the first save.
+  await addStudio(d1, { handle, ownerId, name: handle });
+  return (await getOwnStudio(d1, ownerId)) !== null;
 }
 
 // Finds the studio in the same statement, so that a hit costs one query, and none is stored for a page that does not exist.

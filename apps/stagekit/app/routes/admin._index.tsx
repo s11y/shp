@@ -8,6 +8,7 @@ import { purgePublicPage } from "../../src/cache/public-page";
 import { createDb, getFeeds, getHomePage, getThemeSettings, saveHome, savePageSections, type FeedRecord } from "../../src/db/repo";
 import { studios } from "../../src/db/schema";
 import { feedArticle } from "../../src/domain/feed";
+import { pagePath } from "../../src/domain/handle";
 import { timeZoneName, wallClock } from "../../src/domain/schedule";
 import { COVER_ID, Entry, SNS_PLATFORMS, Sections, SnsPlatform, editorImages, feedUrls, pageImageKeys, withoutBlock, withoutEntry, type Section } from "../../src/domain/section";
 import { DEFAULT_THEME } from "../../src/domain/theme";
@@ -44,6 +45,7 @@ import { PreviewFrame, WithPreview } from "../components/preview";
 import { resizeAvatar, resizeBlockImage, resizeCover } from "../lib/resize-image";
 import { SnsIcon, snsLabel } from "../storefront/icons";
 import { mediaPath } from "../storefront/media";
+import { addressTitle } from "../storefront/meta";
 import { PickedImageSrcs } from "../themes/block-img";
 import { FeedArticles } from "../themes/feed";
 import { THEMES } from "../themes";
@@ -103,12 +105,12 @@ function pick<T extends Section["type"]>(sections: Section[], type: T): Extract<
 }
 
 async function loadStudio(request: Request, env: Env) {
-  const { studioId } = await requirePermission(request, env, "editSite");
-  return { studioId, db: createDb(env.DB) };
+  const { studioId, address } = await requirePermission(request, env, "editSite");
+  return { studioId, pageUrl: new URL(pagePath(address), request.url), db: createDb(env.DB) };
 }
 
 export async function loader({ request, context }: Route.LoaderArgs) {
-  const { studioId, db } = await loadStudio(request, context.cloudflare.env);
+  const { studioId, pageUrl, db } = await loadStudio(request, context.cloudflare.env);
   const [[studio], page, theme, feeds] = await Promise.all([
     db.select({ timeZone: studios.timezone }).from(studios).where(eq(studios.id, studioId)),
     getHomePage(db, studioId),
@@ -133,7 +135,7 @@ export async function loader({ request, context }: Route.LoaderArgs) {
       removeAvatar: false,
     } satisfies EditorState,
     feeds: Object.fromEntries(feeds.map(({ url, items }) => [url, items.map((item) => feedArticle(item, studio!.timeZone))])),
-    host: new URL(request.url).host,
+    addressTitle: addressTitle(pageUrl),
     // Read here: the browser's clock and names may differ from what the server drew.
     clock: { now: wallClock(Date.now(), studio!.timeZone), zoneName: timeZoneName(studio!.timeZone) },
     theme: theme ? { themeKey: theme.themeKey, settings: theme.settings } : DEFAULT_THEME,
@@ -142,12 +144,12 @@ export async function loader({ request, context }: Route.LoaderArgs) {
 
 // Takes one entry off the public page. What else is being edited is not sent, and stays unsaved.
 async function removeEntry(request: Request, env: Env, entry: Entry) {
-  const { studioId, db } = await loadStudio(request, env);
+  const { studioId, pageUrl, db } = await loadStudio(request, env);
   const page = await getHomePage(db, studioId);
   if (!page) return rejected({ form: ["公開ページが見つかりません"] });
   const sections = withoutEntry(page.sections, entry);
   await savePageSections(db, studioId, "", sections);
-  await purgePublicPage(new URL("/", request.url));
+  await purgePublicPage(pageUrl);
   const used = new Set(pageImageKeys(sections));
   await Promise.all(pageImageKeys(page.sections).filter((key) => !used.has(key)).map((key) => deleteImage(env.MEDIA, key)));
   return { ...saved(), flash: { kind: "success" as const, text: "削除しました" } };
@@ -155,7 +157,7 @@ async function removeEntry(request: Request, env: Env, entry: Entry) {
 
 export async function action({ request, context }: Route.ActionArgs) {
   const env = context.cloudflare.env;
-  const { studioId, db } = await loadStudio(request, env);
+  const { studioId, pageUrl, db } = await loadStudio(request, env);
   const form = await request.formData();
   const entry = form.get("remove");
   if (typeof entry === "string") return removeEntry(request, env, Entry.parse(JSON.parse(entry)));
@@ -248,7 +250,7 @@ export async function action({ request, context }: Route.ActionArgs) {
 
   // Purges the cache of this request's origin only. If the public page is also served from
   // another origin (custom domain plus workers.dev), that copy stays until its 60 s TTL ends.
-  await purgePublicPage(new URL("/", request.url));
+  await purgePublicPage(pageUrl);
   // Replaced, removed, or gone with their block. Last, so that neither the saved page nor the cached one
   // points at a deleted object.
   const used = new Set([...pageImageKeys(sections), backgroundKey]);
@@ -639,7 +641,7 @@ export default function AdminIndex({ loaderData, actionData }: Route.ComponentPr
             <TextField
               name="pageTitle"
               label="ページタイトル"
-              placeholder={state.displayName.trim() || loaderData.host}
+              placeholder={state.displayName.trim() || loaderData.addressTitle}
               value={state.pageTitle ?? ""}
               onChange={(e) => patch({ pageTitle: e.target.value })}
               errors={errors.pageTitle}
