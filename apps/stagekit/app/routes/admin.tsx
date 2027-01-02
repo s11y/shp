@@ -1,4 +1,4 @@
-import { AdminShell, Brand, BRAND_LINK, Icon, NAV_ITEM } from "@shp/ui";
+import { AdminShell, Brand, BRAND_LINK, Button, Icon, NAV_ITEM } from "@shp/ui";
 import { useCopy } from "@shp/ui/copy";
 import { FlashProvider } from "@shp/ui/flash";
 import { Link, NavLink, Outlet } from "react-router";
@@ -25,9 +25,9 @@ const NAV = [
 function CopyPageUrl({ path }: { path: string }) {
   const { copy, result } = useCopy({ path });
   return (
-    <button type="button" className={NAV_ITEM} onClick={copy}>
+    <Button variant="bare" className={NAV_ITEM} onClick={copy}>
       <span aria-live="polite">{result ?? "URL をコピー"}</span>
-    </button>
+    </Button>
   );
 }
 
