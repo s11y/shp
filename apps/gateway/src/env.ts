@@ -7,6 +7,9 @@ export type GatewayEnv = {
   BETTER_AUTH_SECRET: string;
   /** Required for /_gateway/setup. Unset or empty refuses every setup attempt. */
   SETUP_TOKEN?: string;
+  /** An OAuth client for sign-in with Google. Either one missing turns it off. */
+  GOOGLE_CLIENT_ID?: string;
+  GOOGLE_CLIENT_SECRET?: string;
   /** Ed25519 private JWK as a JSON string. Signs the x-shp-identity token. */
   IDENTITY_PRIVATE_KEY: string;
 } & Record<string, unknown>;

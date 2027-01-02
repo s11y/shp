@@ -118,6 +118,21 @@ export const memberApps = sqliteTable(
   (t) => [primaryKey({ columns: [t.userId, t.appId] })],
 );
 
+/** Which version of the terms a person agreed to when they signed up. */
+export const agreements = sqliteTable(
+  "agreements",
+  {
+    userId: text("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    version: text("version").notNull(),
+    agreedAt: integer("agreed_at", { mode: "timestamp_ms" })
+      .notNull()
+      .default(sql`(cast(unixepoch('subsec') * 1000 as integer))`),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.version] })],
+);
+
 // One-time tokens that move an operator between the gateway host and an app host (see auth/handoff.ts).
 // Only the SHA-256 of the token is stored.
 export const handoffTokens = sqliteTable(
@@ -137,7 +152,7 @@ export const handoffTokens = sqliteTable(
   (t) => [index("handoff_tokens_expires_at_idx").on(t.expiresAt)],
 );
 
-// The two tables below belong to the shp CLI (packages/cli/src/state.ts); the gateway Worker does not read them.
+// The shp CLI writes the two tables below (packages/cli/src/state.ts). The gateway Worker reads only the setting `signup` (auth/signup.ts).
 export const settings = sqliteTable("settings", {
   key: text("key").primaryKey(),
   /** JSON. */

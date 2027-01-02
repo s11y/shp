@@ -5,9 +5,10 @@ import { createAuth } from "../auth/auth.ts";
 import { actorOf, deleteMember, issueMember, listMembers, listOwnSpaceMembers, resetPassword, updateMember, updateOwnProfile, type MemberInput, type MemberResult } from "../auth/members.ts";
 import { issueHandoff } from "../auth/handoff.ts";
 import { getSession, type Operator } from "../auth/session.ts";
+import { googleClient } from "../auth/signup.ts";
 import { appHosts, apps } from "../db/schema.ts";
 import { parseManifest } from "@shp/app-sdk";
-import { appAccess, hasOwnSpace, isAppRole, MANAGES, managesMembers, type AppRole, type MemberRole } from "../domain/member.ts";
+import { appAccess, hasOwnSpace, isAppRole, MANAGES, managesMembers, NAME_MAX, type AppRole, type MemberRole } from "../domain/member.ts";
 import { renderPage } from "../document.tsx";
 import type { RouteEnv } from "../env.ts";
 import { EMAIL, field, sameOrigin } from "../form.ts";
@@ -41,11 +42,10 @@ async function authorize(c: Ctx, allowed: (role: MemberRole) => boolean = () => 
   const session = await getSession(createAuth(c.env, originOf(c)), c.env.DB, c.req.raw.headers);
   if (!session) return get ? c.redirect("/_gateway/login") : c.text("Unauthorized", 401);
   const { membership } = session;
+  if (!membership && get && googleClient(c.env)) return c.redirect("/_gateway/signup");
   if (!membership || !allowed(membership.role)) return c.text("Forbidden", 403);
   return { ...session, membership };
 }
-
-const NAME_MAX = 60;
 
 const APP_FIELD = "app-";
 

@@ -13,6 +13,8 @@ export type Membership = { role: MemberRole; apps: Record<string, AppGrant> };
 
 export const ROLE_LABELS: Record<MemberRole, string> = { owner: "オーナー", admin: "管理者", member: "メンバー" };
 
+export const NAME_MAX = 60;
+
 export const isMemberRole = (v: unknown): v is MemberRole => (MEMBER_ROLES as readonly unknown[]).includes(v);
 export const isAppRole = (v: unknown): v is AppRole => (APP_ROLES as readonly unknown[]).includes(v);
 
