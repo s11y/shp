@@ -18,10 +18,32 @@ const verify = (token: string, over: Partial<Parameters<typeof verifyIdentity>[1
 
 const b64 = (o: unknown) => btoa(JSON.stringify(o)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 
+// A token as a gateway of another version might sign it.
+async function signRaw(payload: unknown) {
+  const input = `${b64({ alg: "EdDSA", typ: "JWT" })}.${b64(payload)}`;
+  const key = await crypto.subtle.importKey("jwk", keys.privateKey, { name: "Ed25519" }, false, ["sign"]);
+  const signature = new Uint8Array(await crypto.subtle.sign("Ed25519", key, new TextEncoder().encode(input)));
+  return `${input}.${btoa(String.fromCharCode(...signature)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "")}`;
+}
+
 describe("identity token", () => {
   it("accepts a valid token and returns the claims", async () => {
     const r = await verify(await signIdentity(keys.privateKey, claims, NOW));
     expect(r).toMatchObject({ ok: true, identity: { sub: "u1", role: "admin", aud: app, iss: "shp-gateway", exp: NOW + 60 } });
+  });
+
+  it("carries the space, and is shared when the gateway names none", async () => {
+    const spaceOf = async (token: string) => {
+      const r = await verify(token);
+      return r.ok ? r.identity.space : r.reason;
+    };
+    expect(await spaceOf(await signIdentity(keys.privateKey, { ...claims, space: "own" }, NOW))).toBe("own");
+    expect(await spaceOf(await signIdentity(keys.privateKey, claims, NOW))).toBe("shared");
+    expect(await spaceOf(await signRaw({ ...claims, iss: "shp-gateway", iat: NOW, exp: NOW + 60 }))).toBe("shared");
+  });
+
+  it.each(["other", "", null, 1])("rejects the unknown space %j instead of taking it for shared", async (space) => {
+    expect(await verify(await signRaw({ ...claims, space, iss: "shp-gateway", iat: NOW, exp: NOW + 60 }))).toEqual({ ok: false, reason: "malformed" });
   });
 
   it("reads the token from a Request header", async () => {

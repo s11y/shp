@@ -11,6 +11,11 @@ describe("manifest", () => {
     expect(resourceName(m.id, "MEDIA")).toBe("shp-stagekit--media");
   });
 
+  it("leaves spaces out unless the app sets it, so that gateways that do not know it accept the manifest", () => {
+    expect(defineApp(valid)).not.toHaveProperty("spaces");
+    expect(defineApp({ ...valid, spaces: true }).spaces).toBe(true);
+  });
+
   it.each(["A", "a", "ab", "ab-", "-ab", "1abc", "Abc", "a_b", "a".repeat(33)])("rejects id %s", (id) => {
     expect(() => parseManifest({ ...valid, id })).toThrow();
   });

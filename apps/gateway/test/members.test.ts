@@ -155,6 +155,7 @@ it("0004 の移行で、すでにいるメンバーは、メンバーが使え�
   await issue(member("ad@example.com", "admin"));
   const backfill = env.TEST_MIGRATIONS.find((m) => m.name.startsWith("0004"))!.queries.at(-1)!;
   await env.DB.prepare(backfill).run();
-  const { results } = await env.DB.prepare("SELECT user_id, app_id, role FROM member_apps").all();
-  expect(results).toEqual([{ user_id: await userId("m@example.com"), app_id: "gamma", role: "member" }]);
+  const { results } = await env.DB.prepare("SELECT user_id, app_id, role FROM member_apps ORDER BY app_id").all();
+  const user_id = await userId("m@example.com");
+  expect(results).toEqual(["delta", "gamma"].map((app_id) => ({ user_id, app_id, role: "member" })));
 });

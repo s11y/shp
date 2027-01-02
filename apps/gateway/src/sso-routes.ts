@@ -6,7 +6,7 @@ import { createAuth } from "./auth/auth.ts";
 import { consumeHandoff, issueHandoff } from "./auth/handoff.ts";
 import { getSession, loadMembership } from "./auth/session.ts";
 import { appHosts, apps } from "./db/schema.ts";
-import { appRole, type Membership } from "./domain/member.ts";
+import { appAccess, type Membership } from "./domain/member.ts";
 import type { RouteEnv } from "./env.ts";
 import { hostOf, isGatewayHost } from "./host.ts";
 
@@ -23,7 +23,7 @@ async function destinationOf(c: Context<RouteEnv>): Promise<Destination | null> 
   const appId = c.get("appId");
   if (appId === null) return { path: GATEWAY_SCREENS.find((path) => path === c.req.query("next")) ?? "/_gateway/", appId, admits: () => true };
   const app = await loadApp(c.env.DB, appId);
-  return app && { path: app.manifest.admin ?? "/", appId, admits: (membership) => appRole(app.manifest, membership) !== null };
+  return app && { path: app.manifest.admin ?? "/", appId, admits: (membership) => appAccess(app.manifest, membership) !== null };
 }
 
 async function loadApp(db: D1Database, appId: string) {
@@ -38,7 +38,7 @@ ssoRoutes.get("/open/:appId", async (c) => {
   if (!session) return c.redirect(`/_gateway/login?next=${encodeURIComponent(`${url.pathname}${url.search}`)}`);
   const app = await loadApp(c.env.DB, c.req.param("appId"));
   if (!app || !app.manifest.admin) return c.text("Not found", 404);
-  if (!session.membership || !appRole(app.manifest, session.membership)) return c.text("Forbidden", 403);
+  if (!session.membership || !appAccess(app.manifest, session.membership)) return c.text("Forbidden", 403);
 
   // Custom domains first, then subdomains; hostname breaks ties so the choice is stable.
   const host = await drizzle(c.env.DB)

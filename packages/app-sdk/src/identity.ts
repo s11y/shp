@@ -9,15 +9,21 @@ const CLOCK_SKEW_SECONDS = 5;
 
 export type Role = "owner" | "admin" | "member";
 
+/** Whose data the person works on in the app: what the members share, or only their own. */
+export const SPACES = ["shared", "own"] as const;
+export type Space = (typeof SPACES)[number];
+
 export type IdentityClaims = {
   sub: string;
   email: string;
   name: string;
   role: Role;
   aud: AppId;
+  /** Left out, it is "shared". */
+  space?: Space;
 };
 
-export type Identity = IdentityClaims & { iss: typeof IDENTITY_ISSUER; iat: number; exp: number };
+export type Identity = IdentityClaims & { space: Space; iss: typeof IDENTITY_ISSUER; iat: number; exp: number };
 
 export type VerifyFailure =
   | "missing"
@@ -75,7 +81,7 @@ export async function signIdentity(
   claims: IdentityClaims,
   now: number = Math.floor(Date.now() / 1000),
 ): Promise<string> {
-  const payload: Identity = { ...claims, iss: IDENTITY_ISSUER, iat: now, exp: now + IDENTITY_TTL_SECONDS };
+  const payload: Identity = { ...claims, space: claims.space ?? "shared", iss: IDENTITY_ISSUER, iat: now, exp: now + IDENTITY_TTL_SECONDS };
   const signingInput = `${HEADER}.${toBase64Url(enc.encode(JSON.stringify(payload)))}`;
   const key = await crypto.subtle.importKey("jwk", privateKey, ALG, false, ["sign"]);
   const sig = await crypto.subtle.sign(ALG, key, enc.encode(signingInput));
@@ -86,12 +92,14 @@ function parsePayload(b64: string): Identity | null {
   try {
     const v: unknown = JSON.parse(dec.decode(fromBase64Url(b64)));
     if (typeof v !== "object" || v === null) return null;
-    const p = v as Record<string, unknown>;
+    // Gateways from before spaces do not send one.
+    const p: Record<string, unknown> = { space: "shared", ...v };
     const ok =
       typeof p.sub === "string" &&
       typeof p.email === "string" &&
       typeof p.name === "string" &&
       (p.role === "owner" || p.role === "admin" || p.role === "member") &&
+      (SPACES as readonly unknown[]).includes(p.space) &&
       typeof p.aud === "string" &&
       typeof p.iss === "string" &&
       typeof p.iat === "number" &&
