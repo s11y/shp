@@ -8,6 +8,7 @@ import { domainConflictFinder } from "./custom-domain.ts";
 import { FakeCloud } from "./fake-cloud.ts";
 import { resetPassword } from "./reset-password.ts";
 import { seedDryRun } from "./dry-run.ts";
+import { signupDisable, signupEnable } from "./signup.ts";
 import type { Adoption } from "./state.ts";
 import { tracing, wranglerRunner } from "./runner.ts";
 
@@ -24,6 +25,9 @@ const USAGE = `Usage:
   shp domain remove <hostname>
   shp domain list [app id | gateway]
   shp release [app dir] [--version <v>] [--out <file>]
+  shp signup enable <app id> --terms-url <https URL> --privacy-url <https URL> --terms-version <version>
+                         (anyone with a Google account may sign up for a space of their own in the app)
+  shp signup disable     (nobody new; those who signed up still sign in)
   shp reset-password <email>   (new one-time password for an operator; ends their sessions)
 Global: --home <dir> for generated files (default <repo>/.shp)  --dry-run (print the wrangler commands against an in-memory fake account, started from the real settings read-only)`;
 
@@ -56,6 +60,9 @@ async function main(argv: string[]): Promise<void> {
       purge: { type: "boolean" },
       public: { type: "boolean" },
       version: { type: "string" },
+      "terms-url": { type: "string" },
+      "privacy-url": { type: "string" },
+      "terms-version": { type: "string" },
       out: { type: "string" },
       home: { type: "string" },
       "dry-run": { type: "boolean" },
@@ -101,6 +108,10 @@ async function main(argv: string[]): Promise<void> {
     case "release":
       await release(ctx, arg ?? ".", { version: values.version, out: values.out });
       return;
+    case "signup":
+      if (arg === "enable" && arg2) return signupEnable(ctx, arg2, { termsUrl: values["terms-url"], privacyUrl: values["privacy-url"], termsVersion: values["terms-version"] });
+      if (arg === "disable") return signupDisable(ctx);
+      throw new Error("usage: shp signup enable <app id> --terms-url <URL> --privacy-url <URL> --terms-version <version> | disable");
     case "reset-password":
       if (!arg) throw new Error("reset-password needs the operator's email");
       return resetPassword(ctx, arg);

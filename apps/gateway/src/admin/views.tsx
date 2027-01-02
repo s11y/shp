@@ -1,8 +1,8 @@
 import type { AppManifest } from "@shp/app-sdk";
-import { Badge, Button, buttonClass, Card, Empty, ErrorNote, Icon, ICONS, Notice, Row, RowMain, Rows, Select, SelectField, TextField } from "@shp/ui";
-import type { Member, MemberInput } from "../auth/members.ts";
+import { Badge, Button, buttonClass, Card, Empty, ErrorNote, Icon, ICONS, Notice, Pager, Row, RowMain, Rows, Select, SelectField, TextField } from "@shp/ui";
+import type { Member, MemberInput, OwnSpaceMembers } from "../auth/members.ts";
 import type { Operator } from "../auth/session.ts";
-import { appRole, MANAGES, ROLE_LABELS, type MemberRole } from "../domain/member.ts";
+import { appAccess, hasOwnSpace, MANAGES, ROLE_LABELS, type MemberRole } from "../domain/member.ts";
 import { PasswordField } from "../password-input.tsx";
 import { AdminLayout } from "./layout.tsx";
 
@@ -38,7 +38,7 @@ export function DashboardPage(props: { operator: Operator; apps: InstalledApp[] 
   );
 }
 
-export type GrantableApp = Pick<AppManifest, "id" | "name" | "access">;
+export type GrantableApp = Pick<AppManifest, "id" | "name" | "access" | "spaces">;
 /** What was typed when a change was refused. `target` is the member being edited; without it, a new one. */
 export type MemberDraft = MemberInput & { target?: string };
 
@@ -69,7 +69,9 @@ function AppGrants(props: { prefix: string; apps: GrantableApp[]; value: MemberI
 }
 
 function MemberFields(props: { prefix: string; choices: readonly MemberRole[]; apps: GrantableApp[]; member?: Member; draft?: MemberInput }) {
-  const v: MemberInput = props.draft ?? props.member ?? { name: "", email: "", role: "member", apps: {} };
+  const { member } = props;
+  const stored = member && { ...member, apps: Object.fromEntries(Object.entries(member.apps).map(([id, { role }]) => [id, role])) };
+  const v: MemberInput = props.draft ?? stored ?? { name: "", email: "", role: "member", apps: {} };
   return (
     <>
       <TextField id={`${props.prefix}-name`} name="name" label="名前" defaultValue={v.name} autoComplete="off" required />
@@ -118,10 +120,29 @@ function IssuedPanel(props: { result: Extract<MembersResult, { kind: "issued" }>
 
 function appSummary(member: Member, apps: GrantableApp[]): string {
   const names = apps.flatMap((app) => {
-    const role = appRole(app, member);
-    return role ? [`${app.name}（${ROLE_LABELS[role]}）`] : [];
+    const access = appAccess(app, member);
+    return access ? [`${app.name}（${access.space === "own" ? "自分のスペース" : ROLE_LABELS[access.role]}）`] : [];
   });
   return names.join("、") || "使えるアプリなし";
+}
+
+function DeleteMember(props: { member: Member }) {
+  const own = hasOwnSpace(props.member);
+  return (
+    <Confirm
+      action={`/_gateway/members/${encodeURIComponent(props.member.id)}/delete`}
+      label="削除"
+      icon={ICONS.trash}
+      title="メンバーを削除しますか？"
+      body={
+        own
+          ? "ログインできなくなり、この人がアプリで作ったもの（公開中のページや画像など）もすべて消えます。元に戻せません。"
+          : "すべてのアプリにログインできなくなり、元に戻せません。このメンバーがアプリで作ったもの（公開中のページなど）は残ります。"
+      }
+      submit="削除する"
+      danger
+    />
+  );
 }
 
 /** What a row's summary looks like it has: a button to open it, then one to close it. The summary is the control. */
@@ -139,11 +160,12 @@ function Toggle(props: { icon: string; label: string }) {
 export function MembersPage(props: {
   operator: Operator;
   members: Member[];
+  own: OwnSpaceMembers;
   apps: GrantableApp[];
   result?: MembersResult;
   draft?: MemberDraft;
 }) {
-  const { result, draft, apps } = props;
+  const { result, draft, apps, own } = props;
   const choices = MANAGES[props.operator.membership.role];
   return (
     <AdminLayout title="メンバー" section="members" operator={props.operator}>
@@ -196,15 +218,7 @@ export function MembersPage(props: {
                     </form>
                     {self ? null : (
                       <div className="acts">
-                        <Confirm
-                          action={`${base}/delete`}
-                          label="削除"
-                          icon={ICONS.trash}
-                          title="メンバーを削除しますか？"
-                          body="すべてのアプリにログインできなくなり、元に戻せません。このメンバーがアプリで作ったもの（公開中のページなど）は残ります。"
-                          submit="削除する"
-                          danger
-                        />
+                        <DeleteMember member={member} />
                         <Confirm
                           action={`${base}/reset`}
                           label="パスワード再発行"
@@ -223,6 +237,23 @@ export function MembersPage(props: {
           })}
         </Rows>
       </section>
+
+      {own.total > 0 ? (
+        <Card id="own-heading" title={`自分のスペースを使う人（${own.total}）`}>
+          <p className="ui-hint">アプリの中で、自分が作ったものだけを扱えます。名前やログインの情報は、ここでは変えられません。</p>
+          <Rows>
+            {own.members.map((member) => (
+              <Row key={member.id} wrap>
+                <RowMain title={member.name} sub={member.email}>
+                  <span className="ui-row-sub">{appSummary(member, apps)}</span>
+                </RowMain>
+                <DeleteMember member={member} />
+              </Row>
+            ))}
+          </Rows>
+          <Pager page={own.page} pages={own.pages} link={(page, look) => <a href={`/_gateway/members?own=${page}`} {...look} />} />
+        </Card>
+      ) : null}
     </AdminLayout>
   );
 }
@@ -231,36 +262,53 @@ export type AccountState = {
   profile?: { name: string; email: string; error?: string; saved?: boolean };
   passwordError?: { field: "currentPassword" | "newPassword" | "confirmPassword"; message: string };
   passwordChanged?: boolean;
+  deleteError?: string;
 };
 
 export function AccountPage(props: { operator: Operator; state: AccountState }) {
   const { passwordError, passwordChanged } = props.state;
   const profile = props.state.profile ?? { name: props.operator.name, email: props.operator.email };
+  const own = hasOwnSpace(props.operator.membership);
   const errorOf = (field: string) => (passwordError?.field === field ? passwordError.message : undefined);
   return (
     <AdminLayout title="アカウント" section="account" operator={props.operator}>
-      <Card id="profile-heading" title="名前とメールアドレス">
+      <Card id="profile-heading" title={own ? "名前" : "名前とメールアドレス"}>
         <ErrorNote>{profile.error}</ErrorNote>
         <form className="stack" method="post" action="/_gateway/account/profile" noValidate data-save={profile.error ? undefined : ""}>
           <TextField name="name" label="名前" defaultValue={profile.name} autoComplete="name" required />
-          <TextField name="email" label="メールアドレス" type="email" defaultValue={profile.email} autoComplete="email" required />
+          {own ? null : <TextField name="email" label="メールアドレス" type="email" defaultValue={profile.email} autoComplete="email" required />}
           <div className="actions">
             <Button type="submit" variant="primary">保存する</Button>
             {profile.saved ? <Notice role="status">保存しました</Notice> : null}
           </div>
         </form>
       </Card>
-      <Card id="password-heading" title="パスワードの変更">
-        <form className="stack" method="post" action="/_gateway/account/password" noValidate>
-          <PasswordField id="currentPassword" label="現在のパスワード" autoComplete="current-password" error={errorOf("currentPassword")} />
-          <PasswordField id="newPassword" label="新しいパスワード（8 文字以上）" autoComplete="new-password" error={errorOf("newPassword")} />
-          <PasswordField id="confirmPassword" label="新しいパスワード（確認）" autoComplete="new-password" error={errorOf("confirmPassword")} />
-          <div className="actions">
-            <Button type="submit" variant="primary">パスワードを変更する</Button>
-            {passwordChanged ? <Notice role="status">変更しました。ほかの端末はログアウトされました</Notice> : null}
-          </div>
-        </form>
-      </Card>
+      {own ? (
+        <Card id="delete-heading" title="アカウントの削除">
+          <ErrorNote>{props.state.deleteError}</ErrorNote>
+          <p className="ui-hint">作ったページ、画像、アクセスの記録、登録した情報をすべて消します。</p>
+          <Confirm
+            action="/_gateway/account/delete"
+            label="アカウントを削除"
+            title="アカウントを削除しますか？"
+            body="公開ページもすぐに見られなくなります。元に戻せません。"
+            submit="すべて削除する"
+            danger
+          />
+        </Card>
+      ) : (
+        <Card id="password-heading" title="パスワードの変更">
+          <form className="stack" method="post" action="/_gateway/account/password" noValidate>
+            <PasswordField id="currentPassword" label="現在のパスワード" autoComplete="current-password" error={errorOf("currentPassword")} />
+            <PasswordField id="newPassword" label="新しいパスワード（8 文字以上）" autoComplete="new-password" error={errorOf("newPassword")} />
+            <PasswordField id="confirmPassword" label="新しいパスワード（確認）" autoComplete="new-password" error={errorOf("confirmPassword")} />
+            <div className="actions">
+              <Button type="submit" variant="primary">パスワードを変更する</Button>
+              {passwordChanged ? <Notice role="status">変更しました。ほかの端末はログアウトされました</Notice> : null}
+            </div>
+          </form>
+        </Card>
+      )}
     </AdminLayout>
   );
 }

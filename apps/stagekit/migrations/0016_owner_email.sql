@@ -1,0 +1,1 @@
+ALTER TABLE `studios` ADD `owner_email` text;

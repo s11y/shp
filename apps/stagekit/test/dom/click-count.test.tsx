@@ -22,7 +22,7 @@ async function render(node: React.ReactNode) {
   await act(async () => root.render(node));
 }
 
-const publicPage = () => <Index {...({ loaderData: { sections, theme: DEFAULT_THEME, tracking: {} } } as any)} />;
+const publicPage = (address: string | null = null) => <Index {...({ loaderData: { address, sections, theme: DEFAULT_THEME, tracking: {} } } as any)} />;
 
 // Cancelled, so that happy-dom does not follow the link.
 function press(selector: string, type: "click" | "auxclick", button: number) {
@@ -53,6 +53,12 @@ describe("クリックの送信", () => {
       ["/api/click", "sns:x"],
       ["/api/click", "link:blog"],
     ]);
+  });
+
+  it("名前のあるページは、その名前を付けて送る", async () => {
+    await render(publicPage("hana"));
+    press('a[href="https://example.com/blog"]', "click", 0);
+    expect(sendBeacon.mock.calls).toEqual([["/api/click/hana", "link:blog"]]);
   });
 
   it("右クリックとリンクの外のクリックは送らない", async () => {

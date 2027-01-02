@@ -1,16 +1,6 @@
-import { useEffect, useState } from "react";
 import { directionsUrl, mapEmbedUrl } from "../../src/domain/map";
 import type { BlockOf } from "../../src/domain/section";
-
-// The value once it has stopped changing: the admin preview would otherwise load a map for every key typed.
-function useSettled(value: string): string {
-  const [settled, setSettled] = useState(value);
-  useEffect(() => {
-    const timer = setTimeout(() => setSettled(value), 800);
-    return () => clearTimeout(timer);
-  }, [value]);
-  return settled;
-}
+import { useSettled } from "./use-settled";
 
 // A map over the name of the place and the way there. The name and the link stay when Google shows no map.
 export function MapView({ block, className }: { block: BlockOf<"map">; className: string }) {

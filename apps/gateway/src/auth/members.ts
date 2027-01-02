@@ -5,13 +5,14 @@ import { APPS_JSON, type Operator } from "./session.ts";
 
 type MembersEnv = Pick<GatewayEnv, "DB" | "BETTER_AUTH_SECRET">;
 
-export type MemberInput = Membership & { name: string; email: string };
-export type Member = MemberInput & { id: string };
+/** What the members screen can set. Every app it grants is in the shared space. */
+export type MemberInput = { name: string; email: string; role: MemberRole; apps: Record<string, AppRole> };
+export type Member = Membership & { id: string; name: string; email: string };
 /** Who is making the change. Each statement below checks the target's current role against theirs. */
 export type Actor = { id: string; role: MemberRole };
 export const actorOf = (o: Operator): Actor => ({ id: o.id, role: o.membership.role });
 
-export type MemberResult = { ok: true } | { ok: false; reason: "duplicateEmail" | "lastOwner" | "notFound" | "self" | "forbidden" };
+export type MemberResult = { ok: true } | { ok: false; reason: "duplicateEmail" | "lastOwner" | "notFound" | "self" | "forbidden" | "ownSpace" | "appFailed" };
 
 // No 0/O, 1/l/I: the owner reads this out or types it from a screen.
 const PASSWORD_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789";
@@ -35,11 +36,30 @@ export function isDuplicateEmail(error: unknown): boolean {
   return error instanceof Error && /UNIQUE constraint failed: users\.email/.test(`${error.message} ${String(error.cause)}`);
 }
 
+/** The SQL of hasOwnSpace (domain/member.ts). `userId` is an SQL expression. */
+const ownSpace = (userId: string) => `EXISTS (SELECT 1 FROM member_apps s WHERE s.user_id = ${userId} AND s.space = 'own')`;
+
+type MemberRow = Omit<Member, "apps"> & { apps: string };
+const SELECT_MEMBERS = `SELECT u.id, u.name, u.email, m.role, ${APPS_JSON} AS apps FROM members m JOIN users u ON u.id = m.user_id`;
+const toMembers = ({ results }: D1Result<MemberRow>): Member[] => results.map((row) => ({ ...row, apps: JSON.parse(row.apps) }));
+
+/** The people the members screen adds and edits. */
 export async function listMembers(db: D1Database): Promise<Member[]> {
-  const { results } = await db
-    .prepare(`SELECT u.id, u.name, u.email, m.role, ${APPS_JSON} AS apps FROM members m JOIN users u ON u.id = m.user_id ORDER BY m.created_at, u.name`)
-    .all<Omit<Member, "apps"> & { apps: string }>();
-  return results.map((row) => ({ ...row, apps: JSON.parse(row.apps) }));
+  return toMembers(await db.prepare(`${SELECT_MEMBERS} WHERE NOT ${ownSpace("m.user_id")} ORDER BY m.created_at, u.name`).all<MemberRow>());
+}
+
+export const OWN_SPACE_PAGE_SIZE = 50;
+export type OwnSpaceMembers = { members: Member[]; total: number; page: number; pages: number };
+
+/** One page of the people with a space of their own, newest first. A page past the end is the last one. */
+export async function listOwnSpaceMembers(db: D1Database, wanted: number): Promise<OwnSpaceMembers> {
+  const total = (await db.prepare(`SELECT count(*) AS n FROM members m WHERE ${ownSpace("m.user_id")}`).first<{ n: number }>())!.n;
+  const pages = Math.max(1, Math.ceil(total / OWN_SPACE_PAGE_SIZE));
+  const page = Math.min(Math.max(1, wanted), pages);
+  const rows = db
+    .prepare(`${SELECT_MEMBERS} WHERE ${ownSpace("m.user_id")} ORDER BY m.created_at DESC, u.id LIMIT ? OFFSET ?`)
+    .bind(OWN_SPACE_PAGE_SIZE, (page - 1) * OWN_SPACE_PAGE_SIZE);
+  return { members: total === 0 ? [] : toMembers(await rows.all<MemberRow>()), total, page, pages };
 }
 
 // A member row may stop being an owner only while another owner remains. The check is part of
@@ -52,9 +72,10 @@ const manageable = (actor: Actor) => JSON.stringify(MANAGES[actor.role]);
 
 // Why a statement changed nothing.
 async function blocked(db: D1Database, actor: Actor, userId: string): Promise<MemberResult> {
-  const row = await db.prepare("SELECT role FROM members WHERE user_id = ?").bind(userId).first<{ role: MemberRole }>();
+  const row = await db.prepare(`SELECT m.role, ${ownSpace("m.user_id")} AS own FROM members m WHERE m.user_id = ?`).bind(userId).first<{ role: MemberRole; own: number }>();
   if (!row) return { ok: false, reason: "notFound" };
-  return { ok: false, reason: MANAGES[actor.role].includes(row.role) ? "lastOwner" : "forbidden" };
+  if (!MANAGES[actor.role].includes(row.role)) return { ok: false, reason: "forbidden" };
+  return { ok: false, reason: row.own ? "ownSpace" : "lastOwner" };
 }
 
 // Apps that are not installed are left out.
@@ -62,7 +83,7 @@ const grantApps = (db: D1Database, userId: string, role: MemberRole, apps: Recor
   db
     .prepare(
       `INSERT INTO member_apps (user_id, app_id, role) SELECT ?1, a.id, g.value FROM json_each(?2) g JOIN apps a ON a.id = g.key
-       WHERE EXISTS (SELECT 1 FROM members WHERE user_id = ?1 AND role = ?3)`,
+       WHERE EXISTS (SELECT 1 FROM members WHERE user_id = ?1 AND role = ?3) AND NOT ${ownSpace("?1")}`,
     )
     .bind(userId, JSON.stringify(apps), role);
 
@@ -90,24 +111,25 @@ export async function issueMember(env: MembersEnv, origin: string, input: Member
 
 // The first statement does nothing when the actor may not change this person. The role then stays one that
 // differs from `input.role`, which the actor may assign, so the statements after it do nothing either.
+// Someone with a space of their own can have that same role, so each statement leaves them alone by itself.
 export async function updateMember(db: D1Database, actor: Actor, userId: string, input: MemberInput): Promise<MemberResult> {
   try {
     const [role, user] = await db.batch([
       db
         .prepare(
           `UPDATE members AS m SET role = ?1 WHERE m.user_id = ?2
-           AND m.role IN (SELECT value FROM json_each(?3))
+           AND m.role IN (SELECT value FROM json_each(?3)) AND NOT ${ownSpace("m.user_id")}
            AND (m.role <> 'owner' OR ?1 = 'owner' OR ${OTHER_OWNER_EXISTS})`,
         )
         .bind(input.role, userId, manageable(actor)),
       db
         .prepare(
           `UPDATE users SET name = ?, email = ? WHERE id = ?
-           AND EXISTS (SELECT 1 FROM members WHERE user_id = users.id AND role = ?)`,
+           AND EXISTS (SELECT 1 FROM members WHERE user_id = users.id AND role = ?) AND NOT ${ownSpace("users.id")}`,
         )
         .bind(input.name, normalizeEmail(input.email), userId, input.role),
       db
-        .prepare("DELETE FROM member_apps WHERE user_id = ?1 AND EXISTS (SELECT 1 FROM members WHERE user_id = ?1 AND role = ?2)")
+        .prepare(`DELETE FROM member_apps WHERE user_id = ?1 AND EXISTS (SELECT 1 FROM members WHERE user_id = ?1 AND role = ?2) AND NOT ${ownSpace("?1")}`)
         .bind(userId, input.role),
       grantApps(db, userId, input.role, input.apps),
     ]);
@@ -129,7 +151,7 @@ export async function resetPassword(
   if (userId === actor.id) return { ok: false, reason: "self" };
   const password = generatePassword();
   const hash = await (await createAuth(env, origin).$context).password.hash(password);
-  const allowed = "EXISTS (SELECT 1 FROM members m WHERE m.user_id = ?1 AND m.role IN (SELECT value FROM json_each(?2)))";
+  const allowed = `EXISTS (SELECT 1 FROM members m WHERE m.user_id = ?1 AND m.role IN (SELECT value FROM json_each(?2))) AND NOT ${ownSpace("?1")}`;
   const [account] = await env.DB.batch([
     env.DB.prepare(`UPDATE account SET password = ?3 WHERE user_id = ?1 AND provider_id = 'credential' AND ${allowed}`).bind(userId, manageable(actor), hash),
     env.DB.prepare(`DELETE FROM session WHERE user_id = ?1 AND ${allowed}`).bind(userId, manageable(actor)),
@@ -137,7 +159,7 @@ export async function resetPassword(
   return account!.meta.changes === 0 ? blocked(env.DB, actor, userId) : { ok: true, password };
 }
 
-// Foreign keys cascade from users to account, session and members.
+// Foreign keys cascade from users to account, session and members. Callers go through removeMember (erase.ts).
 export async function deleteMember(db: D1Database, actor: Actor, userId: string): Promise<MemberResult> {
   if (userId === actor.id) return { ok: false, reason: "self" };
   const result = await db
@@ -151,6 +173,12 @@ export async function deleteMember(db: D1Database, actor: Actor, userId: string)
     .bind(userId, manageable(actor))
     .run();
   return result.meta.changes === 0 ? blocked(db, actor, userId) : { ok: true };
+}
+
+/** Someone with a space of their own deletes themselves. They hold no role that somebody else depends on. */
+export async function deleteOwnSpaceMember(db: D1Database, userId: string): Promise<MemberResult> {
+  const { meta } = await db.prepare(`DELETE FROM users WHERE id = ? AND ${ownSpace("users.id")}`).bind(userId).run();
+  return meta.changes === 0 ? { ok: false, reason: "notFound" } : { ok: true };
 }
 
 export async function updateOwnProfile(db: D1Database, userId: string, input: { name: string; email: string }): Promise<MemberResult> {

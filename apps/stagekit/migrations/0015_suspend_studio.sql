@@ -1,0 +1,1 @@
+ALTER TABLE `studios` ADD `suspended_at` integer;

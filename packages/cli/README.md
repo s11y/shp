@@ -9,6 +9,8 @@
 | `shp install <release URL \| app dir \| shp-app.tar.gz> [--use-d1 B=name] [--use-r2 B=name] [--use-kv B=title]` | resources, migrations, app Worker `shp-<id>`, registry rows, gateway redeploy (workers.dev mode: then the entry Worker `<id>`) |
 | `shp deploy [dir]` | `install` from a built app directory. `apps/stagekit` works as is after `pnpm --filter @stagekit/web build` (`build/server` becomes `worker/`, `build/client` becomes `worker/client/`) |
 | `shp delete <id> [--purge]` | (workers.dev: delete the entry Worker,) unregister, redeploy gateway, delete the Worker; `--purge` also deletes D1/R2/KV named `shp-<id>--<binding>`, never adopted ones |
+| `shp signup enable <app-id> --terms-url <URL> --privacy-url <URL> --terms-version <version>` | let anyone with a Google account sign up for a space of their own in the app. Refuses an app whose manifest lacks `spaces: true`, `access: "members"` or `admin`, and a gateway without the secrets `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` ([how to set them](../../docs/deploy.md#google-で会員登録を受け付ける)). Run it again to change the URLs or the version |
+| `shp signup disable` | nobody new can sign up; those who did still sign in with Google |
 | `shp reset-password <email>` | new one-time password for an operator (printed once); ends their sessions |
 | `shp domain add <app-id \| gateway> <hostname>` | Custom Domain for an app or the gateway, which then stops answering on workers.dev: validates the hostname, refuses one owned by another app, refuses one that already has a DNS record or belongs to another Worker (see "Routing and DNS"), deploys the gateway with route `{ pattern, custom_domain: true }`, then inserts the `app_hosts` row (kind `custom`), or for the gateway saves `gatewayHost` in the setting `placement`. Repeating converges |
 | `shp domain add <app-id> <hostname> --public` | the same for a public-only host: the app's public pages and nothing else, no admin or sign-in (`app_hosts.public_only`). Protected paths there redirect to the app's main host, and the app gets the name in `x-shp-public-host`. It does not take the app off workers.dev. Repeating the command with or without `--public` sets the mark |
@@ -37,7 +39,7 @@ For an account with no domain, or with one that is given to each app by `shp dom
 
 Everything the CLI remembers is in the gateway's own D1 `shp-gateway`, so another machine or CI needs only access to the Cloudflare account:
 
-- table `settings`: `placement` (`domain` + zone, or `workers-dev` + subdomain and the gateway's custom domain) and `public_keys` (identity public keys, newest first);
+- table `settings`: `placement` (`domain` + zone, or `workers-dev` + subdomain and the gateway's custom domain) and `public_keys` (identity public keys, newest first), and `signup` while sign-ups are open;
 - table `adoptions`: one row per adopted binding.
 
 `shp setup` creates the database and writes the settings; every other command reads them and fails with "run `shp setup` first" when they are not there. The D1 id is not stored: it is looked up by name on each run.

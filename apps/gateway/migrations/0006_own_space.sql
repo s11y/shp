@@ -1,0 +1,1 @@
+ALTER TABLE `member_apps` ADD `space` text DEFAULT 'shared' NOT NULL;

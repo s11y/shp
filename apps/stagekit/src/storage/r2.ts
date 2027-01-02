@@ -63,6 +63,14 @@ export async function putImage(
   return key;
 }
 
+// What R2 takes in one call.
+const DELETE_LIMIT = 1000;
+
+export async function deleteImages(bucket: R2Bucket, keys: string[]): Promise<void> {
+  const images = keys.filter(isMediaKey);
+  for (let i = 0; i < images.length; i += DELETE_LIMIT) await bucket.delete(images.slice(i, i + DELETE_LIMIT));
+}
+
 export async function deleteImage(bucket: R2Bucket, key: string | null | undefined): Promise<void> {
   if (key && isMediaKey(key)) await bucket.delete(key);
 }

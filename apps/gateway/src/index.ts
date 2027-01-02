@@ -6,7 +6,7 @@ import { createAuth } from "./auth/auth.ts";
 import { dropGatewayCookies, stripGatewayCookies } from "./auth/cookies.ts";
 import { getSession } from "./auth/session.ts";
 import { appHosts, apps } from "./db/schema.ts";
-import { appRole } from "./domain/member.ts";
+import { appAccess } from "./domain/member.ts";
 import type { RouteEnv } from "./env.ts";
 import { hostOf, isGatewayHost } from "./host.ts";
 import { gatewayRoutes } from "./gateway-routes.tsx";
@@ -99,13 +99,13 @@ app.all("*", async (c) => {
       }
       return c.text("Unauthorized", 401);
     }
-    const role = operator.membership && appRole(manifest, operator.membership);
-    if (!role) return c.text("Forbidden", 403);
+    const access = operator.membership && appAccess(manifest, operator.membership);
+    if (!access) return c.text("Forbidden", 403);
     const token = await signIdentity(JSON.parse(c.env.IDENTITY_PRIVATE_KEY), {
       sub: operator.id,
       email: operator.email,
       name: operator.name,
-      role,
+      ...access,
       aud: manifest.id,
     });
     headers.set(IDENTITY_HEADER, token);

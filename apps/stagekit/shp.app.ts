@@ -8,4 +8,5 @@ export default defineApp({
   protected: ["/admin/**", "/admin.data"],
   admin: "/admin",
   access: "members",
+  spaces: true,
 });

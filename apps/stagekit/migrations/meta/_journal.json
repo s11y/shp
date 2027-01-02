@@ -85,6 +85,41 @@
       "when": 1798769296974,
       "tag": "0011_feeds",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "6",
+      "when": 1798801719861,
+      "tag": "0012_per_studio_stats_and_feeds",
+      "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "6",
+      "when": 1798847634750,
+      "tag": "0013_studio_owner",
+      "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "6",
+      "when": 1798851946122,
+      "tag": "0014_shared_studio_handle",
+      "breakpoints": true
+    },
+    {
+      "idx": 15,
+      "version": "6",
+      "when": 1798855738789,
+      "tag": "0015_suspend_studio",
+      "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "6",
+      "when": 1798890926156,
+      "tag": "0016_owner_email",
+      "breakpoints": true
     }
   ]
 }

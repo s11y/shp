@@ -1,19 +1,25 @@
-import { Hono } from "hono";
+import { Hono, type Context } from "hono";
 import { AUTH_BASE_PATH, createAuth } from "./auth/auth.ts";
 import { getSession, safeNext } from "./auth/session.ts";
 import { createFirstOwner, hasOwner, isSetupTokenValid } from "./auth/setup.ts";
+import { googleClient } from "./auth/signup.ts";
 import { adminRoutes } from "./admin/routes.tsx";
 import type { RouteEnv } from "./env.ts";
 import { renderPage } from "./document.tsx";
 import { ssoRoutes } from "./sso-routes.ts";
+import { googleButton, signupRoutes } from "./signup-routes.tsx";
 import { EMAIL, field, sameOrigin } from "./form.ts";
-import { LoginPage, SetupGuidePage, SetupPage } from "./pages.tsx";
+import { googleError, LoginPage, SetupGuidePage, SetupPage } from "./pages.tsx";
 
 // Mounted at /_gateway after the caller has checked that the request host is in app_hosts.
 export const gatewayRoutes = new Hono<RouteEnv>();
 
 gatewayRoutes.route("/", adminRoutes);
 gatewayRoutes.route("/", ssoRoutes);
+gatewayRoutes.route("/", signupRoutes); // before the auth API: it answers Google's callback
+
+const loginPage = async (c: Context<RouteEnv>, props: { next: string; email?: string; error?: string }) =>
+  c.html(renderPage(c, <LoginPage {...props} google={await googleButton(c)} />));
 
 gatewayRoutes.all(`${AUTH_BASE_PATH.slice("/_gateway".length)}/*`, (c) =>
   createAuth(c.env, new URL(c.req.url).origin).handler(c.req.raw),
@@ -24,7 +30,8 @@ gatewayRoutes.get("/login", async (c) => {
   const next = safeNext(c.req.query("next"));
   if (!(await hasOwner(c.env.DB))) return c.redirect("/_gateway/setup");
   if (await getSession(createAuth(c.env, origin), c.env.DB, c.req.raw.headers)) return c.redirect(next);
-  return c.html(renderPage(c, <LoginPage next={next} />));
+  const error = c.req.query("error");
+  return loginPage(c, { next, error: error && googleClient(c.env) ? googleError(error) : undefined });
 });
 
 gatewayRoutes.post("/login", async (c) => {
@@ -35,11 +42,11 @@ gatewayRoutes.post("/login", async (c) => {
   const email = field(form, "email").trim();
   const password = field(form, "password");
   if (!EMAIL.test(email) || !password) {
-    return c.html(renderPage(c, <LoginPage next={next} email={email} error="メールアドレスの形式で入力してください" />), 200);
+    return loginPage(c, { next, email, error: "メールアドレスの形式で入力してください" });
   }
   const res = await createAuth(c.env, origin).api.signInEmail({ body: { email, password }, headers: c.req.raw.headers, asResponse: true });
   if (!res.ok) {
-    return c.html(renderPage(c, <LoginPage next={next} email={email} error="メールアドレスまたはパスワードが正しくありません" />), 200);
+    return loginPage(c, { next, email, error: "メールアドレスまたはパスワードが正しくありません" });
   }
   const headers = new Headers({ location: next });
   for (const cookie of res.headers.getSetCookie()) headers.append("set-cookie", cookie);
