@@ -15,6 +15,9 @@ const timestamps = {
 export const studios = sqliteTable("studios", {
   id: text("id").primaryKey(),
   handle: text("handle").notNull().unique(),
+  // The one person the studio belongs to, by the gateway's user id. Its page is at `/<handle>`.
+  // Null for the studio the members share, whose page is at `/`.
+  ownerId: text("owner_id").unique(),
   name: text("name").notNull(),
   timezone: text("timezone").notNull().default("Asia/Tokyo"),
   // JSON of Tracking. Read and written only through src/db/repo.ts, which validates it.
