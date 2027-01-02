@@ -5,7 +5,7 @@ import { purgePublicPage } from "../src/cache/public-page";
 import { createDb, createOwnStudio, createStudio, ensureStudio, getOwnStudio } from "../src/db/repo";
 import { epochHour } from "../src/domain/hour";
 import { Handle } from "../src/domain/handle";
-import { base, get, identityHeaders, resetDb } from "./helpers";
+import { base, get, identityHeaders, ownerOf, resetDb } from "./helpers";
 import { UA } from "./user-agents";
 
 const db = createDb(env.DB);
@@ -99,7 +99,7 @@ describe("名前を決める", () => {
     ["admin", "この名前は使えません"],
     ["sora", "この名前はすでに使われています"],
   ])("%j は断り、理由を出す", async (name, reason) => {
-    await createOwnStudio(env.DB, "user-sora", handle("sora"));
+    await createOwnStudio(env.DB, ownerOf("user-sora"), handle("sora"));
     const res = await start(hana, name);
     expect(res.status).toBe(200);
     expect(await res.text()).toContain(reason);
@@ -114,13 +114,13 @@ describe("名前を決める", () => {
   });
 
   it("同じ名前を同時に決めると、片方だけが取れ、もう片方には何も残らない", async () => {
-    const results = await Promise.all([createOwnStudio(env.DB, "user-hana", handle("same")), createOwnStudio(env.DB, "user-sora", handle("same"))]);
+    const results = await Promise.all([createOwnStudio(env.DB, ownerOf("user-hana"), handle("same")), createOwnStudio(env.DB, ownerOf("user-sora"), handle("same"))]);
     expect(results.sort()).toEqual([false, true]);
     for (const table of ["studios", "pages", "themes_settings"]) expect(await rows(`SELECT * FROM ${table}`)).toHaveLength(1);
   });
 
   it("同じ人が二重に送っても、スタジオは 1 つだけできる", async () => {
-    expect(await Promise.all(["one", "two"].map((name) => createOwnStudio(env.DB, "user-hana", handle(name))))).toEqual([true, true]);
+    expect(await Promise.all(["one", "two"].map((name) => createOwnStudio(env.DB, ownerOf("user-hana"), handle(name))))).toEqual([true, true]);
     for (const table of ["studios", "pages", "themes_settings"]) expect(await rows(`SELECT * FROM ${table}`)).toHaveLength(1);
   });
 
@@ -139,8 +139,8 @@ describe("名前を決める", () => {
 describe("2 人のスタジオと共有のスタジオ", () => {
   let ids: Record<"hana" | "sora" | "shared", string>;
   beforeEach(async () => {
-    await createOwnStudio(env.DB, "user-hana", handle("hana"));
-    await createOwnStudio(env.DB, "user-sora", handle("sora"));
+    await createOwnStudio(env.DB, ownerOf("user-hana"), handle("hana"));
+    await createOwnStudio(env.DB, ownerOf("user-sora"), handle("sora"));
     ids = {
       hana: (await getOwnStudio(env.DB, "user-hana"))!.studioId,
       sora: (await getOwnStudio(env.DB, "user-sora"))!.studioId,
@@ -220,16 +220,16 @@ describe("2 人のスタジオと共有のスタジオ", () => {
 
 describe("共有のスタジオの名前", () => {
   it("だれの名前もふさがず、だれかが先に取った名前でも困らない", async () => {
-    await createOwnStudio(env.DB, "user-hana", handle("test-owner"));
+    await createOwnStudio(env.DB, ownerOf("user-hana"), handle("test-owner"));
     await get("/admin", owner); // the operator is called "Test owner"
     expect(await rows("SELECT handle FROM studios ORDER BY handle")).toEqual([{ handle: "/" }, { handle: "test-owner" }]);
   });
 
   it("0014 の移行で、今ある共有のスタジオは名前を手放し、持ち主のいるスタジオの名前は変わらない", async () => {
-    await createOwnStudio(env.DB, "user-sora", handle("sora"));
+    await createOwnStudio(env.DB, ownerOf("user-sora"), handle("sora"));
     await createStudio(db, { handle: "hana", name: "Shared" });
     await env.DB.prepare(sharedHandleSql).run();
     expect(await rows("SELECT handle FROM studios ORDER BY handle")).toEqual([{ handle: "/" }, { handle: "sora" }]);
-    expect(await createOwnStudio(env.DB, "user-hana", handle("hana"))).toBe(true);
+    expect(await createOwnStudio(env.DB, ownerOf("user-hana"), handle("hana"))).toBe(true);
   });
 });

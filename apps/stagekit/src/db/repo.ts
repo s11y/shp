@@ -196,14 +196,16 @@ export async function saveTracking(db: Db, studioId: string, tracking: Tracking)
   await db.update(schema.studios).set({ tracking: Tracking.parse(tracking) }).where(eq(schema.studios.id, studioId));
 }
 
+export type StudioOwner = { id: string; email: string };
+
 // Adds a studio with an empty home page and the default theme, unless its handle or its owner already has one.
 // The unique columns decide that, and D1 runs a batch as one transaction, so of several calls at once one adds
 // everything and the others nothing: their later statements find no studio with their id.
-async function addStudio(d1: D1Database, { handle, ownerId, name }: { handle: string; ownerId: string | null; name: string }): Promise<void> {
+async function addStudio(d1: D1Database, { handle, owner, name }: { handle: string; owner: StudioOwner | null; name: string }): Promise<void> {
   const id = crypto.randomUUID();
   const added = "WHERE EXISTS (SELECT 1 FROM studios WHERE id = ?)";
   await d1.batch([
-    d1.prepare("INSERT INTO studios (id, handle, owner_id, name) VALUES (?, ?, ?, ?) ON CONFLICT DO NOTHING").bind(id, handle, ownerId, name),
+    d1.prepare("INSERT INTO studios (id, handle, owner_id, owner_email, name) VALUES (?, ?, ?, ?, ?) ON CONFLICT DO NOTHING").bind(id, handle, owner?.id ?? null, owner?.email ?? null, name),
     d1
       .prepare(`INSERT INTO pages (id, studio_id, slug, title, sections, published_at) SELECT ?, ?, '', ?, '[]', ? ${added}`)
       .bind(crypto.randomUUID(), id, name, Date.now(), id),
@@ -218,7 +220,7 @@ export async function ensureStudio(d1: D1Database, name: string): Promise<string
   const find = () => d1.prepare("SELECT id FROM studios WHERE owner_id IS NULL LIMIT 1").first<{ id: string }>();
   const existing = await find();
   if (existing) return existing.id;
-  await addStudio(d1, { handle: SHARED_HANDLE, ownerId: null, name });
+  await addStudio(d1, { handle: SHARED_HANDLE, owner: null, name });
   return (await find())!.id;
 }
 
@@ -230,7 +232,7 @@ export async function getOwnStudio(d1: D1Database, ownerId: string): Promise<Own
 }
 
 export const OWNED_PAGES_PER_SCREEN = 50;
-export type OwnedPage = { id: string; handle: string; createdAt: Date; suspendedAt: Date | null };
+export type OwnedPage = { id: string; handle: string; ownerEmail: string | null; createdAt: Date; suspendedAt: Date | null };
 
 // The pages of people with a space of their own, newest first. `search` is a part of the name.
 export async function listOwnedPages(db: Db, { search, page: wanted }: { search: string; page: number }): Promise<{ list: OwnedPage[]; total: number; page: number; pages: number }> {
@@ -241,7 +243,7 @@ export async function listOwnedPages(db: Db, { search, page: wanted }: { search:
   const pages = Math.max(1, Math.ceil(total / OWNED_PAGES_PER_SCREEN));
   const page = Math.min(Math.max(1, wanted), pages);
   const list = await db
-    .select({ id: studios.id, handle: studios.handle, createdAt: studios.createdAt, suspendedAt: studios.suspendedAt })
+    .select({ id: studios.id, handle: studios.handle, ownerEmail: studios.ownerEmail, createdAt: studios.createdAt, suspendedAt: studios.suspendedAt })
     .from(studios)
     .where(found)
     .orderBy(desc(studios.createdAt), studios.id)
@@ -284,10 +286,10 @@ export async function deleteOwnStudio(d1: D1Database, ownerId: string, deleteIma
 }
 
 // False when someone else has the name. An owner who has a studio keeps it, whatever its name.
-export async function createOwnStudio(d1: D1Database, ownerId: string, handle: Handle): Promise<boolean> {
+export async function createOwnStudio(d1: D1Database, owner: StudioOwner, handle: Handle): Promise<boolean> {
   // Named after the page, not the person: the name is the public title until the first save.
-  await addStudio(d1, { handle, ownerId, name: handle });
-  return (await getOwnStudio(d1, ownerId)) !== null;
+  await addStudio(d1, { handle, owner, name: handle });
+  return (await getOwnStudio(d1, owner.id)) !== null;
 }
 
 // Finds the studio in the same statement, so that a hit costs one query, and none is stored for a page that does not exist.

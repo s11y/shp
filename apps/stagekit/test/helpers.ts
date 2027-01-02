@@ -5,14 +5,16 @@ import { purgePublicPage } from "../src/cache/public-page";
 export const base = "http://example.com";
 
 // What the gateway would forward for a signed-in operator of this app.
-export async function identityHeaders(role: Role = "owner", overrides: { now?: number; aud?: string; sub?: string; space?: Space } = {}) {
+export async function identityHeaders(role: Role = "owner", overrides: { now?: number; aud?: string; sub?: string; email?: string; space?: Space } = {}) {
   const token = await signIdentity(
     JSON.parse(env.TEST_IDENTITY_PRIVATE_KEY),
-    { sub: overrides.sub ?? `user-${role}`, space: overrides.space, email: `${role}@example.com`, name: `Test ${role}`, role, aud: (overrides.aud ?? "stagekit") as never },
+    { sub: overrides.sub ?? `user-${role}`, space: overrides.space, email: overrides.email ?? `${role}@example.com`, name: `Test ${role}`, role, aud: (overrides.aud ?? "stagekit") as never },
     overrides.now,
   );
   return { [IDENTITY_HEADER]: token };
 }
+
+export const ownerOf = (id: string) => ({ id, email: `${id}@example.com` });
 
 export async function forgedIdentityHeaders() {
   const { privateKey } = await generateKeyPair();
