@@ -5,7 +5,7 @@ import { purgePublicPage } from "../src/cache/public-page";
 import { createDb, createOwnStudio, deleteOwnStudio, ensureStudio, getOwnStudio, listOwnedPages, OWNED_PAGES_PER_SCREEN, recordHit, saveThemeSettings, setSuspended } from "../src/db/repo";
 import { Handle } from "../src/domain/handle";
 import { deleteImages } from "../src/storage/r2";
-import { base, forgedIdentityHeaders, get, identityHeaders, post, resetDb } from "./helpers";
+import { base, forgedIdentityHeaders, get, identityHeaders, ownerOf, post, resetDb } from "./helpers";
 
 const db = createDb(env.DB);
 type Sent = Record<string, string>;
@@ -29,7 +29,7 @@ async function save(headers: Sent, name: string) {
 
 async function person(name: string) {
   const headers = await own(`user-${name}`);
-  await createOwnStudio(env.DB, `user-${name}`, Handle.parse(name));
+  await createOwnStudio(env.DB, ownerOf(`user-${name}`), Handle.parse(name));
   expect((await save(headers, name)).status).toBe(200);
   const { studioId } = (await getOwnStudio(env.DB, `user-${name}`))!;
   await recordHit(db, Handle.parse(name), { kind: "view", source: "direct", device: "phone" } as never);
@@ -79,7 +79,7 @@ describe("停止と再開", () => {
   it("止めた名前は、ほかの人が取れない", async () => {
     const { studioId } = await person("hana");
     await setSuspended(db, studioId, true);
-    expect(await createOwnStudio(env.DB, "user-sora", Handle.parse("hana"))).toBe(false);
+    expect(await createOwnStudio(env.DB, ownerOf("user-sora"), Handle.parse("hana"))).toBe(false);
   });
 
   it("みんなで使うページは止められない", async () => {
@@ -110,9 +110,21 @@ describe("ページ一覧", () => {
     expect(await (await get("/admin", owner)).text()).toContain("ページ一覧");
   });
 
+  it("持ち主のメールアドレスは一覧にだけ出て、公開ページには出ない", async () => {
+    const email = "hana.owner@example.com";
+    const headers = await identityHeaders("member", { sub: "user-hana", email, space: "own" });
+    expect((await post("/admin/start", { handle: "hana" }, headers)).headers.get("location")).toBe("/admin");
+    expect(await (await get("/admin/pages", await identityHeaders("owner"))).text()).toContain(email);
+    for (const path of ["/hana", "/hana.data"]) {
+      const shown = await get(path);
+      expect(shown.status).toBe(200);
+      expect(await shown.text()).not.toContain(email);
+    }
+  });
+
   it("名前の一部で探せる。_ はそのままの文字として扱う", async () => {
     await ensureStudio(env.DB, "Shared");
-    for (const name of ["hana", "hana_2", "sora"]) await createOwnStudio(env.DB, name, Handle.parse(name));
+    for (const name of ["hana", "hana_2", "sora"]) await createOwnStudio(env.DB, ownerOf(name), Handle.parse(name));
     const found = async (search: string) => (await listOwnedPages(db, { search, page: 1 })).list.map(({ handle }) => handle).sort();
     expect(await found("")).toEqual(["hana", "hana_2", "sora"]);
     expect(await found("ana")).toEqual(["hana", "hana_2"]);

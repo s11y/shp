@@ -26,7 +26,7 @@ export async function action({ request, context }: Route.ActionArgs) {
   const typed = String((await request.formData()).get("handle") ?? "").trim().toLowerCase();
   const handle = Handle.safeParse(typed);
   if (!handle.success) return { errors: [handle.error.issues[0]!.message] };
-  if (!(await createOwnStudio(context.cloudflare.env.DB, identity.sub, handle.data))) return { errors: ["この名前はすでに使われています"] };
+  if (!(await createOwnStudio(context.cloudflare.env.DB, { id: identity.sub, email: identity.email }, handle.data))) return { errors: ["この名前はすでに使われています"] };
   throw redirect("/admin");
 }
 

@@ -18,6 +18,9 @@ export const studios = sqliteTable("studios", {
   // The one person the studio belongs to, by the gateway's user id. Its page is at `/<handle>`.
   // Null for the studio the members share, whose page is at `/`.
   ownerId: text("owner_id").unique(),
+  // That person's address, to write to them about their page. The gateway never changes the address of someone with a
+  // space of their own, so the one they came with stays right.
+  ownerEmail: text("owner_email"),
   // Since when its page is stopped. Only a studio with an owner is ever stopped.
   suspendedAt: integer("suspended_at", { mode: "timestamp_ms" }),
   name: text("name").notNull(),

@@ -21,7 +21,7 @@ export async function loader({ request, context }: Route.LoaderArgs) {
   const params = new URL(request.url).searchParams;
   const search = (params.get("q") ?? "").trim().toLowerCase();
   const { list, ...rest } = await listOwnedPages(createDb(env.DB), { search, page: PageNumber.parse(params.get("page")) });
-  return { ...rest, search, list: list.map(({ id, handle, createdAt, suspendedAt }) => ({ id, handle, created: dayOf(createdAt), stopped: suspendedAt && dayOf(suspendedAt) })) };
+  return { ...rest, search, list: list.map(({ id, handle, ownerEmail, createdAt, suspendedAt }) => ({ id, handle, ownerEmail, created: dayOf(createdAt), stopped: suspendedAt && dayOf(suspendedAt) })) };
 }
 
 export async function action({ request, context }: Route.ActionArgs): Promise<{ flash: Flash }> {
@@ -73,8 +73,10 @@ export default function AdminPages({ loaderData }: Route.ComponentProps) {
               <Row key={item.id} wrap>
                 <RowMain
                   title={item.stopped ? item.handle : <a href={`/${item.handle}`} target="_blank" rel="noopener">{item.handle}</a>}
-                  sub={item.stopped ? `${item.stopped} に停止` : `${item.created} に作成`}
-                />
+                  sub={item.ownerEmail}
+                >
+                  <span className="ui-row-sub">{item.stopped ? `${item.stopped} に停止` : `${item.created} に作成`}</span>
+                </RowMain>
                 {item.stopped ? <Badge tone="warn">停止中</Badge> : null}
                 <StopOrResume page={item} />
               </Row>
