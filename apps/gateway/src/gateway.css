@@ -12,6 +12,9 @@
 .gate { display: grid; place-items: center; min-height: 100vh; padding: 16px; }
 .gate main { display: flex; flex-direction: column; gap: 20px; width: 100%; max-width: 400px; padding: 32px; border: 1px solid var(--ui-line); border-radius: 12px; background: #fff; }
 
+.or { display: flex; align-items: center; gap: 12px; color: var(--ui-muted); font-size: 13px; }
+.or::before, .or::after { content: ""; flex: 1; border-top: 1px solid var(--ui-line); }
+
 /* A member's row opens into its form without a script. */
 summary { list-style: none; cursor: pointer; }
 summary::-webkit-details-marker { display: none; }
