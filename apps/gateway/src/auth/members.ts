@@ -12,7 +12,7 @@ export type Member = Membership & { id: string; name: string; email: string };
 export type Actor = { id: string; role: MemberRole };
 export const actorOf = (o: Operator): Actor => ({ id: o.id, role: o.membership.role });
 
-export type MemberResult = { ok: true } | { ok: false; reason: "duplicateEmail" | "lastOwner" | "notFound" | "self" | "forbidden" | "ownSpace" };
+export type MemberResult = { ok: true } | { ok: false; reason: "duplicateEmail" | "lastOwner" | "notFound" | "self" | "forbidden" | "ownSpace" | "appFailed" };
 
 // No 0/O, 1/l/I: the owner reads this out or types it from a screen.
 const PASSWORD_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789";
@@ -159,7 +159,7 @@ export async function resetPassword(
   return account!.meta.changes === 0 ? blocked(env.DB, actor, userId) : { ok: true, password };
 }
 
-// Foreign keys cascade from users to account, session and members.
+// Foreign keys cascade from users to account, session and members. Callers go through removeMember (erase.ts).
 export async function deleteMember(db: D1Database, actor: Actor, userId: string): Promise<MemberResult> {
   if (userId === actor.id) return { ok: false, reason: "self" };
   const result = await db
@@ -173,6 +173,12 @@ export async function deleteMember(db: D1Database, actor: Actor, userId: string)
     .bind(userId, manageable(actor))
     .run();
   return result.meta.changes === 0 ? blocked(db, actor, userId) : { ok: true };
+}
+
+/** Someone with a space of their own deletes themselves. They hold no role that somebody else depends on. */
+export async function deleteOwnSpaceMember(db: D1Database, userId: string): Promise<MemberResult> {
+  const { meta } = await db.prepare(`DELETE FROM users WHERE id = ? AND ${ownSpace("users.id")}`).bind(userId).run();
+  return meta.changes === 0 ? { ok: false, reason: "notFound" } : { ok: true };
 }
 
 export async function updateOwnProfile(db: D1Database, userId: string, input: { name: string; email: string }): Promise<MemberResult> {

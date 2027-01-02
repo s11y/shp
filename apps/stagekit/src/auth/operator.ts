@@ -24,7 +24,8 @@ async function studioOf({ sub, name, space }: Identity, env: Env): Promise<Pick<
   if (space === "shared") return { studioId: await ensureStudio(env.DB, name), address: null };
   const own = await getOwnStudio(env.DB, sub);
   if (!own) throw redirect("/admin/start");
-  return own;
+  if (own.suspended) throw redirect("/admin/stopped");
+  return { studioId: own.studioId, address: own.address };
 }
 
 export async function requireOperator(request: Request, env: Env): Promise<Operator> {

@@ -2,7 +2,8 @@ import { drizzle } from "drizzle-orm/d1";
 import { Hono } from "hono";
 import type { Context } from "hono";
 import { createAuth } from "../auth/auth.ts";
-import { actorOf, deleteMember, issueMember, listMembers, listOwnSpaceMembers, resetPassword, updateMember, updateOwnProfile, type MemberInput, type MemberResult } from "../auth/members.ts";
+import { leave, removeMember } from "../auth/erase.ts";
+import { actorOf, issueMember, listMembers, listOwnSpaceMembers, resetPassword, updateMember, updateOwnProfile, type MemberInput, type MemberResult } from "../auth/members.ts";
 import { issueHandoff } from "../auth/handoff.ts";
 import { getSession, type Operator } from "../auth/session.ts";
 import { googleClient } from "../auth/signup.ts";
@@ -12,6 +13,7 @@ import { appAccess, hasOwnSpace, isAppRole, MANAGES, managesMembers, NAME_MAX, t
 import { renderPage } from "../document.tsx";
 import type { RouteEnv } from "../env.ts";
 import { EMAIL, field, sameOrigin } from "../form.ts";
+import { AccountDeletedPage } from "../pages.tsx";
 import { AccountPage, DashboardPage, MembersPage, type AccountState, type GrantableApp, type InstalledApp, type MemberDraft, type MembersResult } from "./views.tsx";
 
 type Ctx = Context<RouteEnv>;
@@ -71,6 +73,7 @@ const FAILURES: Record<Extract<MemberResult, { ok: false }>["reason"], string> =
   self: "自分自身には使えない操作です",
   forbidden: "このメンバーを変更する権限がありません",
   ownSpace: "自分のスペースを使う人の情報とパスワードは、ここでは変えられません",
+  appFailed: "アプリのデータを削除できなかったため、アカウントも残しています。時間をおいて、もう一度お試しください",
 };
 
 export const adminRoutes = new Hono<RouteEnv>();
@@ -155,7 +158,7 @@ adminRoutes.post("/members/:id/reset", async (c) => {
 adminRoutes.post("/members/:id/delete", async (c) => {
   const operator = await authorize(c, managesMembers);
   if (operator instanceof Response) return operator;
-  const result = await deleteMember(c.env.DB, actorOf(operator), c.req.param("id"));
+  const result = await removeMember(c.env, originOf(c), actorOf(operator), c.req.param("id"));
   if (!result.ok) return membersPage(c, operator, { result: { kind: "error", text: FAILURES[result.reason] } }, 422);
   return membersPage(c, operator, { result: { kind: "notice", text: "メンバーを削除しました" } });
 });
@@ -180,6 +183,20 @@ adminRoutes.post("/account/profile", async (c) => {
   const result = await updateOwnProfile(c.env.DB, operator.id, { name, email });
   if (!result.ok) return fail(FAILURES[result.reason]);
   return c.html(renderPage(c, <AccountPage operator={{ ...operator, name, email: email.toLowerCase() }} state={{ profile: { name, email: email.toLowerCase(), saved: true } }} />));
+});
+
+adminRoutes.post("/account/delete", async (c) => {
+  const operator = await authorize(c);
+  if (operator instanceof Response) return operator;
+  // Anyone else belongs to those who manage the members.
+  if (!hasOwnSpace(operator.membership)) return c.text("Forbidden", 403);
+  const result = await leave(c.env, originOf(c), operator.id);
+  if (!result.ok) return c.html(renderPage(c, <AccountPage operator={operator} state={{ deleteError: FAILURES[result.reason] }} />), 422);
+  // The session went with the person. This clears its cookie.
+  const signedOut = await createAuth(c.env, originOf(c)).api.signOut({ headers: c.req.raw.headers, asResponse: true });
+  const page = await c.html(renderPage(c, <AccountDeletedPage />));
+  for (const cookie of signedOut.headers.getSetCookie()) page.headers.append("set-cookie", cookie);
+  return page;
 });
 
 adminRoutes.post("/account/password", async (c) => {

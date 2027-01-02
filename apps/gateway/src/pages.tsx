@@ -132,3 +132,7 @@ function CancelSignup(props: { label: string }) {
     </form>
   );
 }
+
+export function AccountDeletedPage() {
+  return <Shell title="アカウントを削除しました" description="作ったページと画像、登録した情報を消しました。ご利用ありがとうございました。">{null}</Shell>;
+}

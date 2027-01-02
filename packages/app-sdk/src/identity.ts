@@ -13,6 +13,13 @@ export type Role = "owner" | "admin" | "member";
 export const SPACES = ["shared", "own"] as const;
 export type Space = (typeof SPACES)[number];
 
+/**
+ * Where an app with `spaces` is asked to forget someone: `DELETE` with the identity of that person, whose space is "own".
+ * It answers 204 once nothing of theirs is left, also when there was nothing. Keep the path out of `protected`: then
+ * a request from a browser comes without an identity, and only the gateway itself can ask.
+ */
+export const SPACE_PATH = "/_shp/space";
+
 export type IdentityClaims = {
   sub: string;
   email: string;

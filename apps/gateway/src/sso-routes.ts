@@ -1,11 +1,12 @@
 import { parseManifest } from "@shp/app-sdk";
-import { and, asc, eq } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/d1";
 import { Hono, type Context } from "hono";
+import { mainHost } from "./app-host.ts";
 import { createAuth } from "./auth/auth.ts";
 import { consumeHandoff, issueHandoff } from "./auth/handoff.ts";
 import { getSession, loadMembership } from "./auth/session.ts";
-import { appHosts, apps } from "./db/schema.ts";
+import { apps } from "./db/schema.ts";
 import { appAccess, type Membership } from "./domain/member.ts";
 import type { RouteEnv } from "./env.ts";
 import { hostOf, isGatewayHost } from "./host.ts";
@@ -40,18 +41,12 @@ ssoRoutes.get("/open/:appId", async (c) => {
   if (!app || !app.manifest.admin) return c.text("Not found", 404);
   if (!session.membership || !appAccess(app.manifest, session.membership)) return c.text("Forbidden", 403);
 
-  // Custom domains first, then subdomains; hostname breaks ties so the choice is stable.
-  const host = await drizzle(c.env.DB)
-    .select({ hostname: appHosts.hostname })
-    .from(appHosts)
-    .where(and(eq(appHosts.appId, app.id), eq(appHosts.publicOnly, false)))
-    .orderBy(asc(appHosts.kind), asc(appHosts.hostname))
-    .get();
-  if (!host) return c.text("Not found", 404);
+  const hostname = await mainHost(c.env.DB, app.id);
+  if (!hostname) return c.text("Not found", 404);
 
-  const token = await issueHandoff(c.env.DB, { userId: session.id, appId: app.id, hostname: host.hostname });
+  const token = await issueHandoff(c.env.DB, { userId: session.id, appId: app.id, hostname });
   const target = new URL(url);
-  target.hostname = host.hostname;
+  target.hostname = hostname;
   target.pathname = "/_gateway/sso";
   target.search = `?token=${token}`;
   return c.redirect(target.href, 303);

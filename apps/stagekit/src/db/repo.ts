@@ -1,7 +1,7 @@
-import { and, eq, isNotNull, isNull, min, sql } from "drizzle-orm";
+import { and, count, desc, eq, isNotNull, isNull, min, sql } from "drizzle-orm";
 import { drizzle, type DrizzleD1Database } from "drizzle-orm/d1";
 import { FeedItem } from "../domain/feed";
-import { feedUrls, Sections, type Section } from "../domain/section";
+import { feedUrls, pageImageKeys, Sections, type Section } from "../domain/section";
 import { Handle, SHARED_HANDLE, type PageAddress } from "../domain/handle";
 import { epochHour } from "../domain/hour";
 import { localDays, type LocalDay, type Period } from "../domain/period";
@@ -43,8 +43,9 @@ export async function createStudio(
   return row!;
 }
 
+// Where a stopped page was, there is none.
 const isAt = (address: PageAddress) =>
-  address === null ? isNull(schema.studios.ownerId) : and(eq(schema.studios.handle, address), isNotNull(schema.studios.ownerId));
+  address === null ? isNull(schema.studios.ownerId) : and(eq(schema.studios.handle, address), isNotNull(schema.studios.ownerId), isNull(schema.studios.suspendedAt));
 
 export async function getStudioAt(db: Db, address: PageAddress): Promise<Studio | null> {
   const [row] = await db.select().from(schema.studios).where(isAt(address)).limit(1);
@@ -221,9 +222,65 @@ export async function ensureStudio(d1: D1Database, name: string): Promise<string
   return (await find())!.id;
 }
 
-export async function getOwnStudio(d1: D1Database, ownerId: string): Promise<{ studioId: string; address: Handle } | null> {
-  const row = await d1.prepare("SELECT id, handle FROM studios WHERE owner_id = ?").bind(ownerId).first<{ id: string; handle: string }>();
-  return row && { studioId: row.id, address: Handle.parse(row.handle) };
+export type OwnStudio = { studioId: string; address: Handle; suspended: boolean };
+
+export async function getOwnStudio(d1: D1Database, ownerId: string): Promise<OwnStudio | null> {
+  const row = await d1.prepare("SELECT id, handle, suspended_at FROM studios WHERE owner_id = ?").bind(ownerId).first<{ id: string; handle: string; suspended_at: number | null }>();
+  return row && { studioId: row.id, address: Handle.parse(row.handle), suspended: row.suspended_at !== null };
+}
+
+export const OWNED_PAGES_PER_SCREEN = 50;
+export type OwnedPage = { id: string; handle: string; createdAt: Date; suspendedAt: Date | null };
+
+// The pages of people with a space of their own, newest first. `search` is a part of the name.
+export async function listOwnedPages(db: Db, { search, page: wanted }: { search: string; page: number }): Promise<{ list: OwnedPage[]; total: number; page: number; pages: number }> {
+  const { studios } = schema;
+  // Not LIKE, in which the "_" of a name would stand for any character.
+  const found = and(isNotNull(studios.ownerId), search ? sql`instr(${studios.handle}, ${search}) > 0` : undefined);
+  const total = (await db.select({ n: count() }).from(studios).where(found))[0]!.n;
+  const pages = Math.max(1, Math.ceil(total / OWNED_PAGES_PER_SCREEN));
+  const page = Math.min(Math.max(1, wanted), pages);
+  const list = await db
+    .select({ id: studios.id, handle: studios.handle, createdAt: studios.createdAt, suspendedAt: studios.suspendedAt })
+    .from(studios)
+    .where(found)
+    .orderBy(desc(studios.createdAt), studios.id)
+    .limit(OWNED_PAGES_PER_SCREEN)
+    .offset((page - 1) * OWNED_PAGES_PER_SCREEN);
+  return { list, total, page, pages };
+}
+
+// Returns where the page is, or null when there is no such page: the shared studio's cannot be stopped.
+export async function setSuspended(db: Db, studioId: string, suspended: boolean): Promise<Handle | null> {
+  const { studios } = schema;
+  const [row] = await db
+    .update(studios)
+    .set({ suspendedAt: suspended ? new Date() : null })
+    .where(and(eq(studios.id, studioId), isNotNull(studios.ownerId)))
+    .returning({ handle: studios.handle });
+  return row ? Handle.parse(row.handle) : null;
+}
+
+// Deletes an owner's studio and everything that belongs to it. `deleteImages` runs first: if it fails, the page is
+// still there to name the images, so calling this again finishes the work. Returns where the page was.
+export async function deleteOwnStudio(d1: D1Database, ownerId: string, deleteImages: (keys: string[]) => Promise<void>): Promise<Handle | null> {
+  // JSON as it is stored, in a fixed order, to see whether it changed meanwhile.
+  const content = `SELECT json_group_array(sections) FROM (SELECT sections FROM pages WHERE studio_id = studios.id ORDER BY id)`;
+  const settings = `SELECT settings FROM themes_settings WHERE studio_id = studios.id`;
+  for (let attempt = 0; attempt < 5; attempt++) {
+    const row = await d1
+      .prepare(`SELECT id, handle, (${content}) AS pages, (${settings}) AS theme FROM studios WHERE owner_id = ?`)
+      .bind(ownerId)
+      .first<{ id: string; handle: string; pages: string; theme: string | null }>();
+    if (!row) return null;
+    const keys = (JSON.parse(row.pages) as string[]).flatMap((sections) => pageImageKeys(Sections.parse(JSON.parse(sections))));
+    const background = row.theme === null ? undefined : ThemeSettings.parse(JSON.parse(row.theme)).background;
+    await deleteImages(background ? [...keys, background.key] : keys);
+    // A save in another tab can have added an image since. Then nothing is deleted here, and the next round sees it.
+    const { meta } = await d1.prepare(`DELETE FROM studios WHERE id = ? AND (${content}) = ? AND (${settings}) IS ?`).bind(row.id, row.pages, row.theme).run();
+    if (meta.changes > 0) return Handle.parse(row.handle);
+  }
+  throw new Error("The page kept changing while it was being deleted");
 }
 
 // False when someone else has the name. An owner who has a studio keeps it, whatever its name.

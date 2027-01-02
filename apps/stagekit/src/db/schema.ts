@@ -18,6 +18,8 @@ export const studios = sqliteTable("studios", {
   // The one person the studio belongs to, by the gateway's user id. Its page is at `/<handle>`.
   // Null for the studio the members share, whose page is at `/`.
   ownerId: text("owner_id").unique(),
+  // Since when its page is stopped. Only a studio with an owner is ever stopped.
+  suspendedAt: integer("suspended_at", { mode: "timestamp_ms" }),
   name: text("name").notNull(),
   timezone: text("timezone").notNull().default("Asia/Tokyo"),
   // JSON of Tracking. Read and written only through src/db/repo.ts, which validates it.
