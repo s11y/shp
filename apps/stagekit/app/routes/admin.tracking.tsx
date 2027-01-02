@@ -6,6 +6,7 @@ import { Form, useNavigation } from "react-router";
 import { requirePermission } from "../../src/auth/operator";
 import { purgePublicPage } from "../../src/cache/public-page";
 import { createDb, getTracking, saveTracking } from "../../src/db/repo";
+import { pagePath } from "../../src/domain/handle";
 import { DEFAULT_UTM, Tracking } from "../../src/domain/tracking";
 import { LeaveGuard } from "../admin/leave-guard";
 import { PageHeader } from "../admin/page-header";
@@ -19,7 +20,7 @@ export async function loader({ request, context }: Route.LoaderArgs) {
 
 export async function action({ request, context }: Route.ActionArgs) {
   const env = context.cloudflare.env;
-  const { studioId } = await requirePermission(request, env, "editSite");
+  const { studioId, address } = await requirePermission(request, env, "editSite");
   const form = await request.formData();
   // An empty field is an unset one.
   const text = (name: string) => String(form.get(name) ?? "").trim() || undefined;
@@ -34,7 +35,7 @@ export async function action({ request, context }: Route.ActionArgs) {
     return rejected(errors);
   }
   await saveTracking(createDb(env.DB), studioId, parsed.data);
-  await purgePublicPage(new URL("/", request.url));
+  await purgePublicPage(new URL(pagePath(address), request.url));
   return saved();
 }
 
