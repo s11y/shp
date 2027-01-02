@@ -127,13 +127,18 @@ function appSummary(member: Member, apps: GrantableApp[]): string {
 }
 
 function DeleteMember(props: { member: Member }) {
+  const own = hasOwnSpace(props.member);
   return (
     <Confirm
       action={`/_gateway/members/${encodeURIComponent(props.member.id)}/delete`}
       label="削除"
       icon={ICONS.trash}
       title="メンバーを削除しますか？"
-      body="すべてのアプリにログインできなくなり、元に戻せません。このメンバーがアプリで作ったもの（公開中のページなど）は残ります。"
+      body={
+        own
+          ? "ログインできなくなり、この人がアプリで作ったもの（公開中のページや画像など）もすべて消えます。元に戻せません。"
+          : "すべてのアプリにログインできなくなり、元に戻せません。このメンバーがアプリで作ったもの（公開中のページなど）は残ります。"
+      }
       submit="削除する"
       danger
     />
@@ -257,6 +262,7 @@ export type AccountState = {
   profile?: { name: string; email: string; error?: string; saved?: boolean };
   passwordError?: { field: "currentPassword" | "newPassword" | "confirmPassword"; message: string };
   passwordChanged?: boolean;
+  deleteError?: string;
 };
 
 export function AccountPage(props: { operator: Operator; state: AccountState }) {
@@ -277,7 +283,20 @@ export function AccountPage(props: { operator: Operator; state: AccountState }) 
           </div>
         </form>
       </Card>
-      {own ? null : (
+      {own ? (
+        <Card id="delete-heading" title="アカウントの削除">
+          <ErrorNote>{props.state.deleteError}</ErrorNote>
+          <p className="ui-hint">作ったページ、画像、アクセスの記録、登録した情報をすべて消します。</p>
+          <Confirm
+            action="/_gateway/account/delete"
+            label="アカウントを削除"
+            title="アカウントを削除しますか？"
+            body="公開ページもすぐに見られなくなります。元に戻せません。"
+            submit="すべて削除する"
+            danger
+          />
+        </Card>
+      ) : (
         <Card id="password-heading" title="パスワードの変更">
           <form className="stack" method="post" action="/_gateway/account/password" noValidate>
             <PasswordField id="currentPassword" label="現在のパスワード" autoComplete="current-password" error={errorOf("currentPassword")} />

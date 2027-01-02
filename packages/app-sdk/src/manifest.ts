@@ -32,7 +32,7 @@ export const AppManifest = z
     admin: PathString.optional(),
     access: z.enum(["admins", "members"]).default("admins"),
     /**
-     * The app keeps people with `space: "own"` in the identity to their own data. Without it the gateway lets none of them in.
+     * The app keeps people with `space: "own"` in the identity to their own data, and deletes it at `SPACE_PATH`. Without it the gateway lets none of them in.
      * No default: the gateway refuses a manifest with a key it does not know, so an app that leaves it out runs behind older ones.
      */
     spaces: z.boolean().optional(),

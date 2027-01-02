@@ -2,7 +2,8 @@ import { SELF } from "cloudflare:test";
 import { env } from "cloudflare:workers";
 import { verifyIdentity, type AppId } from "@shp/app-sdk";
 import { beforeEach, describe, expect, it } from "vitest";
-import { deleteMember, issueMember, listMembers, listOwnSpaceMembers, resetPassword, updateMember, type Actor } from "../src/auth/members.ts";
+import { removeMember } from "../src/auth/erase.ts";
+import { issueMember, listMembers, listOwnSpaceMembers, resetPassword, updateMember, type Actor } from "../src/auth/members.ts";
 import type { AppRole } from "../src/domain/member.ts";
 import { get, login, OWNER, post, resetDb, setupOwner, userId } from "./helpers";
 
@@ -96,7 +97,7 @@ describe("メンバー画面からの操作", () => {
 
   it("削除はできる", async () => {
     const { id } = await person(EMAIL, "own", { delta: "member" });
-    expect(await deleteMember(env.DB, owner, id)).toEqual({ ok: true });
+    expect(await removeMember(env as never, ORIGIN, owner, id)).toEqual({ ok: true });
     expect((await everything(id)).user).toBeNull();
   });
 

@@ -1,11 +1,14 @@
+import { SPACE_PATH } from "@shp/app-sdk";
 import { Hono, type Context } from "hono";
 import { isbot } from "isbot";
 import { createRequestHandler } from "react-router";
-import { browserRevalidates, servePublicPage } from "../src/cache/public-page";
-import { createDb, recordHit } from "../src/db/repo";
-import { Handle, type PageAddress } from "../src/domain/handle";
+import { requireIdentity } from "../src/auth/operator";
+import { browserRevalidates, purgePublicPage, servePublicPage } from "../src/cache/public-page";
+import { createDb, deleteOwnStudio, recordHit } from "../src/db/repo";
+import { Handle, pagePath, type PageAddress } from "../src/domain/handle";
 import { ClickTarget, type Hit } from "../src/domain/stats";
 import { visitOf } from "../src/domain/visit";
+import { deleteImages } from "../src/storage/r2";
 
 const serverBuild = () => import("virtual:react-router/server-build");
 const requestHandler = createRequestHandler(serverBuild, import.meta.env.MODE);
@@ -54,6 +57,20 @@ app.post("/api/click/:handle?", async (c) => {
   const target = ClickTarget.safeParse(await c.req.text());
   if (!address.success || !target.success) return c.body(null, 400);
   count(c, address.data, { kind: "click", target: target.data });
+  return c.body(null, 204);
+});
+
+// The gateway asks this before it deletes a person who has a page of their own.
+app.delete(SPACE_PATH, async (c) => {
+  const { MEDIA, DB } = c.env;
+  const identity = await requireIdentity(c.req.raw, c.env).catch((refused: unknown) => {
+    if (refused instanceof Response) return refused;
+    throw refused;
+  });
+  if (identity instanceof Response) return identity;
+  if (identity.space !== "own") return c.text("Forbidden", 403);
+  const address = await deleteOwnStudio(DB, identity.sub, (keys) => deleteImages(MEDIA, keys));
+  if (address) await purgePublicPage(new URL(pagePath(address), c.req.url));
   return c.body(null, 204);
 });
 

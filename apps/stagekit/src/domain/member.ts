@@ -1,13 +1,14 @@
 import type { Role } from "@shp/app-sdk";
 
-export type Permission = "editSite";
+/** `managePages`: see and stop the pages other people own. */
+export type Permission = "editSite" | "managePages";
 
 // The gateway decides who may open /admin. Inside stagekit every role the gateway lets in edits
-// the profile and the theme, so the table is flat today; it stays so a later permission has one place to go.
+// the profile and the theme. Someone with a space of their own always comes as a member.
 export const PERMISSIONS: Record<Role, Record<Permission, boolean>> = {
-  owner: { editSite: true },
-  admin: { editSite: true },
-  member: { editSite: true },
+  owner: { editSite: true, managePages: true },
+  admin: { editSite: true, managePages: true },
+  member: { editSite: true, managePages: false },
 };
 
 export function can(role: Role, permission: Permission): boolean {
