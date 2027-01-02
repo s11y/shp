@@ -1,5 +1,5 @@
-import { Button, ErrorNote, Notice, TextField } from "@shp/ui";
-import { data, Form, useNavigation } from "react-router";
+import { Button, ErrorNote, Icon, ICONS, TextField } from "@shp/ui";
+import { data, Form, Link, useNavigation } from "react-router";
 import { z } from "zod";
 import { EmailAddress } from "../../src/address";
 import { renderConfirmation } from "../../src/email";
@@ -60,7 +60,13 @@ export default function Signup({ loaderData: { sender }, actionData }: Route.Com
       <title>{`${sender.name}のメール配信`}</title>
       <h1 className="ui-title">{`${sender.name}のメール配信`}</h1>
       {actionData?.sent ? (
-        <Notice role="status">{`${actionData.email} に確認メールを送りました。メールのリンクを開くと、登録が完了します。届かないときは、迷惑メールのフォルダも確認してください。`}</Notice>
+        <div role="status" className="ui-card sent">
+          <span className="sent-icon"><Icon d={ICONS.mail} /></span>
+          <h2 className="ui-card-title">確認メールを送りました</h2>
+          <p className="sent-to">{actionData.email}</p>
+          <p>メールのリンクから、登録を完了してください。</p>
+          <p className="ui-hint sent-help">届かないときは、迷惑メールのフォルダも確認してください。<br /><Link to="/">別のアドレスで登録する</Link></p>
+        </div>
       ) : (
         <>
           {sender.intro && <p className="intro">{sender.intro}</p>}

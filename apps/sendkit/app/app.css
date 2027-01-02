@@ -10,5 +10,11 @@
 .narrow { max-width: 560px; }
 .intro { white-space: pre-wrap; overflow-wrap: anywhere; }
 
+.sent { display: grid; justify-items: center; gap: 8px; padding: 40px 24px 24px; text-align: center; word-break: auto-phrase; }
+.sent-icon { display: grid; place-items: center; width: 64px; height: 64px; margin-bottom: 8px; border-radius: 999px; background: var(--ui-ink); color: #fff; }
+.sent-icon svg { width: 28px; height: 28px; }
+.sent-to { font-weight: 600; overflow-wrap: anywhere; }
+.sent-help { width: 100%; margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--ui-line); line-height: 1.8; }
+
 /* Out of sight for people. A bot that fills in every field gives itself away. */
 .trap { position: absolute; left: -9999px; }
