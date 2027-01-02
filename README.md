@@ -9,8 +9,9 @@
 | [stagekit](apps/stagekit/README.md) | SNS やショップへのリンクを 1 ページにまとめる | D1、R2 |
 | [slotkit](apps/slotkit/README.md) | リンクを送って、相手と予定を決める | D1 |
 | [shortkit](apps/shortkit/README.md) | 短縮URLとQRコードを作り、クリック数を見る | D1 |
+| [sendkit](apps/sendkit/README.md) | メールの購読者を集めて、お知らせを一斉に送る（Resend のアカウントが必要） | D1、Resend |
 
-どのアプリも、共通のゲートウェイの下で動きます。ログイン、メンバーと権限の管理、アプリごとの URL の割り当ては、ゲートウェイが受け持ちます。公開ページ、予約ページ、短縮URLを開く人はログインしません。
+どのアプリも、共通のゲートウェイの下で動きます。ログイン、メンバーと権限の管理、アプリごとの URL の割り当ては、ゲートウェイが受け持ちます。公開ページ、予約ページ、短縮URL、メールの登録ページを開く人はログインしません。
 
 画面は紹介ページで見られます。[stagekit](https://shp-app.com/stagekit/)、[slotkit](https://shp-app.com/slotkit/)、[shortkit](https://shp-app.com/shortkit/)
 
@@ -39,7 +40,7 @@
    ```
 
 3. 最後に表示される `/_gateway/setup?token=…` の URL を開き、管理者のメールアドレスとパスワードを決めます。
-4. 使いたいアプリをビルドして公開します。次は stagekit の例です。ほかのアプリでは、2 か所の `stagekit` を `slotkit` か `shortkit` に替えます。
+4. 使いたいアプリをビルドして公開します。次は stagekit の例です。ほかのアプリでは、2 か所の `stagekit` を `slotkit`、`shortkit`、`sendkit` のどれかに替えます。
 
    ```sh
    pnpm --filter @stagekit/web build
@@ -55,7 +56,7 @@
 
 ## 開発
 
-ゲートウェイとアプリを手元の `wrangler dev` で動かします。Cloudflare には何も作りません。次は stagekit の例です。ほかのアプリでは `@slotkit/web` か `@shortkit/web` に替えます。
+ゲートウェイとアプリを手元の `wrangler dev` で動かします。Cloudflare には何も作りません。次は stagekit の例です。ほかのアプリでは `@slotkit/web`、`@shortkit/web`、`@sendkit/web` のどれかに替えます。
 
 ```sh
 pnpm install
@@ -72,7 +73,7 @@ pnpm --filter @stagekit/web local
 | 場所 | 中身 |
 |---|---|
 | `apps/gateway` | ログイン、権限、URL の割り当てを受け持つゲートウェイ |
-| `apps/stagekit`、`apps/slotkit`、`apps/shortkit` | アプリ |
+| `apps/stagekit`、`apps/slotkit`、`apps/shortkit`、`apps/sendkit` | アプリ |
 | [`packages/cli`](packages/cli/README.md) | `pnpm shp` コマンド（説明は英語） |
 | [`packages/ui`](packages/ui/README.md) | 管理画面で共通の見た目と部品 |
 | `packages/app-sdk` | アプリの定義と、ゲートウェイから渡されるログイン情報の確認 |
